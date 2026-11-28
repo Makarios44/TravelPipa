@@ -459,3 +459,73 @@ class VoucherTests(PanelTestCase):
         BookingRequest.objects.filter(pk=self.booking.pk).update(
             preferred_date=timezone.localdate() - timezone.timedelta(days=40))
         self.assertEqual(self.client.get(reverse("voucher", args=[self.booking.uuid])).status_code, 404)
+
+
+class TripsSalesTests(PanelTestCase):
+    def setUp(self):
+        super().setUp()
+        from decimal import Decimal
+        self.today = timezone.localdate()
+        self.rt = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=self.today + timezone.timedelta(days=1), people=2,
+            full_name="Rafael Souza", email="r@example.com", phone="+55 84 98888-0000", status="confirmed",
+            round_trip=True, return_date=self.today + timezone.timedelta(days=6), total_price=Decimal("460"),
+            deposit_received=Decimal("46"))
+        self.other = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=self.today + timezone.timedelta(days=2), people=1,
+            full_name="Ana Lima", email="a@example.com", phone="+55 84 97777-0000", status="contacted")
+
+    def test_cancel_moves_booking_to_cancelled_tab(self):
+        self.client.post(reverse("panel:booking_status", args=[self.other.pk]), {"action": "cancel"})
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.status, "cancelled")
+        self.assertNotContains(self.client.get(reverse("panel:bookings")), "Ana Lima")
+        self.assertContains(self.client.get(reverse("panel:bookings") + "?status=cancelled"), "Ana Lima")
+        self.client.post(reverse("panel:booking_status", args=[self.other.pk]), {"action": "reactivate"})
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.status, "contacted")
+
+    def test_round_trip_outbound_then_return(self):
+        page = self.client.get(reverse("panel:trips")).content.decode()
+        self.assertIn("Concluir ida", page)
+        self.assertIn("Concluir volta", page)
+        self.client.post(reverse("panel:trip_leg", args=[self.rt.pk, "ida"]))
+        page = self.client.get(reverse("panel:trips")).content.decode()
+        self.assertNotIn("Concluir ida", page)
+        self.assertIn("Concluir volta", page)
+        self.client.post(reverse("panel:trip_leg", args=[self.rt.pk, "volta"]))
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.status, "done")
+        self.client.get(reverse("panel:trips"))  # shows the success message once
+        self.assertNotContains(self.client.get(reverse("panel:trips")), "Rafael Souza")
+        self.assertContains(self.client.get(reverse("panel:trips") + "?when=past"), "Rafael Souza")
+        self.client.post(reverse("panel:trip_leg", args=[self.rt.pk, "volta"]), {"undo": "1"})
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.status, "confirmed")
+
+    def test_reminders_list_what_is_missing(self):
+        from panel import trips
+        rem = trips.reminders(self.today)
+        kinds = {(leg.booking.full_name, leg.kind) for leg in rem}
+        self.assertIn(("Rafael Souza", "ida"), kinds)  # tomorrow, no driver yet
+        self.assertIn(("Ana Lima", "unica"), kinds)  # not confirmed yet
+        self.assertNotIn(("Rafael Souza", "volta"), kinds)  # in 6 days: not yet
+        ana = next(leg for leg in rem if leg.booking.full_name == "Ana Lima")
+        self.assertIn("confirmar a reserva com o cliente", ana.missing)
+        page = self.client.get(reverse("panel:trips"))
+        self.assertContains(page, "definir motorista e carro")
+
+    def test_sales_month(self):
+        from bookings.models import BookingRequest as B
+        B.objects.filter(pk=self.rt.pk).update(preferred_date=self.today.replace(day=1))
+        page = self.client.get(reverse("panel:sales") + f"?mes={self.today:%Y-%m}")
+        self.assertContains(page, "R$ 460")
+        self.assertContains(page, "R$ 414")  # still to come
+        self.assertContains(page, "R$ 46")  # deposit came in
+        self.assertContains(page, "Rafael Souza")
+        self.rt.refresh_from_db()
+        from panel import trips
+        trips.mark_leg(self.rt, "ida")
+        trips.mark_leg(self.rt, "volta")
+        page = self.client.get(reverse("panel:sales") + f"?mes={self.today:%Y-%m}")
+        self.assertContains(page, "recebido")

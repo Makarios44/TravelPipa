@@ -1,0 +1,59 @@
+{% extends "panel/base.html" %}
+{% block title %}Vendas do mês{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+  <h1 class="h3 mb-0">Vendas de {{ month_name }}</h1>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Mês">
+    <a class="btn btn-outline-primary" href="?mes={{ prev }}"><i class="bi bi-chevron-left"></i> Anterior</a>
+    {% if not is_current %}<a class="btn btn-outline-primary" href="{% url 'panel:sales' %}">Mês atual</a>{% endif %}
+    <a class="btn btn-outline-primary" href="?mes={{ next }}">Próximo <i class="bi bi-chevron-right"></i></a>
+  </div>
+</div>
+<p class="muted small">Vendas = reservas <strong>Confirmadas</strong> ou <strong>Concluídas</strong> com viagem neste mês. “Entrou” soma os sinais recebidos e o restante das reservas já concluídas; “vai entrar” é o que os motoristas e guias ainda cobram no dia.</p>
+
+<div class="sales-cards mb-4">
+  <div class="card-p sales-card"><div class="l">Vendido</div><div class="v">R$ {{ total|floatformat:"2g" }}</div><small>{{ sold_count }} reserva{{ sold_count|pluralize }}</small></div>
+  <div class="card-p sales-card"><div class="l">Entrou</div><div class="v text-success">R$ {{ came_in|floatformat:"2g" }}</div><small>sinais R$ {{ deposits|floatformat:"2g" }} · restante R$ {{ remaining_done|floatformat:"2g" }}</small></div>
+  <div class="card-p sales-card"><div class="l">Vai entrar</div><div class="v" style="color:#0d6e6e">R$ {{ to_come|floatformat:"2g" }}</div><small>a cobrar nas próximas viagens</small></div>
+  <div class="card-p sales-card"><div class="l">Pedidos em aberto</div><div class="v">{{ open_requests|length }}</div><small>novos ou contatados, ainda sem confirmar{% if cancelled %} · {{ cancelled }} cancelada{{ cancelled|pluralize }}{% endif %}</small></div>
+</div>
+
+{% if missing_total %}
+  <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle"></i> {{ missing_total|length }} reserva{{ missing_total|pluralize }} sem valor total, fora das somas:
+    {% for b in missing_total %}<a href="{% url 'panel:booking_detail' b.pk %}#voucher">{{ b.reference }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>
+{% endif %}
+
+<h2 class="h5 mt-4">Agendamentos do mês</h2>
+<div class="card-p p-0 table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Data</th><th>Hora</th><th>Cliente</th><th>Experiência</th><th>Status</th><th class="text-end">Total</th><th class="text-end">Sinal</th><th class="text-end">A cobrar</th></tr></thead>
+    <tbody>
+      {% for leg in legs %}{% with b=leg.booking %}
+        <tr{% if leg.done %} class="text-muted"{% endif %}>
+          <td>{{ leg.date|date:"D d/m" }}</td>
+          <td>{% if leg.time %}{{ leg.time|time:"H:i" }}{% else %}—{% endif %}</td>
+          <td><a href="{% url 'panel:booking_detail' b.pk %}">{{ b.full_name }}</a> <span class="muted small">{{ b.people }}p</span></td>
+          <td>{{ b.trip_title_pt }}{% if leg.label %} <span class="badge text-bg-light">{{ leg.label }}</span>{% endif %}</td>
+          <td>{% if leg.done %}<span class="badge text-bg-success">concluída</span>{% else %}<span class="badge {% if b.status == 'confirmed' %}text-bg-primary{% else %}text-bg-warning{% endif %}">{{ b.status_label }}</span>{% endif %}</td>
+          {% if leg.kind == "volta" %}<td colspan="3" class="text-end muted small">na ida</td>{% else %}
+          <td class="text-end">{% if b.total_price is not None %}{{ b.total_price|floatformat:"2g" }}{% else %}—{% endif %}</td>
+          <td class="text-end">{{ b.deposit_paid|floatformat:"2g" }}</td>
+          <td class="text-end">{% if b.status == "done" %}<span class="text-success">recebido</span>{% elif b.amount_due is not None %}{{ b.amount_due|floatformat:"2g" }}{% else %}—{% endif %}</td>{% endif %}
+        </tr>
+      {% endwith %}{% empty %}
+        <tr><td colspan="8" class="text-center muted py-4">Nenhuma viagem neste mês.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if by_experience %}
+  <h2 class="h5 mt-4">Por experiência</h2>
+  <div class="card-p p-0 table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Experiência</th><th class="text-end">Reservas</th><th class="text-end">Pessoas</th><th class="text-end">Total (R$)</th></tr></thead>
+      <tbody>{% for r in by_experience %}<tr><td>{{ r.title }}</td><td class="text-end">{{ r.n }}</td><td class="text-end">{{ r.people }}</td><td class="text-end">{{ r.total|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

@@ -17,7 +17,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Max, Q
-from django.http import HttpResponseBadRequest, JsonResponse
+from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -26,6 +26,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from bookings import driver_message, mercadopago, voucher as vouchers
+
+from . import trips
 from bookings.models import BookingRequest
 from core.antispam import client_ip_hash
 from core.models import ContactMessage, SiteSettings, Testimonial
@@ -61,6 +63,7 @@ def panel_render(request, template, context=None, status=200):
     context.setdefault("site", SiteSettings.load())
     context["nav_counts"] = {
         "bookings": BookingRequest.objects.filter(status=BookingRequest.Status.PENDING).count(),
+        "reminders": len(trips.reminders()),
         "messages": ContactMessage.objects.filter(handled=False).count(),
         "reviews": Testimonial.objects.awaiting_approval().count(),
     }
@@ -390,8 +393,12 @@ def booking_list(request):
     q = request.GET.get("q", "").strip()
     when = request.GET.get("when", "")
     qs = BookingRequest.objects.select_related("experience")
-    if status in BookingRequest.Status.values:
+    S = BookingRequest.Status
+    if status in S.values:
         qs = qs.filter(status=status)
+    elif status != "all":  # default: only bookings still in progress
+        status = ""
+        qs = qs.filter(status__in=trips.OPEN_STATUSES)
     if q:
         qs = qs.filter(Q(reference__icontains=q) | Q(full_name__icontains=q) | Q(email__icontains=q)
                        | Q(phone__icontains=q) | Q(experience_title__icontains=q))
@@ -400,8 +407,13 @@ def booking_list(request):
     else:
         qs = qs.order_by("-created_at")
     counts = dict(BookingRequest.objects.values_list("status").annotate(n=Count("id")))
-    tabs = [("", "Todas", sum(counts.values()))] + [
-        (value, label.split(" (")[0], counts.get(value, 0)) for value, label in BookingRequest.Status.choices]
+    label = {value: text.split(" (")[0] for value, text in S.choices}
+    label[S.PENDING] = "Novas"
+    label[S.CANCELLED] = "Canceladas"
+    tabs = ([("", "Em andamento", sum(counts.get(s, 0) for s in trips.OPEN_STATUSES))]
+            + [(s, label[s], counts.get(s, 0)) for s in (S.PENDING, S.CONTACTED, S.CONFIRMED, S.DONE,
+                                                          S.CANCELLED, S.REJECTED)]
+            + [("all", "Todas", sum(counts.values()))])
     return panel_render(request, "panel/booking_list.html", {
         "section": "bookings", "bookings": qs[:200], "status": status, "q": q, "when": when, "tabs": tabs})
 
@@ -524,6 +536,7 @@ def booking_detail(request, pk):
         "driver_preview": driver_message.message_body(booking, "email") if booking.has_driver else "",
         "email_ready": driver_message.email_configured(),
         "voucher_form": voucher_form, "voucher_missing": vouchers.missing_for_voucher(booking),
+        "legs": trips.legs_for(booking),
         **(_voucher_links(request, booking) if not vouchers.missing_for_voucher(booking) else {})})
 
 
@@ -538,20 +551,108 @@ def _voucher_links(request, booking):
 
 @staff_required
 def trip_list(request):
-    """Confirmed trips by date, with what the driver has to collect."""
+    """Confirmed trips, one row per leg: a round trip shows the return alone once the outbound is done."""
     past = request.GET.get("when") == "past"
     today = timezone.localdate()
-    qs = BookingRequest.objects.select_related("experience").filter(status=BookingRequest.Status.CONFIRMED)
-    qs = (qs.filter(preferred_date__lt=today).order_by("-preferred_date", "-pickup_time") if past
-          else qs.filter(preferred_date__gte=today).order_by("preferred_date", "pickup_time"))
-    days = []
-    for booking in qs[:300]:
-        if not days or days[-1][0] != booking.preferred_date:
-            days.append((booking.preferred_date, []))
-        days[-1][1].append(booking)
+    S = BookingRequest.Status
+    if past:
+        qs = BookingRequest.objects.select_related("experience").filter(status__in=trips.SOLD_STATUSES)
+        legs = sorted(trips.legs(qs, done=True), key=lambda leg: (leg.date, leg.time or datetime.time()),
+                      reverse=True)[:300]
+    else:
+        qs = BookingRequest.objects.select_related("experience").filter(status=S.CONFIRMED)
+        legs = trips.legs(qs, done=False)[:300]
     return panel_render(request, "panel/trip_list.html", {
-        "section": "trips", "days": days, "past": past, "today": today,
-        "tomorrow": today + datetime.timedelta(days=1)})
+        "section": "trips", "days": trips.group_by_day(legs), "past": past, "today": today,
+        "tomorrow": today + datetime.timedelta(days=1), "reminders": trips.reminders(today),
+        "remind_days": trips.REMIND_DAYS})
+
+
+@staff_required
+@require_POST
+def trip_leg(request, pk, kind):
+    """Mark a leg as done (or undo)."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    if kind not in ("ida", "volta", "unica"):
+        raise Http404
+    done = request.POST.get("undo") != "1"
+    trips.mark_leg(booking, kind, done=done)
+    name = {"ida": "Ida", "volta": "Volta"}.get(kind, "Viagem")
+    if done:
+        messages.success(request, f"{name} de {booking.full_name} ({booking.reference}) concluída."
+                         + (" Reserva concluída." if booking.status == BookingRequest.Status.DONE else ""))
+    else:
+        messages.success(request, f"{name} de {booking.reference} voltou para as próximas viagens.")
+    return redirect(request.POST.get("next") or reverse("panel:trips"))
+
+
+@staff_required
+@require_POST
+def booking_status(request, pk):
+    """Quick cancel / reactivate from the booking page."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    S = BookingRequest.Status
+    action = request.POST.get("action")
+    if action == "cancel":
+        booking.status = S.CANCELLED
+        messages.success(request, f"Reserva {booking.reference} cancelada. Ela está na aba Canceladas.")
+    elif action == "reactivate":
+        booking.status = S.CONFIRMED if booking.payment_status == booking.PaymentStatus.PAID else S.CONTACTED
+        messages.success(request, f"Reserva {booking.reference} reativada.")
+    else:
+        raise Http404
+    booking.save(update_fields=["status", "updated_at"])
+    return redirect("panel:booking_detail", pk=pk)
+
+
+def _month(value):
+    try:
+        year, month = (int(x) for x in value.split("-"))
+        return datetime.date(year, month, 1)
+    except (ValueError, AttributeError):
+        today = timezone.localdate()
+        return today.replace(day=1)
+
+
+@staff_required
+def sales(request):
+    """Month overview: what was sold, what came in, what is still to come, every trip of the month."""
+    from decimal import Decimal
+
+    first = _month(request.GET.get("mes", ""))
+    nxt = (first + datetime.timedelta(days=32)).replace(day=1)
+    prev = (first - datetime.timedelta(days=1)).replace(day=1)
+    S = BookingRequest.Status
+    base = BookingRequest.objects.select_related("experience").filter(
+        Q(preferred_date__gte=first, preferred_date__lt=nxt) | Q(return_date__gte=first, return_date__lt=nxt))
+    sold = list(base.filter(status__in=trips.SOLD_STATUSES, preferred_date__gte=first, preferred_date__lt=nxt))
+    zero = Decimal("0")
+    total = sum((b.total_price or zero for b in sold), zero)
+    deposits = sum((b.deposit_paid for b in sold), zero)
+    remaining_done = sum((b.amount_due or zero for b in sold if b.status == S.DONE), zero)
+    to_come = sum((b.amount_due or zero for b in sold if b.status != S.DONE), zero)
+    open_requests = list(base.filter(status__in=(S.PENDING, S.CONTACTED), preferred_date__gte=first,
+                                     preferred_date__lt=nxt))
+    by_experience = {}
+    for b in sold:
+        row = by_experience.setdefault(b.trip_title_pt, {"title": b.trip_title_pt, "n": 0, "people": 0, "total": zero})
+        row["n"] += 1
+        row["people"] += b.people
+        row["total"] += b.total_price or zero
+    month_legs = [leg for leg in trips.legs(base.exclude(status__in=(S.CANCELLED, S.REJECTED)))
+                  if first <= leg.date < nxt]
+    months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
+              "outubro", "novembro", "dezembro"]
+    return panel_render(request, "panel/sales.html", {
+        "section": "sales", "month_name": f"{months[first.month - 1]} de {first.year}",
+        "prev": prev.strftime("%Y-%m"), "next": nxt.strftime("%Y-%m"),
+        "is_current": first == timezone.localdate().replace(day=1),
+        "sold_count": len(sold), "total": total, "came_in": deposits + remaining_done, "deposits": deposits,
+        "remaining_done": remaining_done, "to_come": to_come,
+        "missing_total": [b for b in sold if b.total_price is None],
+        "open_requests": open_requests, "by_experience": sorted(by_experience.values(), key=lambda r: -r["total"]),
+        "legs": month_legs, "cancelled": base.filter(status=S.CANCELLED, preferred_date__gte=first,
+                                                    preferred_date__lt=nxt).count()})
 
 
 # --------------------------------------------------------------------------

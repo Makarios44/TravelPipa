@@ -8,6 +8,15 @@
   <div class="d-flex flex-wrap gap-2">
     {% if whatsapp_url %}<a class="btn btn-whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>{% endif %}
     <a class="btn btn-outline-secondary" href="mailto:{{ booking.email }}?subject=TravelPipa%20-%20{{ booking.reference }}"><i class="bi bi-envelope"></i> E-mail</a>
+    {% if booking.status == "cancelled" or booking.status == "rejected" %}
+      <form method="post" action="{% url 'panel:booking_status' booking.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reactivate"><button class="btn btn-outline-primary" type="submit"><i class="bi bi-arrow-counterclockwise"></i> Reativar</button></form>
+    {% elif booking.status != "done" %}
+      <details class="cancel-box"><summary class="btn btn-outline-danger"><i class="bi bi-x-circle"></i> Cancelar reserva</summary>
+        <form method="post" action="{% url 'panel:booking_status' booking.pk %}" class="cancel-pop">{% csrf_token %}<input type="hidden" name="action" value="cancel">
+          <p class="small mb-2">A reserva vai para a aba <strong>Canceladas</strong> e sai das viagens.{% if booking.payment_status == "paid" %} O sinal foi pago pelo Mercado Pago: se for devolver, faça o reembolso lá.{% endif %}</p>
+          <button class="btn btn-sm btn-danger" type="submit">Confirmar cancelamento</button></form>
+      </details>
+    {% endif %}
   </div>
 </div>
 <div class="row g-3">
@@ -39,6 +48,23 @@
       <p class="small muted">Mudar o status não avisa o cliente automaticamente. Use o WhatsApp ou o e-mail.</p>
       <button class="btn btn-primary w-100" type="submit"><i class="bi bi-check-lg"></i> Salvar atendimento</button>
     </form>
+
+    {% if booking.status == "confirmed" or booking.status == "done" %}
+      <div class="card-p mt-3" id="trechos">
+        <h2><i class="bi bi-signpost-split"></i> {% if legs|length > 1 %}Ida e volta{% else %}Viagem{% endif %}</h2>
+        {% for leg in legs %}
+          <div class="d-flex justify-content-between align-items-center gap-2 py-1">
+            <span>{% if leg.label %}<strong>{{ leg.label }}</strong> · {% endif %}{{ leg.date|date:"d/m/Y" }}{% if leg.time %} {{ leg.time|time:"H:i" }}{% endif %}
+              {% if leg.done %}<span class="badge text-bg-success ms-1">concluída</span>{% endif %}</span>
+            <form method="post" action="{% url 'panel:trip_leg' booking.pk leg.kind %}">{% csrf_token %}
+              <input type="hidden" name="next" value="{% url 'panel:booking_detail' booking.pk %}#trechos">
+              {% if leg.done %}<input type="hidden" name="undo" value="1"><button class="btn btn-sm btn-outline-secondary" type="submit">Desfazer</button>
+              {% else %}<button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-check2"></i> Concluir</button>{% endif %}
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
 
     <form method="post" class="card-p mt-3" id="voucher" novalidate>
       {% csrf_token %}
