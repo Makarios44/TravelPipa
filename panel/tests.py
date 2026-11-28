@@ -515,17 +515,45 @@ class TripsSalesTests(PanelTestCase):
         page = self.client.get(reverse("panel:trips"))
         self.assertContains(page, "definir motorista e carro")
 
-    def test_sales_month(self):
+    def test_sales_month_cash_and_commission(self):
+        from decimal import Decimal
         from bookings.models import BookingRequest as B
         B.objects.filter(pk=self.rt.pk).update(preferred_date=self.today.replace(day=1))
-        page = self.client.get(reverse("panel:sales") + f"?mes={self.today:%Y-%m}")
-        self.assertContains(page, "R$ 460")
-        self.assertContains(page, "R$ 414")  # still to come
-        self.assertContains(page, "R$ 46")  # deposit came in
-        self.assertContains(page, "Rafael Souza")
+        url = reverse("panel:sales") + f"?mes={self.today:%Y-%m}"
+        page = self.client.get(url)
+        self.assertContains(page, "Sem valor do motorista")
+        self.assertContains(page, "R$ 46")  # the deposit is already in the cash
+        finance = reverse("panel:booking_finance", args=[self.rt.pk])
+        self.client.post(finance, {"driver_amount": "360"})  # total 460: commission 100, 54 to complete
         self.rt.refresh_from_db()
-        from panel import trips
-        trips.mark_leg(self.rt, "ida")
-        trips.mark_leg(self.rt, "volta")
-        page = self.client.get(reverse("panel:sales") + f"?mes={self.today:%Y-%m}")
-        self.assertContains(page, "recebido")
+        self.assertEqual(self.rt.commission, Decimal("100"))
+        self.assertEqual(self.rt.commission_to_complete, Decimal("54"))
+        self.assertEqual(self.rt.cash_in, Decimal("46"))
+        page = self.client.get(url)
+        self.assertContains(page, "R$ 54")  # to receive
+        self.client.post(finance, {"action": "confirm", "next": url})
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.commission_received, Decimal("54"))
+        self.assertEqual(self.rt.cash_in, Decimal("100"))
+        page = self.client.get(url)
+        self.assertContains(page, "R$ 100")
+        self.assertContains(page, "recebida")
+        self.client.post(finance, {"action": "undo"})
+        self.rt.refresh_from_db()
+        self.assertIsNone(self.rt.commission_received)
+
+    def test_commission_with_other_amount_and_driver_raise(self):
+        from decimal import Decimal
+        finance = reverse("panel:booking_finance", args=[self.rt.pk])
+        self.client.post(finance, {"driver_amount": "430"})  # driver got more: commission 30 < deposit 46
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.commission_to_complete, Decimal("-16"))
+        page = self.client.get(reverse("panel:booking_detail", args=[self.rt.pk]))
+        self.assertContains(page, "Devolver ao motorista")
+        self.client.post(finance, {"action": "confirm", "received": "-16,00"})
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.cash_in, Decimal("30"))
+        response = self.client.post(finance, {"driver_amount": "abc"}, follow=True)
+        self.assertContains(response, "Valor inválido")
+        response = self.client.post(finance, {"driver_amount": "999"}, follow=True)
+        self.assertContains(response, "não pode ser maior")

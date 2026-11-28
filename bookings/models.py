@@ -101,6 +101,14 @@ class BookingRequest(TimeStampedModel):
     deposit_received = models.DecimalField(
         "sinal recebido por fora (R$)", max_digits=10, decimal_places=2, null=True, blank=True,
         help_text="Só se o cliente pagou o sinal direto (Pix para a agência), fora do Mercado Pago.")
+    # Agency accounting: the driver keeps driver_amount; the rest of the total is the TravelPipa commission.
+    driver_amount = models.DecimalField(
+        "valor do motorista (R$)", max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Quanto fica com o motorista ou guia. A comissão da TravelPipa é o total menos esse valor.")
+    commission_received = models.DecimalField(
+        "comissão recebida além do sinal (R$)", max_digits=10, decimal_places=2, null=True, blank=True,
+        editable=False)
+    commission_received_at = models.DateTimeField("comissão confirmada em", null=True, blank=True, editable=False)
     outbound_done_at = models.DateTimeField("ida concluída em", null=True, blank=True, editable=False)
     return_done_at = models.DateTimeField("volta concluída em", null=True, blank=True, editable=False)
     driver_token = models.UUIDField("código do voucher do motorista", null=True, blank=True, editable=False,
@@ -154,6 +162,25 @@ class BookingRequest(TimeStampedModel):
         if self.payment_status == self.PaymentStatus.PAID and self.paid_amount:
             return self.paid_amount
         return self.deposit_received or Decimal("0")
+
+    @property
+    def commission(self):
+        """TravelPipa's share: total charged minus what the driver keeps (None until both are known)."""
+        if self.total_price is None or self.driver_amount is None:
+            return None
+        return self.total_price - self.driver_amount
+
+    @property
+    def commission_to_complete(self):
+        """Commission still to come in after the deposit (negative = the agency owes the driver)."""
+        if self.commission is None:
+            return None
+        return self.commission - self.deposit_paid
+
+    @property
+    def cash_in(self):
+        """What actually reached TravelPipa: the deposit plus the confirmed rest of the commission."""
+        return self.deposit_paid + (self.commission_received or Decimal("0"))
 
     @property
     def amount_due(self):

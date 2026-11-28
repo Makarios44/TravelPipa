@@ -50,6 +50,49 @@
     </form>
 
     {% if booking.status == "confirmed" or booking.status == "done" %}
+      <div class="card-p mt-3" id="financeiro">
+        <h2><i class="bi bi-cash-coin"></i> Financeiro</h2>
+        {% if booking.total_price is None %}
+          <p class="small muted mb-0">Preencha o <a href="#voucher">valor total</a> no quadro do voucher para calcular a comissão.</p>
+        {% else %}
+          <dl class="voucher-sum">
+            <div><dt>Cobrado do cliente</dt><dd>R$ {{ booking.total_price|floatformat:"2g" }}</dd></div>
+            <div><dt>Sinal recebido</dt><dd>R$ {{ booking.deposit_paid|floatformat:"2g" }}</dd></div>
+            {% if booking.commission is not None %}
+              <div><dt>Motorista fica com</dt><dd>R$ {{ booking.driver_amount|floatformat:"2g" }}</dd></div>
+              <div><dt>Comissão TravelPipa</dt><dd>R$ {{ booking.commission|floatformat:"2g" }}</dd></div>
+              <div class="due"><dt>Entrou no caixa</dt><dd>R$ {{ booking.cash_in|floatformat:"2g" }}</dd></div>
+              {% if not booking.commission_received_at %}
+                <div><dt>{% if booking.commission_to_complete < 0 %}Devolver ao motorista{% else %}A completar{% endif %}</dt><dd>R$ {% if booking.commission_to_complete < 0 %}{{ booking.commission_to_complete|floatformat:"2g"|cut:"-" }}{% else %}{{ booking.commission_to_complete|floatformat:"2g" }}{% endif %}</dd></div>
+              {% endif %}
+            {% endif %}
+          </dl>
+          <form method="post" action="{% url 'panel:booking_finance' booking.pk %}" class="mb-2">{% csrf_token %}
+            <label class="form-label small fw-semibold" for="f-driver">Valor do motorista (R$)</label>
+            <div class="input-group input-group-sm">
+              <input class="form-control" id="f-driver" name="driver_amount" inputmode="decimal" value="{% if booking.driver_amount is not None %}{{ booking.driver_amount|floatformat:"2" }}{% endif %}" placeholder="Ex.: 180">
+              <button class="btn btn-outline-secondary" type="submit" name="action" value="save">Salvar</button>
+            </div>
+            <div class="form-text">Quanto fica com o motorista ou guia. Pode mudar depois, se o valor do motorista subir ou baixar.</div>
+          </form>
+          {% if booking.commission is not None %}
+            {% if booking.commission_received_at %}
+              <p class="small mb-2"><span class="badge text-bg-success"><i class="bi bi-check2"></i> Comissão confirmada</span> em {{ booking.commission_received_at|date:"d/m/Y" }}: + R$ {{ booking.commission_received|floatformat:"2g" }} além do sinal.</p>
+              <form method="post" action="{% url 'panel:booking_finance' booking.pk %}">{% csrf_token %}<input type="hidden" name="action" value="undo"><button class="btn btn-sm btn-outline-secondary" type="submit">Desfazer confirmação</button></form>
+            {% else %}
+              <form method="post" action="{% url 'panel:booking_finance' booking.pk %}">{% csrf_token %}<input type="hidden" name="action" value="confirm">
+                <label class="form-label small fw-semibold" for="f-rec">Recebido além do sinal (R$)</label>
+                <div class="input-group input-group-sm">
+                  <input class="form-control" id="f-rec" name="received" inputmode="decimal" value="{{ booking.commission_to_complete|floatformat:"2" }}">
+                  <button class="btn btn-success" type="submit"><i class="bi bi-check2"></i> Confirmar comissão recebida</button>
+                </div>
+                <div class="form-text">Já vem com o valor que falta para completar a comissão; ajuste se recebeu outro valor. Se o número for negativo, é quanto a agência devolve ao motorista.</div>
+              </form>
+            {% endif %}
+          {% endif %}
+        {% endif %}
+      </div>
+
       <div class="card-p mt-3" id="trechos">
         <h2><i class="bi bi-signpost-split"></i> {% if legs|length > 1 %}Ida e volta{% else %}Viagem{% endif %}</h2>
         {% for leg in legs %}

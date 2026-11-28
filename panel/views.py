@@ -605,6 +605,62 @@ def booking_status(request, pk):
     return redirect("panel:booking_detail", pk=pk)
 
 
+def _money_input(value, allow_negative=False):
+    from decimal import Decimal, InvalidOperation
+    value = (value or "").strip().replace("R$", "").replace(" ", "")
+    if not value:
+        return None
+    if "," in value:  # Brazilian format: 1.234,56
+        value = value.replace(".", "").replace(",", ".")
+    try:
+        amount = Decimal(value).quantize(Decimal("0.01"))
+    except InvalidOperation:
+        raise ValueError
+    if amount < 0 and not allow_negative:
+        raise ValueError
+    return amount
+
+
+@staff_required
+@require_POST
+def booking_finance(request, pk):
+    """Driver amount and the confirmation that the rest of the commission came in."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    action = request.POST.get("action", "save")
+    back = request.POST.get("next") or (reverse("panel:booking_detail", args=[pk]) + "#financeiro")
+    try:
+        if "driver_amount" in request.POST:
+            booking.driver_amount = _money_input(request.POST.get("driver_amount"))
+        if action == "confirm":
+            received = _money_input(request.POST.get("received"), allow_negative=True)
+            if received is None:
+                received = booking.commission_to_complete
+            if received is None:
+                messages.error(request, "Preencha o valor total e o valor do motorista para calcular a comissão.")
+                return redirect(back)
+            booking.commission_received = received
+            booking.commission_received_at = timezone.now()
+    except ValueError:
+        messages.error(request, "Valor inválido. Use, por exemplo, 180 ou 180,50.")
+        return redirect(back)
+    if action == "undo":
+        booking.commission_received = None
+        booking.commission_received_at = None
+    if booking.driver_amount is not None and booking.total_price is not None \
+            and booking.driver_amount > booking.total_price:
+        messages.error(request, "O valor do motorista não pode ser maior que o valor total.")
+        return redirect(back)
+    booking.save(update_fields=["driver_amount", "commission_received", "commission_received_at", "updated_at"])
+    if action == "confirm":
+        amount = f"{booking.commission_received:.2f}".replace(".", ",")
+        messages.success(request, f"Comissão de {booking.reference} confirmada: R$ {amount} entrou no caixa.")
+    elif action == "undo":
+        messages.success(request, f"Confirmação da comissão de {booking.reference} desfeita.")
+    else:
+        messages.success(request, "Valor do motorista salvo.")
+    return redirect(back)
+
+
 def _month(value):
     try:
         year, month = (int(x) for x in value.split("-"))
@@ -629,16 +685,20 @@ def sales(request):
     zero = Decimal("0")
     total = sum((b.total_price or zero for b in sold), zero)
     deposits = sum((b.deposit_paid for b in sold), zero)
-    remaining_done = sum((b.amount_due or zero for b in sold if b.status == S.DONE), zero)
-    to_come = sum((b.amount_due or zero for b in sold if b.status != S.DONE), zero)
+    received = sum((b.commission_received or zero for b in sold), zero)
+    commission = sum((b.commission or zero for b in sold), zero)
+    to_complete = sum((b.commission_to_complete or zero for b in sold
+                       if b.commission_received_at is None and b.commission is not None), zero)
     open_requests = list(base.filter(status__in=(S.PENDING, S.CONTACTED), preferred_date__gte=first,
                                      preferred_date__lt=nxt))
     by_experience = {}
     for b in sold:
-        row = by_experience.setdefault(b.trip_title_pt, {"title": b.trip_title_pt, "n": 0, "people": 0, "total": zero})
+        row = by_experience.setdefault(b.trip_title_pt, {"title": b.trip_title_pt, "n": 0, "people": 0,
+                                                         "total": zero, "commission": zero})
         row["n"] += 1
         row["people"] += b.people
         row["total"] += b.total_price or zero
+        row["commission"] += b.commission or zero
     month_legs = [leg for leg in trips.legs(base.exclude(status__in=(S.CANCELLED, S.REJECTED)))
                   if first <= leg.date < nxt]
     months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
@@ -647,9 +707,12 @@ def sales(request):
         "section": "sales", "month_name": f"{months[first.month - 1]} de {first.year}",
         "prev": prev.strftime("%Y-%m"), "next": nxt.strftime("%Y-%m"),
         "is_current": first == timezone.localdate().replace(day=1),
-        "sold_count": len(sold), "total": total, "came_in": deposits + remaining_done, "deposits": deposits,
-        "remaining_done": remaining_done, "to_come": to_come,
+        "sold_count": len(sold), "total": total, "cash_in": deposits + received, "deposits": deposits,
+        "received": received, "commission": commission, "to_complete": to_complete,
         "missing_total": [b for b in sold if b.total_price is None],
+        "missing_driver": [b for b in sold if b.total_price is not None and b.driver_amount is None],
+        "sold": sorted(sold, key=lambda b: (b.preferred_date, b.pickup_time or datetime.time())),
+        "this_url": request.get_full_path(),
         "open_requests": open_requests, "by_experience": sorted(by_experience.values(), key=lambda r: -r["total"]),
         "legs": month_legs, "cancelled": base.filter(status=S.CANCELLED, preferred_date__gte=first,
                                                     preferred_date__lt=nxt).count()})
