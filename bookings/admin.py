@@ -9,6 +9,7 @@ STATUS_COLORS = {
     "pending": "#F47745",
     "contacted": "#FFB547",
     "confirmed": "#007F86",
+    "done": "#2f7d4f",
     "rejected": "#8a8a8a",
     "cancelled": "#8a8a8a",
 }

@@ -27,6 +27,7 @@ class BookingRequest(TimeStampedModel):
         PENDING = "pending", "Nova — falta contato (New)"
         CONTACTED = "contacted", "Contatado (Contacted)"
         CONFIRMED = "confirmed", "Confirmada (Confirmed)"
+        DONE = "done", "Concluída (Done)"
         REJECTED = "rejected", "Recusada (Rejected)"
         CANCELLED = "cancelled", "Cancelada (Cancelled)"
 
@@ -100,6 +101,8 @@ class BookingRequest(TimeStampedModel):
     deposit_received = models.DecimalField(
         "sinal recebido por fora (R$)", max_digits=10, decimal_places=2, null=True, blank=True,
         help_text="Só se o cliente pagou o sinal direto (Pix para a agência), fora do Mercado Pago.")
+    outbound_done_at = models.DateTimeField("ida concluída em", null=True, blank=True, editable=False)
+    return_done_at = models.DateTimeField("volta concluída em", null=True, blank=True, editable=False)
     driver_token = models.UUIDField("código do voucher do motorista", null=True, blank=True, editable=False,
                                     db_index=True)
     people = models.PositiveSmallIntegerField("quantidade de pessoas",

@@ -26,6 +26,9 @@ urlpatterns = [
 
     path("reservas/", views.booking_list, name="bookings"),
     path("viagens/", views.trip_list, name="trips"),
+    path("viagens/<int:pk>/<str:kind>/concluir/", views.trip_leg, name="trip_leg"),
+    path("reservas/<int:pk>/status/", views.booking_status, name="booking_status"),
+    path("vendas/", views.sales, name="sales"),
     path("reservas/<int:pk>/", views.booking_detail, name="booking_detail"),
 
     path("mensagens/", views.message_list, name="messages"),

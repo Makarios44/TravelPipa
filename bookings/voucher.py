@@ -81,14 +81,14 @@ def trip_end(booking):
 
 
 def is_available(booking):
-    return (booking.status == BookingRequest.Status.CONFIRMED
+    return (booking.status in (BookingRequest.Status.CONFIRMED, BookingRequest.Status.DONE)
             and timezone.localdate() <= trip_end(booking) + datetime.timedelta(days=VALID_DAYS_AFTER_TRIP))
 
 
 def missing_for_voucher(booking):
     """What the team still has to fill in before sending vouchers (empty list = ready)."""
     missing = []
-    if booking.status != BookingRequest.Status.CONFIRMED:
+    if booking.status not in (BookingRequest.Status.CONFIRMED, BookingRequest.Status.DONE):
         missing.append("marcar a reserva como Confirmada")
     if booking.total_price is None:
         missing.append("valor total")
