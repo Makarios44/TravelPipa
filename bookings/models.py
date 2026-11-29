@@ -33,6 +33,7 @@ class BookingRequest(TimeStampedModel):
 
     class Source(models.TextChoices):
         SITE = "site", "Site"
+        GOOGLE_ADS = "google_ads", "Google Ads"
         WHATSAPP = "whatsapp", "WhatsApp"
         INSTAGRAM = "instagram", "Instagram"
         REFERRAL = "referral", "Indicação"

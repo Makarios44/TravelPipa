@@ -78,6 +78,16 @@
   </table>
 </div>
 
+{% if by_source %}
+  <h2 class="h5 mt-4">Por origem</h2>
+  <div class="card-p p-0 table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Origem</th><th class="text-end">Reservas</th><th class="text-end">Cobrado (R$)</th><th class="text-end">Comissão (R$)</th></tr></thead>
+      <tbody>{% for r in by_source %}<tr><td>{{ r.name }}</td><td class="text-end">{{ r.n }}</td><td class="text-end">{{ r.total|floatformat:"2g" }}</td><td class="text-end">{{ r.commission|floatformat:"2g" }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+{% endif %}
+
 {% if by_experience %}
   <h2 class="h5 mt-4">Por experiência</h2>
   <div class="card-p p-0 table-responsive">

@@ -16,6 +16,7 @@ from core.context_processors import whatsapp_link
 from core.forms import ReviewForm
 from core.google_reviews import write_review_url
 from core.i18n import current_suffix
+from core.middleware import AdSourceMiddleware
 from core.models import SiteSettings, Testimonial
 from core.templatetags.travelpipa import money
 from tours.models import Experience
@@ -41,6 +42,10 @@ def booking_request(request):
             form.add_error(None, _("Too many requests from this connection. Please try again later or contact us on WhatsApp."))
         elif form.is_valid():
             booking = form.save()
+            ad_source = AdSourceMiddleware.source_for(request)
+            if ad_source:
+                booking.source = ad_source
+                booking.save(update_fields=["source"])
             notify_new_booking(request, booking)
             request.session[SESSION_KEY] = booking.reference
             return redirect("bookings:thanks")
