@@ -1,0 +1,67 @@
+{% extends "panel/base.html" %}
+{% block title %}{% if booking %}Editar {{ booking.reference }}{% else %}Nova reserva{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>{% if booking %}Editar reserva {{ booking.reference }}{% else %}Nova reserva{% endif %}</h1>
+  <p class="sub">{% if booking %}Corrija data, pessoas, trajeto ou valores. Motorista, voucher e financeiro continuam na página da reserva.{% else %}Para clientes que reservaram direto com vocês (WhatsApp, Instagram, indicação). Depois de salvar, a reserva aparece em Viagens, Pendências e Vendas do mês como as do site.{% endif %}</p>
+</div>{% if booking %}<a class="btn btn-outline-secondary" href="{% url 'panel:booking_detail' booking.pk %}">Voltar</a>{% endif %}</div>
+
+<form method="post" novalidate class="manual-booking">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card-p">
+        <h2><i class="bi bi-person"></i> Cliente</h2>
+        {% include "panel/_field.html" with field=form.full_name %}
+        <div class="row g-2">
+          <div class="col-sm-6">{% include "panel/_field.html" with field=form.phone %}</div>
+          <div class="col-sm-6">{% include "panel/_field.html" with field=form.email %}</div>
+        </div>
+        <div class="row g-2">
+          <div class="col-sm-6">{% include "panel/_field.html" with field=form.source %}</div>
+          <div class="col-sm-6">{% include "panel/_field.html" with field=form.service_language %}</div>
+        </div>
+      </div>
+      <div class="card-p mt-3">
+        <h2><i class="bi bi-map"></i> Viagem</h2>
+        <div class="row g-2">
+          <div class="col-sm-8">{% include "panel/_field.html" with field=form.experience %}</div>
+          <div class="col-sm-4">{% include "panel/_field.html" with field=form.people %}</div>
+        </div>
+        {% include "panel/_field.html" with field=form.experience_title %}
+        <div class="row g-2">
+          <div class="col-sm-6">{% include "panel/_field.html" with field=form.preferred_date %}</div>
+          <div class="col-sm-6">{% include "panel/_field.html" with field=form.pickup_time %}</div>
+        </div>
+        {% include "panel/_field.html" with field=form.round_trip %}
+        <div class="row g-2">
+          <div class="col-sm-6">{% include "panel/_field.html" with field=form.return_date %}</div>
+          <div class="col-sm-6">{% include "panel/_field.html" with field=form.return_time %}</div>
+        </div>
+        {% include "panel/_field.html" with field=form.pickup_place %}
+        {% include "panel/_field.html" with field=form.dropoff_place %}
+        {% include "panel/_field.html" with field=form.flight_number %}
+        {% include "panel/_field.html" with field=form.notes %}
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card-p">
+        <h2><i class="bi bi-cash-coin"></i> Valores</h2>
+        {% include "panel/_field.html" with field=form.total_price %}
+        {% if form.deposit_received %}{% include "panel/_field.html" with field=form.deposit_received %}
+        {% else %}<p class="small muted">Sinal pago pelo Mercado Pago: R$ {{ booking.paid_amount|floatformat:"2g" }}.</p>{% endif %}
+        {% include "panel/_field.html" with field=form.driver_amount %}
+      </div>
+      <div class="card-p mt-3">
+        <h2><i class="bi bi-flag"></i> Situação</h2>
+        {% include "panel/_field.html" with field=form.status %}
+        {% include "panel/_field.html" with field=form.internal_notes %}
+      </div>
+      <div class="d-grid mt-3">
+        <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-check-lg"></i> {% if booking %}Salvar alterações{% else %}Cadastrar reserva{% endif %}</button>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -221,6 +221,8 @@ def driver_whatsapp_url(booking, request=None):
 
 def send_client_email(booking, request=None):
     """E-mail the voucher link to the customer. Returns an error text or ""."""
+    if not booking.email:
+        return "Esta reserva não tem e-mail do cliente: envie pelo WhatsApp."
     missing = missing_for_voucher(booking)
     if missing:
         return "Antes de enviar, preencha: " + ", ".join(missing) + "."

@@ -4,10 +4,11 @@
 <div class="page-head">
   <div><a class="small fw-semibold" href="{% url 'panel:bookings' %}">← Reservas</a>
     <h1 class="mt-1">{{ booking.reference }} <span class="badge-status st-{{ booking.status }} align-middle fs-6">{{ booking.status_label }}</span></h1>
-    <p class="sub">Recebida em {{ booking.created_at|date:"d/m/Y \à\s H:i" }}</p></div>
+    <p class="sub">{% if booking.source == "site" %}Recebida pelo site{% else %}Cadastrada pela equipe · origem: {{ booking.get_source_display }}{% endif %} em {{ booking.created_at|date:"d/m/Y \à\s H:i" }}</p></div>
   <div class="d-flex flex-wrap gap-2">
     {% if whatsapp_url %}<a class="btn btn-whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>{% endif %}
-    <a class="btn btn-outline-secondary" href="mailto:{{ booking.email }}?subject=TravelPipa%20-%20{{ booking.reference }}"><i class="bi bi-envelope"></i> E-mail</a>
+    {% if booking.email %}<a class="btn btn-outline-secondary" href="mailto:{{ booking.email }}?subject=TravelPipa%20-%20{{ booking.reference }}"><i class="bi bi-envelope"></i> E-mail</a>{% endif %}
+    <a class="btn btn-outline-secondary" href="{% url 'panel:booking_edit' booking.pk %}"><i class="bi bi-pencil"></i> Editar dados</a>
     {% if booking.status == "cancelled" or booking.status == "rejected" %}
       <form method="post" action="{% url 'panel:booking_status' booking.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reactivate"><button class="btn btn-outline-primary" type="submit"><i class="bi bi-arrow-counterclockwise"></i> Reativar</button></form>
     {% elif booking.status != "done" %}
@@ -30,7 +31,7 @@
         <dt>Pessoas</dt><dd>{{ booking.people }}</dd>
         {% if booking.quote_summary %}<dt>Valor mostrado ao cliente</dt><dd><strong>{{ booking.quote_summary }}</strong></dd>{% endif %}
         <dt>Nome</dt><dd>{{ booking.full_name }}</dd>
-        <dt>E-mail</dt><dd><a href="mailto:{{ booking.email }}">{{ booking.email }}</a></dd>
+        <dt>E-mail</dt><dd>{% if booking.email %}<a href="mailto:{{ booking.email }}">{{ booking.email }}</a>{% else %}<span class="muted">não informado</span>{% endif %}</dd>
         <dt>WhatsApp / telefone</dt><dd>{{ booking.phone }}</dd>
         <dt>Idioma de atendimento</dt><dd>{{ booking.get_service_language_display }}</dd>
         <dt>Observações do cliente</dt><dd>{{ booking.notes|default:"—"|linebreaksbr }}</dd>
@@ -141,7 +142,7 @@
         <div class="d-grid gap-2">
           <a class="btn btn-outline-primary" href="{{ voucher_client_url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver voucher do cliente</a>
           {% if voucher_client_whatsapp %}<a class="btn btn-whatsapp" href="{{ voucher_client_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar ao cliente pelo WhatsApp</a>{% endif %}
-          <button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar ao cliente por e-mail</button>
+          {% if booking.email %}<button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar ao cliente por e-mail</button>{% endif %}
         </div>
         <h3 class="h6 mt-4">Motorista <small class="muted">(valor total, sinal e quanto cobrar)</small></h3>
         <div class="d-grid gap-2">
@@ -172,7 +173,7 @@
       </div>
       <div class="d-grid gap-2">
         <button class="btn btn-outline-secondary" type="submit" name="action" value="save"><i class="bi bi-check-lg"></i> Salvar</button>
-        <button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar por e-mail ao cliente</button>
+        {% if booking.email %}<button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar por e-mail ao cliente</button>{% endif %}
         {% if driver_whatsapp_url %}<a class="btn btn-whatsapp" href="{{ driver_whatsapp_url }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar pelo WhatsApp</a>{% endif %}
       </div>
       {% if driver_preview %}
