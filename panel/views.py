@@ -714,6 +714,13 @@ def sales(request):
                        if b.commission_received_at is None and b.commission is not None), zero)
     open_requests = list(base.filter(status__in=(S.PENDING, S.CONTACTED), preferred_date__gte=first,
                                      preferred_date__lt=nxt))
+    by_source = {}
+    for b in sold:
+        row = by_source.setdefault(b.source, {"name": b.get_source_display(), "n": 0, "total": zero,
+                                              "commission": zero})
+        row["n"] += 1
+        row["total"] += b.total_price or zero
+        row["commission"] += b.commission or zero
     by_experience = {}
     for b in sold:
         row = by_experience.setdefault(b.trip_title_pt, {"title": b.trip_title_pt, "n": 0, "people": 0,
@@ -736,6 +743,7 @@ def sales(request):
         "missing_driver": [b for b in sold if b.total_price is not None and b.driver_amount is None],
         "sold": sorted(sold, key=lambda b: (b.preferred_date, b.pickup_time or datetime.time())),
         "this_url": request.get_full_path(),
+        "by_source": sorted(by_source.values(), key=lambda r: -r["n"]),
         "open_requests": open_requests, "by_experience": sorted(by_experience.values(), key=lambda r: -r["total"]),
         "legs": month_legs, "cancelled": base.filter(status=S.CANCELLED, preferred_date__gte=first,
                                                     preferred_date__lt=nxt).count()})
