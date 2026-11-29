@@ -118,7 +118,7 @@ def create_preference(booking, return_url, notification_url):
             "currency_id": "BRL",
             "unit_price": float(booking.deposit_amount),
         }],
-        "payer": {"email": booking.email, "name": first_name},
+        "payer": {"email": booking.email, "name": first_name} if booking.email else {"name": first_name},
         "external_reference": str(booking.uuid),
         "back_urls": {"success": return_url, "failure": return_url, "pending": return_url},
         "notification_url": notification_url,

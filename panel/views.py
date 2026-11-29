@@ -33,7 +33,7 @@ from core.antispam import client_ip_hash
 from core.models import ContactMessage, SiteSettings, Testimonial
 from tours.models import Category, Experience, ExperienceImage
 
-from .forms import (BookingUpdateForm, DriverForm, VoucherForm, CategoryForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
+from .forms import (BookingUpdateForm, DriverForm, ManualBookingForm, VoucherForm, CategoryForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
                     PhotoAltForm, PhotoUploadForm, SiteSettingsForm, TestimonialForm)
 
 ACTIVE_STATUSES = [BookingRequest.Status.PENDING, BookingRequest.Status.CONTACTED, BookingRequest.Status.CONFIRMED]
@@ -584,6 +584,29 @@ def trip_leg(request, pk, kind):
     else:
         messages.success(request, f"{name} de {booking.reference} voltou para as próximas viagens.")
     return redirect(request.POST.get("next") or reverse("panel:trips"))
+
+
+@staff_required
+def booking_create(request):
+    """A booking that came in by WhatsApp, Instagram or referral: registered by the team."""
+    form = ManualBookingForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        booking = form.save()
+        messages.success(request, f"Reserva {booking.reference} de {booking.full_name} cadastrada.")
+        return redirect("panel:booking_detail", pk=booking.pk)
+    return panel_render(request, "panel/booking_manual.html", {"section": "bookings", "form": form, "booking": None})
+
+
+@staff_required
+def booking_edit(request, pk):
+    """Correct a booking's data (date, people, trip, amounts) after it was made."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    form = ManualBookingForm(request.POST or None, instance=booking)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"Dados da reserva {booking.reference} atualizados.")
+        return redirect("panel:booking_detail", pk=pk)
+    return panel_render(request, "panel/booking_manual.html", {"section": "bookings", "form": form, "booking": booking})
 
 
 @staff_required

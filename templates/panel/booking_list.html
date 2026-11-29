@@ -1,7 +1,8 @@
 {% extends "panel/base.html" %}
 {% block title %}Reservas{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Reservas</h1><p class="sub">Solicitações enviadas pelo site. Nenhuma é confirmada automaticamente: entre em contato e atualize o status.</p></div></div>
+<div class="page-head"><div><h1>Reservas</h1><p class="sub">Pedidos do site e reservas cadastradas pela equipe (WhatsApp, Instagram, indicação).</p></div>
+  <a class="btn btn-primary" href="{% url 'panel:booking_create' %}"><i class="bi bi-plus-lg"></i> Nova reserva</a></div>
 <form class="search-row" method="get">
   <input type="hidden" name="status" value="{{ status }}">
   <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Buscar por nome, código, e-mail, telefone ou passeio" aria-label="Buscar">

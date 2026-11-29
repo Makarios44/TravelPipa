@@ -127,6 +127,8 @@ def _attach(message, field, label):
 
 def send_email(booking):
     """E-mail the driver details (with photos) to the customer. Returns an error text or ""."""
+    if not booking.email:
+        return "Esta reserva não tem e-mail do cliente: envie pelo WhatsApp."
     if not booking.has_driver:
         return "Preencha pelo menos o nome do motorista e a placa."
     if not email_configured():

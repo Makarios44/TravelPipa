@@ -31,12 +31,20 @@ class BookingRequest(TimeStampedModel):
         REJECTED = "rejected", "Recusada (Rejected)"
         CANCELLED = "cancelled", "Cancelada (Cancelled)"
 
+    class Source(models.TextChoices):
+        SITE = "site", "Site"
+        WHATSAPP = "whatsapp", "WhatsApp"
+        INSTAGRAM = "instagram", "Instagram"
+        REFERRAL = "referral", "Indicação"
+        OTHER = "other", "Outro"
+
     class Language(models.TextChoices):
         EN = "en", "English"
         PT = "pt-br", "Português"
         ES = "es", "Español"
 
     uuid = models.UUIDField("identificador único", default=uuid.uuid4, unique=True, editable=False)
+    source = models.CharField("origem", max_length=12, choices=Source.choices, default=Source.SITE, db_index=True)
     reference = models.CharField("código da solicitação", max_length=12, unique=True, editable=False)
     experience = models.ForeignKey("tours.Experience", verbose_name="experiência", on_delete=models.SET_NULL,
                                    null=True, blank=True, related_name="booking_requests")
@@ -116,7 +124,8 @@ class BookingRequest(TimeStampedModel):
     people = models.PositiveSmallIntegerField("quantidade de pessoas",
                                               validators=[MinValueValidator(1), MaxValueValidator(60)])
     full_name = models.CharField("nome completo", max_length=150)
-    email = models.EmailField("e-mail")
+    email = models.EmailField("e-mail", blank=True,
+                              help_text="Obrigatório nas reservas pelo site; opcional nas cadastradas no painel.")
     phone = models.CharField("WhatsApp / telefone", max_length=40)
     service_language = models.CharField("idioma de atendimento", max_length=8, choices=Language.choices,
                                         default=Language.EN)
