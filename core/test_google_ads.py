@@ -66,3 +66,15 @@ class AdSourceTests(TestCase):
     def test_normal_visit_sets_no_session(self):
         response = self.client.get("/pt-br/")
         self.assertNotIn("sessionid", response.cookies)
+
+
+class ProductionChecksTests(TestCase):
+    def test_warns_about_weak_key_and_unsigned_webhook(self):
+        from core.checks import production_settings
+        with override_settings(DEBUG=False, SECRET_KEY="change-me", MERCADOPAGO_ACCESS_TOKEN="APP_USR-1",
+                               MERCADOPAGO_WEBHOOK_SECRET=""):
+            ids = {w.id for w in production_settings(None)}
+        self.assertEqual(ids, {"travelpipa.W001", "travelpipa.W002"})
+        with override_settings(DEBUG=False, SECRET_KEY="k" * 10 + "Zx9-Qw8_Lp7" * 6, MERCADOPAGO_ACCESS_TOKEN="APP_USR-1",
+                               MERCADOPAGO_WEBHOOK_SECRET="abc"):
+            self.assertEqual(production_settings(None), [])

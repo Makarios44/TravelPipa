@@ -192,6 +192,8 @@ def valid_signature(request, data_id):
     """Optional check of Mercado Pago's x-signature header (only when a secret is configured)."""
     secret = settings.MERCADOPAGO_WEBHOOK_SECRET
     if not secret:
+        # Still safe: sync_payment re-reads the payment from Mercado Pago. Set the secret to reject forged calls.
+        logger.warning("Mercado Pago webhook accepted without signature check (MERCADOPAGO_WEBHOOK_SECRET is empty)")
         return True
     header = request.headers.get("x-signature", "")
     parts = dict(p.strip().split("=", 1) for p in header.split(",") if "=" in p)
