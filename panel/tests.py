@@ -1,4 +1,5 @@
 """Tests for the TravelPipa management panel (/gestao/)."""
+import datetime
 import json
 import shutil
 import tempfile
@@ -610,3 +611,68 @@ class ManualBookingTests(PanelTestCase):
                          self.data(people="4", total_price="480", deposit_received="", driver_amount=""))
         booking.refresh_from_db()
         self.assertEqual((booking.people, booking.total_price), (4, Decimal("480")))
+
+
+@override_settings(SITE_URL="https://travelpipa.com.br")
+class ReturnLegTests(PanelTestCase):
+    def setUp(self):
+        super().setUp()
+        from decimal import Decimal
+        today = timezone.localdate()
+        self.b = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=today + timezone.timedelta(days=1), people=2,
+            full_name="Rafael Lima", email="", phone="+55 84 98888-7777", service_language="pt-br",
+            status="confirmed", round_trip=True, return_date=today + timezone.timedelta(days=7),
+            pickup_time=datetime.time(14, 30), pickup_place="Aeroporto de Natal", dropoff_place="Pousada Sol",
+            flight_number="G3 1234", notes="Chegamos com 4 malas", total_price=Decimal("460"),
+            deposit_received=Decimal("46"), driver_name="Rodrigo", vehicle_plate="PLZ2E15",
+            driver_phone="84 99999-0000")
+        self.url = reverse("panel:booking_detail", args=[self.b.pk])
+
+    def save_return(self, **extra):
+        data = {"form": "return", "action": "save", "ret-return_time": "17:00", "ret-return_notes": "Saída às 17h",
+                "ret-return_flight_number": "AD 4321", **extra}
+        return self.client.post(self.url, data)
+
+    def test_return_voucher_has_its_own_details(self):
+        self.save_return(**{"ret-return_collect": "200"})
+        self.b.refresh_from_db()
+        page = self.client.get(reverse("voucher", args=[self.b.uuid]) + "?trecho=volta").content.decode()
+        self.assertIn("Voucher da volta", page)
+        self.assertIn("Saída às 17h", page)
+        self.assertIn("AD 4321", page)
+        self.assertNotIn("G3 1234", page)  # outbound flight
+        self.assertNotIn("4 malas", page)  # outbound notes
+        self.assertIn("Pousada Sol", page)  # suggested pickup = outbound destination
+        self.assertIn("R$ 200", page)
+        outbound = self.client.get(reverse("voucher", args=[self.b.uuid])).content.decode()
+        self.assertIn("G3 1234", outbound)
+        self.assertIn("R$ 214", outbound)  # 414 due - 200 collected on the return
+
+    def test_different_driver_on_the_return(self):
+        self.save_return(**{"ret-return_driver_name": "Jailson", "ret-return_vehicle_plate": "qgp 4686",
+                            "ret-return_driver_phone": "84 98888-1111"})
+        self.b.refresh_from_db()
+        self.assertEqual(self.b.return_vehicle_plate, "QGP4686")
+        page = self.client.get(self.url).content.decode()
+        self.assertIn("wa.me/5584988881111", page)  # return driver gets the return voucher
+        from bookings import voucher as vouchers
+        self.b.refresh_from_db()
+        driver_page = self.client.get(vouchers.driver_url(self.b, kind="volta").replace("https://travelpipa.com.br", ""))
+        self.assertContains(driver_page, "Jailson")
+        self.assertContains(driver_page, "Nada a cobrar nesta viagem")
+        self.assertNotContains(driver_page, "Rodrigo")
+
+    def test_plate_required_with_other_driver(self):
+        response = self.save_return(**{"ret-return_driver_name": "Jailson"})
+        self.assertContains(response, "Informe a placa do carro da volta")
+
+    def test_reminder_checklist_for_the_return(self):
+        from panel import trips
+        legs = trips.legs_for(self.b)
+        self.assertIn("horário da volta", legs[1].missing)
+        self.save_return()
+        self.b.refresh_from_db()
+        legs = trips.legs_for(self.b)
+        self.assertNotIn("horário da volta", legs[1].missing)
+        self.assertNotIn("definir motorista e carro da volta", legs[1].missing)  # same driver as outbound

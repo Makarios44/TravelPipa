@@ -42,12 +42,12 @@
         <span class="trip-time">{% if leg.time %}{{ leg.time|time:"H:i" }}{% else %}<span class="badge text-bg-warning">sem hora</span>{% endif %}</span>
         <a class="text-reset text-decoration-none" href="{% url 'panel:booking_detail' b.pk %}">
           <strong>{{ b.trip_title_pt }}</strong>{% if leg.label %} <span class="badge {% if leg.kind == 'volta' %}text-bg-info{% else %}text-bg-light{% endif %}">{{ leg.label }}</span>{% endif %}<br>
-          <span class="small">{{ b.full_name }} · {{ b.people }} pessoa{{ b.people|pluralize }}{% if leg.kind != 'volta' and b.pickup_place %} · {{ b.pickup_place }}{% elif leg.kind == 'volta' and b.dropoff_place %} · saída: {{ b.dropoff_place }}{% endif %}</span><br>
-          <span class="small muted">{% if b.has_driver %}<i class="bi bi-person-badge"></i> {{ b.driver_name }} · {{ b.vehicle_plate }}{% else %}<span class="text-danger"><i class="bi bi-exclamation-circle"></i> sem motorista</span>{% endif %}
+          <span class="small">{{ b.full_name }} · {{ b.people }} pessoa{{ b.people|pluralize }}{% with v=leg.view %}{% if v.pickup %} · {{ v.pickup }}{% if v.dropoff %} → {{ v.dropoff }}{% endif %}{% endif %}{% endwith %}</span><br>
+          <span class="small muted">{% with v=leg.view %}{% if v.has_driver %}<i class="bi bi-person-badge"></i> {{ v.driver_name }} · {{ v.vehicle_plate }}{% else %}<span class="text-danger"><i class="bi bi-exclamation-circle"></i> sem motorista</span>{% endif %}{% endwith %}
             · {{ b.reference }}{% if b.payment_status == "paid" %} · <span class="text-success">sinal pago</span>{% endif %}</span>
         </a>
         <span class="trip-due">
-          {% if not past %}{% if leg.is_first_open %}{% if b.amount_due is not None %}R$ {{ b.amount_due|floatformat:"2g" }}<small>a cobrar</small>{% else %}<small>sem valor total</small>{% endif %}{% else %}<small>cobrado na ida</small>{% endif %}{% endif %}
+          {% if not past %}{% with c=leg.view.collect %}{% if c %}R$ {{ c|floatformat:"2g" }}<small>a cobrar</small>{% elif leg.kind == "volta" %}<small>nada a cobrar</small>{% elif b.total_price is None %}<small>sem valor total</small>{% else %}<small>nada a cobrar</small>{% endif %}{% endwith %}{% endif %}
           <form method="post" action="{% url 'panel:trip_leg' b.pk leg.kind %}" class="mt-1">
             {% csrf_token %}
             {% if past %}<input type="hidden" name="undo" value="1"><input type="hidden" name="next" value="{% url 'panel:trips' %}?when=past">

@@ -32,18 +32,17 @@ def leg_reminder(leg):
     lines = [f"⏰ <b>Lembrete: {t(b.trip_title_pt)}{t(label)}</b>", f"📅 {day}{hour}", "",
              f"👤 {t(b.full_name)} · {b.people} pessoa{'s' if b.people != 1 else ''}"
              + (f" · <a href=\"{_wa(b.phone)}\">WhatsApp</a>" if _wa(b.phone) else "")]
-    if leg.kind == "volta":
-        if b.dropoff_place:
-            lines.append(f"📍 Busca: {t(b.dropoff_place)}")
-    else:
-        route = " → ".join(x for x in (b.pickup_place, b.dropoff_place) if x)
-        if route:
-            lines.append(f"📍 {t(route)}")
-        if b.flight_number:
-            lines.append(f"✈️ Voo {t(b.flight_number)}")
-    lines.append(f"🚗 {t(b.driver_name)} · {t(b.vehicle_plate)}" if b.has_driver else "🚗 ⚠️ sem motorista definido")
-    if leg.is_first_open and b.amount_due is not None:
-        lines.append(f"💵 Motorista cobra no dia: {_brl(b.amount_due)}")
+    v = leg.view
+    route = " → ".join(x for x in (v.pickup, v.dropoff) if x)
+    if route:
+        lines.append(f"📍 {t(route)}")
+    if v.flight:
+        lines.append(f"✈️ Voo {t(v.flight)}")
+    if v.notes:
+        lines.append(f"📝 {t(v.notes[:300])}")
+    lines.append(f"🚗 {t(v.driver_name)} · {t(v.vehicle_plate)}" if v.has_driver else "🚗 ⚠️ sem motorista definido")
+    if v.collect:
+        lines.append(f"💵 Motorista cobra nesta viagem: {_brl(v.collect)}")
     if leg.missing:
         lines += ["", "<b>Falta:</b>"] + [f"• {t(x)}" for x in leg.missing]
     else:
@@ -63,7 +62,7 @@ def daily_agenda(today=None):
             b = leg.booking
             hour = f"{leg.time:%H:%M}" if leg.time else "sem hora"
             label = f" ({leg.label})" if leg.label else ""
-            driver = f"{t(b.driver_name)}" if b.has_driver else "⚠️ sem motorista"
+            driver = f"{t(leg.view.driver_name)}" if leg.view.has_driver else "⚠️ sem motorista"
             lines.append(f"• <b>{hour}</b> <a href=\"{_url(b)}\">{t(b.full_name)}</a> — {t(b.trip_title_pt)}{t(label)} · {driver}")
     else:
         lines.append("Nenhuma viagem hoje.")

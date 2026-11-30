@@ -120,6 +120,25 @@ class BookingRequest(TimeStampedModel):
     commission_received_at = models.DateTimeField("comissão confirmada em", null=True, blank=True, editable=False)
     outbound_done_at = models.DateTimeField("ida concluída em", null=True, blank=True, editable=False)
     return_done_at = models.DateTimeField("volta concluída em", null=True, blank=True, editable=False)
+    # Return leg (round trips): its own pickup, flight, guest notes and driver. Empty fields fall back to a
+    # suggestion (pickup = outbound destination, destination = outbound pickup, same driver).
+    return_pickup_place = models.CharField("busca na volta", max_length=150, blank=True,
+                                           help_text="Vazio = destino da ida (ex.: a pousada).")
+    return_dropoff_place = models.CharField("destino da volta", max_length=150, blank=True,
+                                            help_text="Vazio = local de embarque da ida (ex.: o aeroporto).")
+    return_flight_number = models.CharField("voo da volta", max_length=20, blank=True,
+                                            help_text="Ex.: G3 1235 — sai 18:40")
+    return_notes = models.TextField("observações do hóspede para a volta", blank=True)
+    return_collect = models.DecimalField(
+        "valor a cobrar na volta (R$)", max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Vazio = tudo é cobrado na ida.")
+    return_driver_name = models.CharField("motorista da volta", max_length=80, blank=True,
+                                          help_text="Vazio = o mesmo motorista da ida.")
+    return_driver_phone = models.CharField("WhatsApp do motorista da volta", max_length=30, blank=True)
+    return_vehicle_model = models.CharField("carro da volta", max_length=60, blank=True)
+    return_vehicle_plate = models.CharField("placa da volta", max_length=10, blank=True)
+    return_driver_token = models.UUIDField("código do voucher do motorista da volta", null=True, blank=True,
+                                           editable=False, db_index=True)
     outbound_reminded_at = models.DateTimeField("lembrete da ida enviado em", null=True, blank=True, editable=False)
     return_reminded_at = models.DateTimeField("lembrete da volta enviado em", null=True, blank=True, editable=False)
     driver_token = models.UUIDField("código do voucher do motorista", null=True, blank=True, editable=False,

@@ -181,3 +181,4 @@ a { text-underline-offset: .2em; }
 .cancel-box > summary { list-style: none; }
 .cancel-box > summary::-webkit-details-marker { display: none; }
 .cancel-pop { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 5; width: 280px; padding: .9rem; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(18, 59, 80, .15); }
+.return-card { border-left: 4px solid #0d6e6e; }

@@ -33,7 +33,7 @@ from core.antispam import client_ip_hash
 from core.models import ContactMessage, SiteSettings, Testimonial
 from tours.models import Category, Experience, ExperienceImage
 
-from .forms import (BookingUpdateForm, DriverForm, ManualBookingForm, VoucherForm, CategoryForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
+from .forms import (BookingUpdateForm, DriverForm, ManualBookingForm, ReturnLegForm, VoucherForm, CategoryForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
                     PhotoAltForm, PhotoUploadForm, SiteSettingsForm, TestimonialForm)
 
 ACTIVE_STATUSES = [BookingRequest.Status.PENDING, BookingRequest.Status.CONTACTED, BookingRequest.Status.CONFIRMED]
@@ -496,6 +496,18 @@ def booking_detail(request, pk):
     is_voucher_post = posted == "voucher"
     form = BookingUpdateForm(request.POST if posted == "" else None, instance=booking)
     voucher_form = VoucherForm(request.POST if is_voucher_post else None, instance=booking)
+    return_form = ReturnLegForm(request.POST if posted == "return" else None, instance=booking)
+    if posted == "return" and return_form.is_valid():
+        booking = return_form.save()
+        if request.POST.get("action") == "email":
+            error = vouchers.send_client_email(booking, request, "volta")
+            if error:
+                messages.error(request, error)
+            else:
+                messages.success(request, f"Voucher da volta enviado para {booking.email}.")
+        else:
+            messages.success(request, "Dados da volta salvos.")
+        return redirect(reverse("panel:booking_detail", args=[pk]) + "#volta")
     if is_voucher_post and voucher_form.is_valid():
         booking = voucher_form.save()
         if request.POST.get("action") == "email":
@@ -537,7 +549,21 @@ def booking_detail(request, pk):
         "email_ready": driver_message.email_configured(),
         "voucher_form": voucher_form, "voucher_missing": vouchers.missing_for_voucher(booking),
         "legs": trips.legs_for(booking),
-        **(_voucher_links(request, booking) if not vouchers.missing_for_voucher(booking) else {})})
+        **(_voucher_links(request, booking) if not vouchers.missing_for_voucher(booking) else {}),
+        **(_return_context(request, booking, return_form) if booking.round_trip and booking.return_date else {})})
+
+
+def _return_context(request, booking, form):
+    missing = vouchers.missing_for_voucher(booking, "volta")
+    ctx = {"return_form": form, "return_missing": missing, "return_leg": vouchers.leg_for(booking, "volta")}
+    if not missing:
+        ctx.update({
+            "return_client_url": vouchers.client_url(booking, request, "volta"),
+            "return_driver_url": vouchers.driver_url(booking, request, "volta"),
+            "return_client_whatsapp": vouchers.client_whatsapp_url(booking, request, "volta"),
+            "return_driver_whatsapp": vouchers.driver_whatsapp_url(booking, request, "volta"),
+        })
+    return ctx
 
 
 def _voucher_links(request, booking):

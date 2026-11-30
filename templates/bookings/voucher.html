@@ -17,43 +17,42 @@
   {% if is_driver %}<p class="v-badge">Voucher do motorista</p>{% endif %}
 
   <section class="v-block">
-    <h2>{{ trip_title }}</h2>
+    <h2>{{ trip_title }}{% if leg_label %} <span class="v-leg">{{ leg_label }}</span>{% endif %}</h2>
     <dl>
-      <div><dt>{{ labels.date }}</dt><dd>{{ date }}{% if booking.pickup_time %} · {{ booking.pickup_time|time:"H:i" }}{% endif %}{% if booking.round_trip %} ({{ labels.round }}){% endif %}</dd></div>
-      {% if return_date %}<div><dt>{{ labels.return }}</dt><dd>{{ return_date }}{% if booking.return_time %} · {{ booking.return_time|time:"H:i" }}{% endif %}</dd></div>{% endif %}
-      {% if booking.pickup_place %}<div><dt>{{ labels.from }}</dt><dd>{{ booking.pickup_place }}</dd></div>{% endif %}
-      {% if booking.dropoff_place %}<div><dt>{{ labels.to }}</dt><dd>{{ booking.dropoff_place }}</dd></div>{% endif %}
-      {% if booking.flight_number %}<div><dt>{{ labels.flight }}</dt><dd>{{ booking.flight_number }}</dd></div>{% endif %}
+      <div><dt>{{ labels.date }}</dt><dd>{{ date }}{% if leg.time %} · {{ leg.time|time:"H:i" }}{% endif %}</dd></div>
+      {% if leg.flight %}<div><dt>{{ labels.flight }}</dt><dd>{{ leg.flight }}</dd></div>{% endif %}
+      {% if leg.pickup %}<div><dt>{{ labels.from }}</dt><dd>{{ leg.pickup }}</dd></div>{% endif %}
+      {% if leg.dropoff %}<div><dt>{{ labels.to }}</dt><dd>{{ leg.dropoff }}</dd></div>{% endif %}
       <div><dt>{{ labels.name }}</dt><dd>{{ booking.full_name }}</dd></div>
       <div><dt>{{ labels.people }}</dt><dd>{{ booking.people }}</dd></div>
       {% if is_driver %}
         <div><dt>WhatsApp do cliente</dt><dd>{% if customer_whatsapp %}<a href="{{ customer_whatsapp }}">{{ booking.phone }}</a>{% else %}{{ booking.phone }}{% endif %}</dd></div>
-        {% if booking.notes %}<div class="v-wide"><dt>Observações do cliente</dt><dd>{{ booking.notes|linebreaksbr }}</dd></div>{% endif %}
       {% endif %}
+      {% if leg.notes %}<div class="v-wide"><dt>{% if is_driver %}Observações do cliente{% else %}{{ labels.notes }}{% endif %}</dt><dd>{{ leg.notes|linebreaksbr }}</dd></div>{% endif %}
     </dl>
   </section>
 
   <section class="v-block">
-    {% if booking.has_driver %}
+    {% if leg.has_driver %}
       <dl>
-        <div><dt>{{ labels.driver }}</dt><dd>{{ booking.driver_name }}</dd></div>
-        {% if booking.vehicle_model %}<div><dt>{{ labels.car }}</dt><dd>{{ booking.vehicle_model }}</dd></div>{% endif %}
-        <div><dt>{{ labels.plate }}</dt><dd class="v-plate">{{ booking.vehicle_plate }}</dd></div>
+        <div><dt>{{ labels.driver }}</dt><dd>{{ leg.driver_name }}</dd></div>
+        {% if leg.vehicle_model %}<div><dt>{{ labels.car }}</dt><dd>{{ leg.vehicle_model }}</dd></div>{% endif %}
+        <div><dt>{{ labels.plate }}</dt><dd class="v-plate">{{ leg.vehicle_plate }}</dd></div>
       </dl>
     {% elif not is_driver %}
       <p class="v-note">{{ labels.driver_soon }}</p>
     {% endif %}
   </section>
 
-  {% if total %}
+  {% if money_rows %}
   <section class="v-block v-money">
     <dl>
-      <div><dt>{{ labels.total }}</dt><dd>{{ total }}</dd></div>
-      <div><dt>{{ labels.deposit }}</dt><dd>− {{ deposit }}</dd></div>
-      <div class="v-due"><dt>{{ labels.due }}</dt><dd>{{ due }}</dd></div>
+      {% for label, value, strong in money_rows %}<div{% if strong %} class="v-due"{% endif %}><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
     </dl>
     <p class="v-note">{% if paid_full %}{{ labels.paid_full }}{% else %}{{ labels.due_how }}{% endif %}</p>
   </section>
+  {% elif is_driver and nothing_to_pay %}
+  <section class="v-block"><p class="v-note mb-0"><strong>Nada a cobrar nesta viagem.</strong></p></section>
   {% endif %}
 
   {% if not is_driver and help_url %}

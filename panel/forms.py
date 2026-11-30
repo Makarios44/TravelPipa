@@ -302,14 +302,46 @@ class BookingUpdateForm(PanelFormMixin, forms.ModelForm):
         return booking
 
 
+class ReturnLegForm(PanelFormMixin, forms.ModelForm):
+    """The return trip of a round trip: its own pickup, flight, guest notes, driver and amount to collect."""
+    class Meta:
+        model = BookingRequest
+        fields = ["return_time", "return_pickup_place", "return_dropoff_place", "return_flight_number",
+                  "return_notes", "return_collect", "return_driver_name", "return_driver_phone",
+                  "return_vehicle_model", "return_vehicle_plate"]
+        widgets = {"return_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+                   "return_notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, prefix="ret", **kwargs)
+        b = self.instance
+        if not b.return_pickup_place and b.dropoff_place:
+            self.fields["return_pickup_place"].widget.attrs["placeholder"] = b.dropoff_place
+        if not b.return_dropoff_place and b.pickup_place:
+            self.fields["return_dropoff_place"].widget.attrs["placeholder"] = b.pickup_place
+        if b.driver_name:
+            self.fields["return_driver_name"].widget.attrs["placeholder"] = f"{b.driver_name} (mesmo da ida)"
+
+    def clean_return_vehicle_plate(self):
+        return "".join(self.cleaned_data.get("return_vehicle_plate", "").split()).upper()
+
+    def clean(self):
+        data = super().clean()
+        collect, total = data.get("return_collect"), self.instance.total_price
+        if collect is not None and total is not None and collect > total:
+            self.add_error("return_collect", "Não pode ser maior que o valor total.")
+        if data.get("return_driver_name") and not data.get("return_vehicle_plate"):
+            self.add_error("return_vehicle_plate", "Informe a placa do carro da volta.")
+        return data
+
+
 class VoucherForm(PanelFormMixin, forms.ModelForm):
     """Trip details and amounts printed on the customer and driver vouchers."""
     class Meta:
         model = BookingRequest
-        fields = ["pickup_time", "pickup_place", "dropoff_place", "flight_number", "return_time",
+        fields = ["pickup_time", "pickup_place", "dropoff_place", "flight_number",
                   "total_price", "deposit_received"]
-        widgets = {"pickup_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
-                   "return_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
+        widgets = {"pickup_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, prefix="vch", **kwargs)
@@ -317,8 +349,6 @@ class VoucherForm(PanelFormMixin, forms.ModelForm):
         if booking.total_price is None and booking.quoted_total is not None:
             self.initial["total_price"] = booking.quoted_total
             self.fields["total_price"].help_text = "Sugerido pelo valor calculado na reserva; confira."
-        if not booking.round_trip:
-            del self.fields["return_time"]
         if booking.payment_status == BookingRequest.PaymentStatus.PAID:
             del self.fields["deposit_received"]
 

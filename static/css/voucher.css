@@ -31,3 +31,4 @@ dd { margin: .1rem 0 0; font-weight: 600; }
 @media (max-width: 520px) { .voucher { margin: 0; border-radius: 0; padding: 1.25rem; } dl { grid-template-columns: 1fr; } }
 @media print { body { background: #fff; } .voucher { box-shadow: none; margin: 0; max-width: none; } .v-actions { display: none; } }
 dd a { color: #0d6e6e; }
+.v-leg { display: inline-block; margin-left: .4rem; padding: .1rem .6rem; border-radius: 99px; background: #0d6e6e; color: #fff; font-size: .8rem; vertical-align: middle; }

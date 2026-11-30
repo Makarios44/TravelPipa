@@ -232,21 +232,24 @@ def voucher(request, token):
     if not vouchers.is_available(booking):
         raise Http404
     site = SiteSettings.load()
-    ctx = vouchers.client_context(booking)
-    ctx.update({"labels": ctx["t"], "heading": ctx["t"]["title"], "is_driver": False, "site": site,
-                "help_url": whatsapp_link(site, f"{booking.reference}")})
+    kind = "volta" if request.GET.get("trecho") == "volta" and booking.round_trip and booking.return_date else "ida"
+    ctx = vouchers.client_context(booking, kind)
+    ctx.update({"labels": ctx["t"], "heading": ctx["t"]["title_return" if kind == "volta" else "title"],
+                "is_driver": False, "site": site, "help_url": whatsapp_link(site, f"{booking.reference}")})
     return _voucher_response(request, booking, ctx)
 
 
 @never_cache
 def driver_voucher(request, token):
     """Driver voucher (Portuguese): customer contact and the amount to collect."""
-    booking = BookingRequest.objects.select_related("experience").filter(driver_token=token).first()
+    qs = BookingRequest.objects.select_related("experience")
+    booking, kind = qs.filter(driver_token=token).first(), "ida"
+    if not booking:
+        booking, kind = qs.filter(return_driver_token=token).first(), "volta"
     if not booking or not vouchers.is_available(booking):
         raise Http404
-    ctx = vouchers.driver_context(booking)
-    labels = dict(vouchers.CLIENT["pt-br"], deposit="Sinal já pago", due="Cobrar do cliente no dia",
-                  due_how="Receber por Pix ou dinheiro.", name="Cliente")
-    ctx.update({"labels": labels, "heading": "Voucher da viagem", "is_driver": True, "lang": "pt-br",
-                "paid_full": booking.amount_due == 0})
+    ctx = vouchers.driver_context(booking, kind)
+    labels = dict(vouchers.CLIENT["pt-br"], due_how="Receber por Pix ou dinheiro.", name="Cliente")
+    ctx.update({"labels": labels, "heading": "Voucher da volta" if kind == "volta" else "Voucher da viagem",
+                "is_driver": True, "lang": "pt-br"})
     return _voucher_response(request, booking, ctx)

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from django.db import models
 from django.utils import timezone
 
+from bookings.legs import LegView
 from bookings.models import BookingRequest
 
 S = BookingRequest.Status
@@ -56,19 +57,24 @@ class Leg:
         return isinstance(other, Leg) and (self.booking.pk, self.kind) == (other.booking.pk, other.kind)
 
     @property
+    def view(self):
+        """This leg's own details (pickup, flight, notes, driver, amount to collect)."""
+        return LegView(self.booking, self.kind)
+
+    @property
     def missing(self):
         """What is still to do before this leg (reminder checklist)."""
-        b, items = self.booking, []
+        b, v, items = self.booking, self.view, []
         if b.status != S.CONFIRMED:
             items.append("confirmar a reserva com o cliente")
-        if not b.has_driver:
-            items.append("definir motorista e carro")
-        elif not b.driver_sent_at:
+        if not v.has_driver:
+            items.append("definir motorista e carro" + (" da volta" if v.is_return else ""))
+        elif not v.is_return and not b.driver_sent_at:
             items.append("enviar os dados do motorista ao cliente")
-        if not (b.return_time if self.kind == "volta" else b.pickup_time):
-            items.append("horário" + (" da volta" if self.kind == "volta" else " de saída"))
-        if not b.pickup_place and self.kind != "volta":
-            items.append("local de embarque")
+        if not v.time:
+            items.append("horário" + (" da volta" if v.is_return else " de saída"))
+        if not v.pickup:
+            items.append("local de busca da volta" if v.is_return else "local de embarque")
         if b.total_price is None:
             items.append("valor total")
         if not b.deposit_paid:
