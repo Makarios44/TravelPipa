@@ -145,6 +145,8 @@ class BookingRequest(TimeStampedModel):
                                     db_index=True)
     people = models.PositiveSmallIntegerField("quantidade de pessoas",
                                               validators=[MinValueValidator(1), MaxValueValidator(60)])
+    children_ages = models.CharField("idades das crianças", max_length=60, blank=True,
+                                     help_text="Separadas por vírgula, ex.: 4, 10. As crianças contam em “pessoas”.")
     full_name = models.CharField("nome completo", max_length=150)
     email = models.EmailField("e-mail", blank=True,
                               help_text="Obrigatório nas reservas pelo site; opcional nas cadastradas no painel.")
@@ -226,8 +228,28 @@ class BookingRequest(TimeStampedModel):
         return (exp.title_pt or exp.title_en) if exp else self.experience_title
 
     @property
+    def is_transfer(self):
+        """Transfers have a driver and a car; tours have a guide (and maybe no plate at all, like a boat)."""
+        if self.experience_id:
+            return self.experience.is_transfer
+        title = (self.experience_title or "").lower()
+        return bool(self.round_trip or self.flight_number or "transfer" in title or "traslado" in title)
+
+    @property
+    def staff_word(self):
+        return "motorista" if self.is_transfer else "guia"
+
+    @property
+    def children_list(self):
+        from tours.pricing import parse_ages
+        try:
+            return parse_ages(self.children_ages)
+        except ValueError:
+            return []
+
+    @property
     def has_driver(self):
-        return bool(self.driver_name and self.vehicle_plate)
+        return bool(self.driver_name and (self.vehicle_plate or not self.is_transfer))
 
     @property
     def phone_digits(self):

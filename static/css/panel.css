@@ -182,3 +182,11 @@ a { text-underline-offset: .2em; }
 .cancel-box > summary::-webkit-details-marker { display: none; }
 .cancel-pop { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 5; width: 280px; padding: .9rem; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(18, 59, 80, .15); }
 .return-card { border-left: 4px solid #0d6e6e; }
+
+/* New/edit booking: children ages and live total */
+.kids-list { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .4rem; }
+.kid { display: flex; align-items: center; gap: .4rem; }
+.kid input { width: 5.5rem; }
+.calc-box { background: #f6f8fa; border: 1px solid #e3e8ee; border-radius: .6rem; padding: .7rem .85rem; margin: -.4rem 0 1rem; }
+.calc-line { display: flex; justify-content: space-between; gap: 1rem; }
+.calc-line.due { border-top: 1px dashed #cfd6de; margin-top: .35rem; padding-top: .35rem; font-size: 1.05rem; }

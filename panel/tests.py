@@ -45,6 +45,15 @@ class PanelTestCase(TestCase):
         self.client.force_login(self.staff)
 
 
+def _as_transfer(self):
+    """These scenarios are transfers (driver, car, plate, flight)."""
+    self.cat.is_transfer = True
+    self.cat.save()
+
+
+PanelTestCase.as_transfer = _as_transfer
+
+
 class AccessTests(PanelTestCase):
     PAGES = ["panel:dashboard", "panel:experiences", "panel:experience_new", "panel:categories",
              "panel:category_new", "panel:bookings", "panel:messages", "panel:testimonials",
@@ -315,6 +324,7 @@ class OtherSectionsTests(PanelTestCase):
 class DriverDetailsTests(PanelTestCase):
     def setUp(self):
         super().setUp()
+        self.as_transfer()
         SiteSettings.objects.update_or_create(pk=1, defaults={"email": "contato@travelpipa.com.br"})
         self.booking = BookingRequest.objects.create(
             experience=self.tour, preferred_date=timezone.localdate(), people=2, full_name="Ana Souza",
@@ -375,6 +385,7 @@ class DriverDetailsTests(PanelTestCase):
 class VoucherTests(PanelTestCase):
     def setUp(self):
         super().setUp()
+        self.as_transfer()
         from decimal import Decimal
         self.booking = BookingRequest.objects.create(
             experience=self.tour, preferred_date=timezone.localdate() + timezone.timedelta(days=3), people=3,
@@ -465,6 +476,7 @@ class VoucherTests(PanelTestCase):
 class TripsSalesTests(PanelTestCase):
     def setUp(self):
         super().setUp()
+        self.as_transfer()
         from decimal import Decimal
         self.today = timezone.localdate()
         self.rt = BookingRequest.objects.create(
@@ -587,6 +599,7 @@ class ManualBookingTests(PanelTestCase):
                             "Carla Dias")
 
     def test_round_trip_needs_return_date(self):
+        self.as_transfer()
         response = self.client.post(reverse("panel:booking_create"), self.data(round_trip="on"))
         self.assertContains(response, "Informe a data da volta")
         self.assertFalse(BookingRequest.objects.filter(full_name="Carla Dias").exists())
@@ -617,6 +630,7 @@ class ManualBookingTests(PanelTestCase):
 class ReturnLegTests(PanelTestCase):
     def setUp(self):
         super().setUp()
+        self.as_transfer()
         from decimal import Decimal
         today = timezone.localdate()
         self.b = BookingRequest.objects.create(

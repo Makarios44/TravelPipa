@@ -28,7 +28,7 @@
         <dt>Passeio</dt><dd>{% if booking.experience %}<a href="{% url 'panel:experience_edit' booking.experience.pk %}">{{ booking.experience.title_pt|default:booking.experience.title_en }}</a>{% else %}{{ booking.experience_title }} <small class="muted">(passeio excluído)</small>{% endif %}</dd>
         <dt>{% if booking.round_trip %}Ida{% else %}Data do passeio{% endif %}</dt><dd>{{ booking.preferred_date|date:"l, d/m/Y" }}</dd>
         {% if booking.round_trip %}<dt>Volta</dt><dd>{{ booking.return_date|date:"l, d/m/Y" }} <span class="badge text-bg-warning">Ida e volta{% if not booking.quote_summary %} — negociar desconto{% endif %}</span></dd>{% endif %}
-        <dt>Pessoas</dt><dd>{{ booking.people }}</dd>
+        <dt>Pessoas</dt><dd>{{ booking.people }}{% if booking.children_ages %} <small class="muted">(crianças: {{ booking.children_ages }} anos)</small>{% endif %}</dd>
         {% if booking.quote_summary %}<dt>Valor mostrado ao cliente</dt><dd><strong>{{ booking.quote_summary }}</strong></dd>{% endif %}
         <dt>Nome</dt><dd>{{ booking.full_name }}</dd>
         <dt>E-mail</dt><dd>{% if booking.email %}<a href="mailto:{{ booking.email }}">{{ booking.email }}</a>{% else %}<span class="muted">não informado</span>{% endif %}</dd>
@@ -60,21 +60,21 @@
             <div><dt>Cobrado do cliente</dt><dd>R$ {{ booking.total_price|floatformat:"2g" }}</dd></div>
             <div><dt>Sinal recebido</dt><dd>R$ {{ booking.deposit_paid|floatformat:"2g" }}</dd></div>
             {% if booking.commission is not None %}
-              <div><dt>Motorista fica com</dt><dd>R$ {{ booking.driver_amount|floatformat:"2g" }}</dd></div>
+              <div><dt>{{ booking.staff_word|capfirst }} fica com</dt><dd>R$ {{ booking.driver_amount|floatformat:"2g" }}</dd></div>
               <div><dt>Comissão TravelPipa</dt><dd>R$ {{ booking.commission|floatformat:"2g" }}</dd></div>
               <div class="due"><dt>Entrou no caixa</dt><dd>R$ {{ booking.cash_in|floatformat:"2g" }}</dd></div>
               {% if not booking.commission_received_at %}
-                <div><dt>{% if booking.commission_to_complete < 0 %}Devolver ao motorista{% else %}A completar{% endif %}</dt><dd>R$ {% if booking.commission_to_complete < 0 %}{{ booking.commission_to_complete|floatformat:"2g"|cut:"-" }}{% else %}{{ booking.commission_to_complete|floatformat:"2g" }}{% endif %}</dd></div>
+                <div><dt>{% if booking.commission_to_complete < 0 %}Devolver ao {{ booking.staff_word }}{% else %}A completar{% endif %}</dt><dd>R$ {% if booking.commission_to_complete < 0 %}{{ booking.commission_to_complete|floatformat:"2g"|cut:"-" }}{% else %}{{ booking.commission_to_complete|floatformat:"2g" }}{% endif %}</dd></div>
               {% endif %}
             {% endif %}
           </dl>
           <form method="post" action="{% url 'panel:booking_finance' booking.pk %}" class="mb-2">{% csrf_token %}
-            <label class="form-label small fw-semibold" for="f-driver">Valor do motorista (R$)</label>
+            <label class="form-label small fw-semibold" for="f-driver">Valor do {{ booking.staff_word }} (R$)</label>
             <div class="input-group input-group-sm">
               <input class="form-control" id="f-driver" name="driver_amount" inputmode="decimal" value="{% if booking.driver_amount is not None %}{{ booking.driver_amount|floatformat:"2" }}{% endif %}" placeholder="Ex.: 180">
               <button class="btn btn-outline-secondary" type="submit" name="action" value="save">Salvar</button>
             </div>
-            <div class="form-text">Quanto fica com o motorista ou guia. Pode mudar depois, se o valor do motorista subir ou baixar.</div>
+            <div class="form-text">Quanto fica com o {{ booking.staff_word }}. Pode mudar depois, se esse valor subir ou baixar.</div>
           </form>
           {% if booking.commission is not None %}
             {% if booking.commission_received_at %}
@@ -128,7 +128,7 @@
         <dl class="voucher-sum">
           <div><dt>Valor total</dt><dd>R$ {{ booking.total_price|floatformat:"2g" }}</dd></div>
           <div><dt>Sinal pago</dt><dd>R$ {{ booking.deposit_paid|floatformat:"2g" }}{% if booking.payment_status == "paid" %} <small class="muted">(Mercado Pago)</small>{% endif %}</dd></div>
-          <div class="due"><dt>Motorista cobra no dia</dt><dd>R$ {{ booking.amount_due|floatformat:"2g" }}</dd></div>
+          <div class="due"><dt>{{ booking.staff_word|capfirst }} cobra no dia</dt><dd>R$ {{ booking.amount_due|floatformat:"2g" }}</dd></div>
         </dl>
       {% endif %}
       <div class="d-grid gap-2">
@@ -143,21 +143,23 @@
           {% if voucher_client_whatsapp %}<a class="btn btn-whatsapp" href="{{ voucher_client_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar ao cliente pelo WhatsApp</a>{% endif %}
           {% if booking.email %}<button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar ao cliente por e-mail</button>{% endif %}
         </div>
-        <h3 class="h6 mt-4">Motorista <small class="muted">(valor total, sinal e quanto cobrar)</small></h3>
+        <h3 class="h6 mt-4">{{ booking.staff_word|capfirst }} <small class="muted">(valor total, sinal e quanto cobrar)</small></h3>
         <div class="d-grid gap-2">
-          <a class="btn btn-outline-primary" href="{{ voucher_driver_url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver voucher do motorista</a>
-          {% if voucher_driver_whatsapp %}<a class="btn btn-whatsapp" href="{{ voucher_driver_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar ao motorista pelo WhatsApp</a>
-          {% else %}<p class="small muted mb-0">Preencha o WhatsApp do motorista (quadro abaixo) para enviar a ele por aqui.</p>{% endif %}
+          <a class="btn btn-outline-primary" href="{{ voucher_driver_url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver voucher do {{ booking.staff_word }}</a>
+          {% if voucher_driver_whatsapp %}<a class="btn btn-whatsapp" href="{{ voucher_driver_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar ao {{ booking.staff_word }} pelo WhatsApp</a>
+          {% else %}<p class="small muted mb-0">Preencha o WhatsApp do {{ booking.staff_word }} (quadro abaixo) para enviar a ele por aqui.</p>{% endif %}
         </div>
-        <p class="small muted mt-2 mb-0">O voucher do motorista tem o telefone do cliente: envie só para o motorista da viagem. Os links param de funcionar 30 dias depois da viagem.</p>
+        <p class="small muted mt-2 mb-0">O voucher do {{ booking.staff_word }} tem o telefone do cliente: envie só para o {{ booking.staff_word }} da viagem. Os links param de funcionar 30 dias depois da viagem.</p>
       {% endif %}
     </form>
 
     <form method="post" enctype="multipart/form-data" class="card-p mt-3" id="motorista" novalidate>
       {% csrf_token %}
       <input type="hidden" name="form" value="driver">
-      <h2><i class="bi bi-car-front"></i> Motorista e carro{% if return_form %} (ida){% endif %}</h2>
+      {% if booking.is_transfer %}<h2><i class="bi bi-car-front"></i> Motorista e carro{% if return_form %} (ida){% endif %}</h2>
       <p class="small muted">Confirme até <strong>12 horas antes</strong> da viagem: o site promete ao cliente o nome do motorista, a placa e as fotos.</p>
+      {% else %}<h2><i class="bi bi-person-badge"></i> Guia</h2>
+      <p class="small muted">Confirme até <strong>12 horas antes</strong> do passeio. Veículo e placa são opcionais (ex.: lancha não tem placa).</p>{% endif %}
       {% if booking.driver_sent_at %}<p class="small"><span class="badge text-bg-success"><i class="bi bi-check2"></i> Enviado por e-mail em {{ booking.driver_sent_at|date:"d/m \à\s H:i" }}</span></p>{% endif %}
       {% include "panel/_field.html" with field=driver_form.driver_name %}
       <div class="row g-2">

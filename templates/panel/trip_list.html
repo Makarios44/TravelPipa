@@ -17,7 +17,7 @@
       <div class="reminder-row">
         <div>
           <strong>{% if leg.date == today %}Hoje{% elif leg.date == tomorrow %}Amanhã{% elif leg.date < today %}<span class="text-danger">Atrasada</span> · {{ leg.date|date:"d/m" }}{% else %}{{ leg.date|date:"D d/m" }}{% endif %}{% if leg.time %} · {{ leg.time|time:"H:i" }}{% endif %}</strong>
-          — <a href="{% url 'panel:booking_detail' b.pk %}">{{ b.full_name }} · {{ b.trip_title_pt }}{% if leg.label %} ({{ leg.label }}){% endif %}</a>
+          — <a href="{% url 'panel:booking_detail' b.pk %}">{{ b.full_name }} · {{ leg.title }}{% if leg.label %} ({{ leg.label }}){% endif %}</a>
           <span class="badge text-bg-light">{{ b.status_label }}</span>
         </div>
         <ul class="small mb-0">
@@ -41,9 +41,9 @@
       <div class="trip-row">
         <span class="trip-time">{% if leg.time %}{{ leg.time|time:"H:i" }}{% else %}<span class="badge text-bg-warning">sem hora</span>{% endif %}</span>
         <a class="text-reset text-decoration-none" href="{% url 'panel:booking_detail' b.pk %}">
-          <strong>{{ b.trip_title_pt }}</strong>{% if leg.label %} <span class="badge {% if leg.kind == 'volta' %}text-bg-info{% else %}text-bg-light{% endif %}">{{ leg.label }}</span>{% endif %}<br>
+          <strong>{{ leg.title }}</strong>{% if leg.label %} <span class="badge {% if leg.kind == 'volta' %}text-bg-info{% else %}text-bg-light{% endif %}">{{ leg.label }}</span>{% endif %}<br>
           <span class="small">{{ b.full_name }} · {{ b.people }} pessoa{{ b.people|pluralize }}{% with v=leg.view %}{% if v.pickup %} · {{ v.pickup }}{% if v.dropoff %} → {{ v.dropoff }}{% endif %}{% endif %}{% endwith %}</span><br>
-          <span class="small muted">{% with v=leg.view %}{% if v.has_driver %}<i class="bi bi-person-badge"></i> {{ v.driver_name }} · {{ v.vehicle_plate }}{% else %}<span class="text-danger"><i class="bi bi-exclamation-circle"></i> sem motorista</span>{% endif %}{% endwith %}
+          <span class="small muted">{% with v=leg.view %}{% if v.has_driver %}<i class="bi bi-person-badge"></i> {{ v.driver_name }} · {{ v.vehicle_plate }}{% else %}<span class="text-danger"><i class="bi bi-exclamation-circle"></i> sem {{ b.staff_word }}</span>{% endif %}{% endwith %}
             · {{ b.reference }}{% if b.payment_status == "paid" %} · <span class="text-success">sinal pago</span>{% endif %}</span>
         </a>
         <span class="trip-due">

@@ -32,6 +32,11 @@ class Leg:
         return timezone.make_aware(datetime.datetime.combine(self.date, self.time or self.DEFAULT_TIME))
 
     @property
+    def title(self):
+        """Trip name in this leg's direction, e.g. "Transfer Pipa → Aeroporto de Natal" on the return."""
+        return self.view.title(self.booking.trip_title_pt)
+
+    @property
     def reminded_at(self):
         return self.booking.return_reminded_at if self.kind == "volta" else self.booking.outbound_reminded_at
 
@@ -68,9 +73,10 @@ class Leg:
         if b.status != S.CONFIRMED:
             items.append("confirmar a reserva com o cliente")
         if not v.has_driver:
-            items.append("definir motorista e carro" + (" da volta" if v.is_return else ""))
+            items.append(("definir motorista e carro" if v.booking.is_transfer else "definir o guia")
+                         + (" da volta" if v.is_return else ""))
         elif not v.is_return and not b.driver_sent_at:
-            items.append("enviar os dados do motorista ao cliente")
+            items.append(f"enviar os dados do {v.booking.staff_word} ao cliente")
         if not v.time:
             items.append("horário" + (" da volta" if v.is_return else " de saída"))
         if not v.pickup:

@@ -142,6 +142,12 @@ class Experience(TimeStampedModel):
         "pessoas por veículo", null=True, blank=True,
         help_text="Para preço por veículo (ex.: quadriciclo para 2). O site calcula quantos veículos o grupo "
                   "precisa e cobra o sinal certo. Vazio = o sinal é definido pela equipe no painel.")
+    child_free_until_age = models.PositiveSmallIntegerField(
+        "criança não paga até (idade)", null=True, blank=True,
+        help_text="Para preço por pessoa. Ex.: 2 = até 2 anos não paga. Vazio = criança pequena paga.")
+    child_half_until_age = models.PositiveSmallIntegerField(
+        "criança paga metade até (idade)", null=True, blank=True,
+        help_text="Para preço por pessoa. Ex.: 6 = menores de 7 anos pagam metade. Vazio = paga inteira.")
 
     # --- Transfer details (only for transfer categories) ------------------
     origin_en = char_field("Origem", "EN", 120)

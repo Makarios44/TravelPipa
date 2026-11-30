@@ -29,7 +29,7 @@ def leg_reminder(leg):
     day = "hoje" if leg.date == today else ("amanhã" if (leg.date - today).days == 1 else f"{leg.date:%d/%m}")
     hour = f" às {leg.time:%H:%M}" if leg.time else " (sem horário definido)"
     label = f" — {leg.label}" if leg.label else ""
-    lines = [f"⏰ <b>Lembrete: {t(b.trip_title_pt)}{t(label)}</b>", f"📅 {day}{hour}", "",
+    lines = [f"⏰ <b>Lembrete: {t(leg.view.title(b.trip_title_pt))}{t(label)}</b>", f"📅 {day}{hour}", "",
              f"👤 {t(b.full_name)} · {b.people} pessoa{'s' if b.people != 1 else ''}"
              + (f" · <a href=\"{_wa(b.phone)}\">WhatsApp</a>" if _wa(b.phone) else "")]
     v = leg.view
@@ -40,9 +40,11 @@ def leg_reminder(leg):
         lines.append(f"✈️ Voo {t(v.flight)}")
     if v.notes:
         lines.append(f"📝 {t(v.notes[:300])}")
-    lines.append(f"🚗 {t(v.driver_name)} · {t(v.vehicle_plate)}" if v.has_driver else "🚗 ⚠️ sem motorista definido")
+    word = b.staff_word
+    plate = f" · {t(v.vehicle_plate)}" if v.vehicle_plate else ""
+    lines.append(f"🚗 {t(v.driver_name)}{plate}" if v.has_driver else f"🚗 ⚠️ sem {word} definido")
     if v.collect:
-        lines.append(f"💵 Motorista cobra nesta viagem: {_brl(v.collect)}")
+        lines.append(f"💵 {word.capitalize()} cobra nesta viagem: {_brl(v.collect)}")
     if leg.missing:
         lines += ["", "<b>Falta:</b>"] + [f"• {t(x)}" for x in leg.missing]
     else:
@@ -62,8 +64,8 @@ def daily_agenda(today=None):
             b = leg.booking
             hour = f"{leg.time:%H:%M}" if leg.time else "sem hora"
             label = f" ({leg.label})" if leg.label else ""
-            driver = f"{t(leg.view.driver_name)}" if leg.view.has_driver else "⚠️ sem motorista"
-            lines.append(f"• <b>{hour}</b> <a href=\"{_url(b)}\">{t(b.full_name)}</a> — {t(b.trip_title_pt)}{t(label)} · {driver}")
+            driver = f"{t(leg.view.driver_name)}" if leg.view.has_driver else f"⚠️ sem {b.staff_word}"
+            lines.append(f"• <b>{hour}</b> <a href=\"{_url(b)}\">{t(b.full_name)}</a> — {t(leg.view.title(b.trip_title_pt))}{t(label)} · {driver}")
     else:
         lines.append("Nenhuma viagem hoje.")
     future = [leg for leg in pending if leg.date > today or leg.date < today]

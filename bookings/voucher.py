@@ -25,6 +25,7 @@ from core.templatetags.travelpipa import money
 from .legs import LegView
 from .models import BookingRequest
 from .notifications import email_configured, one_line
+from .wording import for_booking
 
 logger = logging.getLogger(__name__)
 
@@ -79,8 +80,25 @@ CLIENT = {
 }
 
 
+GUIDE_SOON = {
+    "pt-br": "Você recebe o nome e o contato do seu guia até 12 horas antes do passeio.",
+    "en": "You will receive your guide's name and contact up to 12 hours before the tour.",
+    "es": "Recibirás el nombre y el contacto de tu guía hasta 12 horas antes del paseo.",
+}
+
+
+def _texts_for(booking, lang):
+    texts = CLIENT.get(lang, CLIENT["en"])
+    if booking.is_transfer:
+        return texts
+    texts = for_booking(texts, booking, lang)
+    texts["driver_soon"] = GUIDE_SOON.get(lang, GUIDE_SOON["en"])
+    return texts
+
+
 def client_texts(booking):
-    return CLIENT.get(booking.service_language, CLIENT["en"])
+    lang = booking.service_language if booking.service_language in CLIENT else "en"
+    return _texts_for(booking, lang)
 
 
 def trip_end(booking):
@@ -174,7 +192,7 @@ def _context(booking, leg, lang, t, driver):
     datefmt = "%d/%m/%Y" if driver else t["datefmt"]
     rows = _money_rows(booking, leg, lang, t, driver)
     return {
-        "t": t, "lang": lang, "booking": booking, "leg": leg, "trip_title": _title(booking, lang),
+        "t": t, "lang": lang, "booking": booking, "leg": leg, "trip_title": leg.title(_title(booking, lang)),
         "date": leg.date.strftime(datefmt) if leg.date else "",
         "leg_label": (t["return"] if leg.is_return else t["outbound"]) if leg.kind != "unica" else "",
         "money_rows": rows,
@@ -185,11 +203,11 @@ def _context(booking, leg, lang, t, driver):
 
 def client_context(booking, kind="ida"):
     lang = booking.service_language if booking.service_language in CLIENT else "en"
-    return _context(booking, leg_for(booking, kind), lang, CLIENT[lang], driver=False)
+    return _context(booking, leg_for(booking, kind), lang, _texts_for(booking, lang), driver=False)
 
 
 def driver_context(booking, kind="ida"):
-    ctx = _context(booking, leg_for(booking, kind), "pt-br", CLIENT["pt-br"], driver=True)
+    ctx = _context(booking, leg_for(booking, kind), "pt-br", _texts_for(booking, "pt-br"), driver=True)
     ctx["customer_whatsapp"] = f"https://wa.me/{booking.phone_digits}" if booking.phone_digits else ""
     return ctx
 
@@ -208,7 +226,8 @@ def _summary_lines(booking, kind="ida"):
     if leg.flight:
         lines.append(f"{t['flight']}: {leg.flight}")
     if leg.has_driver:
-        lines.append(f"{t['driver']}: {leg.driver_name} · {t['plate']} {leg.vehicle_plate}")
+        plate = f" · {t['plate']} {leg.vehicle_plate}" if leg.vehicle_plate else ""
+        lines.append(f"{t['driver']}: {leg.driver_name}{plate}")
     lines += [f"{label}: {value}" for label, value, _strong in ctx["money_rows"]]
     if ctx["money_rows"] and not leg.is_return and not ctx["paid_full"]:
         lines.append(t["due_how"])
@@ -226,7 +245,7 @@ def client_message(booking, request=None, kind="ida"):
 def driver_message(booking, request=None, kind="ida"):
     ctx = driver_context(booking, kind)
     leg = ctx["leg"]
-    first = leg.driver_name.split()[0] if leg.driver_name else "motorista"
+    first = leg.driver_name.split()[0] if leg.driver_name else booking.staff_word
     what = {"volta": "a VOLTA de uma viagem", "ida": "a IDA de uma viagem"}.get(leg.kind, "uma viagem")
     lines = [f"Olá, {first}! Você tem {what} TravelPipa confirmada:", "",
              f"Reserva: {booking.reference}", f"Viagem: {ctx['trip_title']}",

@@ -14,7 +14,7 @@
     <div class="v-brand">Travel<span>Pipa</span></div>
     <div class="v-title"><h1>{{ heading }}</h1><p>{{ labels.booking }} <strong>{{ booking.reference }}</strong></p></div>
   </header>
-  {% if is_driver %}<p class="v-badge">Voucher do motorista</p>{% endif %}
+  {% if is_driver %}<p class="v-badge">Voucher do {{ booking.staff_word }}</p>{% endif %}
 
   <section class="v-block">
     <h2>{{ trip_title }}{% if leg_label %} <span class="v-leg">{{ leg_label }}</span>{% endif %}</h2>
@@ -24,7 +24,7 @@
       {% if leg.pickup %}<div><dt>{{ labels.from }}</dt><dd>{{ leg.pickup }}</dd></div>{% endif %}
       {% if leg.dropoff %}<div><dt>{{ labels.to }}</dt><dd>{{ leg.dropoff }}</dd></div>{% endif %}
       <div><dt>{{ labels.name }}</dt><dd>{{ booking.full_name }}</dd></div>
-      <div><dt>{{ labels.people }}</dt><dd>{{ booking.people }}</dd></div>
+      <div><dt>{{ labels.people }}</dt><dd>{{ booking.people }}{% if is_driver and booking.children_ages %} <small>(crianças: {{ booking.children_ages }} anos)</small>{% endif %}</dd></div>
       {% if is_driver %}
         <div><dt>WhatsApp do cliente</dt><dd>{% if customer_whatsapp %}<a href="{{ customer_whatsapp }}">{{ booking.phone }}</a>{% else %}{{ booking.phone }}{% endif %}</dd></div>
       {% endif %}
@@ -37,7 +37,7 @@
       <dl>
         <div><dt>{{ labels.driver }}</dt><dd>{{ leg.driver_name }}</dd></div>
         {% if leg.vehicle_model %}<div><dt>{{ labels.car }}</dt><dd>{{ leg.vehicle_model }}</dd></div>{% endif %}
-        <div><dt>{{ labels.plate }}</dt><dd class="v-plate">{{ leg.vehicle_plate }}</dd></div>
+        {% if leg.vehicle_plate %}<div><dt>{{ labels.plate }}</dt><dd class="v-plate">{{ leg.vehicle_plate }}</dd></div>{% endif %}
       </dl>
     {% elif not is_driver %}
       <p class="v-note">{{ labels.driver_soon }}</p>

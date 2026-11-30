@@ -1,4 +1,5 @@
 {% extends "panel/base.html" %}
+{% load static %}
 {% block title %}{% if booking %}Editar {{ booking.reference }}{% else %}Nova reserva{% endif %}{% endblock %}
 {% block content %}
 <div class="page-head"><div>
@@ -6,7 +7,7 @@
   <p class="sub">{% if booking %}Corrija data, pessoas, trajeto ou valores. Motorista, voucher e financeiro continuam na página da reserva.{% else %}Para clientes que reservaram direto com vocês (WhatsApp, Instagram, indicação). Depois de salvar, a reserva aparece em Viagens, Pendências e Vendas do mês como as do site.{% endif %}</p>
 </div>{% if booking %}<a class="btn btn-outline-secondary" href="{% url 'panel:booking_detail' booking.pk %}">Voltar</a>{% endif %}</div>
 
-<form method="post" novalidate class="manual-booking">
+<form method="post" novalidate class="manual-booking" id="manualBooking">
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
   <div class="row g-3">
@@ -25,23 +26,35 @@
       </div>
       <div class="card-p mt-3">
         <h2><i class="bi bi-map"></i> Viagem</h2>
-        <div class="row g-2">
-          <div class="col-sm-8">{% include "panel/_field.html" with field=form.experience %}</div>
-          <div class="col-sm-4">{% include "panel/_field.html" with field=form.people %}</div>
-        </div>
+        {% include "panel/_field.html" with field=form.experience %}
         {% include "panel/_field.html" with field=form.experience_title %}
+        <div class="row g-2">
+          <div class="col-sm-4">{% include "panel/_field.html" with field=form.people %}</div>
+          <div class="col-sm-8">
+            {% include "panel/_field.html" with field=form.children_ages %}
+            <div class="kids" id="kids" hidden>
+              <div class="kids-list" id="kidsList"></div>
+              <button type="button" class="btn btn-sm btn-outline-secondary" id="kidAdd"><i class="bi bi-plus-lg"></i> Adicionar criança</button>
+              <div class="form-text" id="kidsRule"></div>
+            </div>
+          </div>
+        </div>
         <div class="row g-2">
           <div class="col-sm-6">{% include "panel/_field.html" with field=form.preferred_date %}</div>
           <div class="col-sm-6">{% include "panel/_field.html" with field=form.pickup_time %}</div>
         </div>
-        {% include "panel/_field.html" with field=form.round_trip %}
-        <div class="row g-2">
-          <div class="col-sm-6">{% include "panel/_field.html" with field=form.return_date %}</div>
-          <div class="col-sm-6">{% include "panel/_field.html" with field=form.return_time %}</div>
+        <div data-only="transfer">
+          {% include "panel/_field.html" with field=form.round_trip %}
+          <div class="row g-2" data-only="round">
+            <div class="col-sm-6">{% include "panel/_field.html" with field=form.return_date %}</div>
+            <div class="col-sm-6">{% include "panel/_field.html" with field=form.return_time %}</div>
+          </div>
         </div>
         {% include "panel/_field.html" with field=form.pickup_place %}
-        {% include "panel/_field.html" with field=form.dropoff_place %}
-        {% include "panel/_field.html" with field=form.flight_number %}
+        <div data-only="transfer">
+          {% include "panel/_field.html" with field=form.dropoff_place %}
+          {% include "panel/_field.html" with field=form.flight_number %}
+        </div>
         {% include "panel/_field.html" with field=form.notes %}
       </div>
     </div>
@@ -49,6 +62,14 @@
       <div class="card-p">
         <h2><i class="bi bi-cash-coin"></i> Valores</h2>
         {% include "panel/_field.html" with field=form.total_price %}
+        <div class="calc-box" id="calcBox" hidden>
+          <div class="calc-line"><span>Calculado</span><strong id="calcTotal">—</strong></div>
+          <div class="calc-detail small muted" id="calcDetail"></div>
+          <button type="button" class="btn btn-sm btn-outline-primary mt-1" id="calcUse" hidden>Usar este valor</button>
+          <div class="calc-line mt-2"><span>Sinal recebido</span><span id="calcDeposit">− R$ 0,00</span></div>
+          <div class="calc-line due"><span>A cobrar no dia</span><strong id="calcDue">—</strong></div>
+          <div class="small muted" id="calcHint"></div>
+        </div>
         {% if form.deposit_received %}{% include "panel/_field.html" with field=form.deposit_received %}
         {% else %}<p class="small muted">Sinal pago pelo Mercado Pago: R$ {{ booking.paid_amount|floatformat:"2g" }}.</p>{% endif %}
         {% include "panel/_field.html" with field=form.driver_amount %}
@@ -64,4 +85,6 @@
     </div>
   </div>
 </form>
+{{ form.pricing_data|json_script:"pricingData" }}
+<script src="{% static 'js/panel-booking.js' %}" defer></script>
 {% endblock %}

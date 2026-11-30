@@ -14,6 +14,7 @@ from django.utils import timezone
 from core.models import SiteSettings
 
 from .notifications import email_configured, one_line
+from .wording import for_booking
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +68,8 @@ TEXTS = {
 
 
 def _texts(booking):
-    return TEXTS.get(booking.service_language, TEXTS["en"])
+    lang = booking.service_language if booking.service_language in TEXTS else "en"
+    return for_booking(TEXTS[lang], booking, lang)
 
 
 def _title(booking):
@@ -91,7 +93,8 @@ def message_body(booking, channel="email"):
              "", t["driver"].format(v=booking.driver_name)]
     if booking.vehicle_model:
         lines.append(t["car"].format(v=booking.vehicle_model))
-    lines.append(t["plate"].format(v=booking.vehicle_plate))
+    if booking.vehicle_plate:
+        lines.append(t["plate"].format(v=booking.vehicle_plate))
     if booking.driver_phone:
         lines.append(t["phone"].format(v=booking.driver_phone))
     if booking.vehicle_der:

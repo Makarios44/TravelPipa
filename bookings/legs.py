@@ -3,7 +3,33 @@ One trip leg seen on its own: outbound ("ida"), return ("volta") or a single tri
 Vouchers, the panel, reminders and Telegram all read trip details through this, so the return leg
 shows its own pickup, flight, notes, driver and amount — never the outbound ones.
 """
+import re
+import unicodedata
 from decimal import Decimal
+
+ROUTE = re.compile(r"^\s*(?P<prefix>transfer|traslado)?\s*(?P<a>.+?)\s*(?:↔|⇄|<->|<=>)\s*(?P<b>.+?)\s*$", re.I)
+
+
+def _words(text):
+    plain = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    return {w for w in re.findall(r"[a-z]{4,}", plain)}
+
+
+def route_title(title, kind, pickup=""):
+    """'Transfer Aeroporto de Natal ↔ Pipa' → 'Transfer Aeroporto de Natal → Pipa' (ida) or '… Pipa → Aeroporto…' (volta).
+
+    The outbound direction follows the title unless the outbound pickup clearly matches the other end.
+    """
+    match = ROUTE.match(title or "")
+    if not match or kind == "unica" and not pickup:
+        return title
+    prefix, a, b = (match.group("prefix") or "").strip(), match.group("a"), match.group("b")
+    words = _words(pickup)
+    if words and len(words & _words(b)) > len(words & _words(a)):
+        a, b = b, a  # the client's outbound starts at the second place of the title
+    if kind == "volta":
+        a, b = b, a
+    return f"{prefix} {a} → {b}".strip()
 
 KINDS = ("ida", "volta", "unica")
 
@@ -27,6 +53,10 @@ class LegView:
     @property
     def label(self):
         return {"ida": "Ida", "volta": "Volta"}.get(self.kind, "")
+
+    def title(self, base_title):
+        """The trip's name in this leg's direction."""
+        return route_title(base_title, self.kind, self.booking.pickup_place)
 
     # -- when and where ---------------------------------------------------------------
     @property
@@ -83,7 +113,7 @@ class LegView:
 
     @property
     def has_driver(self):
-        return bool(self.driver_name and self.vehicle_plate)
+        return bool(self.driver_name and (self.vehicle_plate or not self.booking.is_transfer))
 
     # -- money --------------------------------------------------------------------------
     @property

@@ -13,7 +13,7 @@ from tours.models import Category, Experience
                    FORM_MIN_FILL_SECONDS=0, FORM_RATE_LIMIT_PER_HOUR=100)
 class TelegramTests(TestCase):
     def setUp(self):
-        cat = Category.objects.create(name_en="Tours", slug="tours")
+        cat = Category.objects.create(name_en="Transfers", slug="transfers", is_transfer=True)
         self.exp = Experience.objects.create(category=cat, slug="boat", title_en="Boat", title_pt="Lancha <b>",
                                              active=True)
 
