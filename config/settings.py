@@ -64,7 +64,11 @@ if _railway_domain:
 # Mercado Pago Checkout Pro: online payment of the booking deposit (Pix, card, boleto).
 # Test credentials on the staging copy, production credentials on the live site.
 MERCADOPAGO_ACCESS_TOKEN = os.environ.get("MERCADOPAGO_ACCESS_TOKEN", "").strip()
-MERCADOPAGO_WEBHOOK_SECRET = os.environ.get("MERCADOPAGO_WEBHOOK_SECRET", "").strip()  # optional extra check
+MERCADOPAGO_WEBHOOK_SECRET = os.environ.get("MERCADOPAGO_WEBHOOK_SECRET", "").strip()
+
+# Telegram alerts for the team (core/telegram.py). Empty = off.
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()  # optional extra check
 DEPOSIT_PERCENT = int(os.environ.get("DEPOSIT_PERCENT", "10"))
 
 # Google reviews shown on the site (Places API key, restricted to the Places API).
