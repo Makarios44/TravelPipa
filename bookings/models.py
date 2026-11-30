@@ -120,6 +120,8 @@ class BookingRequest(TimeStampedModel):
     commission_received_at = models.DateTimeField("comissão confirmada em", null=True, blank=True, editable=False)
     outbound_done_at = models.DateTimeField("ida concluída em", null=True, blank=True, editable=False)
     return_done_at = models.DateTimeField("volta concluída em", null=True, blank=True, editable=False)
+    outbound_reminded_at = models.DateTimeField("lembrete da ida enviado em", null=True, blank=True, editable=False)
+    return_reminded_at = models.DateTimeField("lembrete da volta enviado em", null=True, blank=True, editable=False)
     driver_token = models.UUIDField("código do voucher do motorista", null=True, blank=True, editable=False,
                                     db_index=True)
     people = models.PositiveSmallIntegerField("quantidade de pessoas",

@@ -48,18 +48,60 @@ class TelegramTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(BookingRequest.objects.filter(full_name="Bia").exists())
 
-    def test_daily_reminders(self):
-        BookingRequest.objects.create(experience=self.exp, preferred_date=timezone.localdate() + timedelta(days=1),
-                                      people=2, full_name="Rafael", email="", phone="1", status="contacted")
+    def ok(self, urlopen):
+        urlopen.return_value.__enter__.return_value.read.return_value = b'{"ok": true}'
+
+    def test_reminder_24h_before_each_leg_once(self):
+        import datetime
+        now = timezone.localtime()
+        soon = now + timedelta(hours=20)
+        b = BookingRequest.objects.create(
+            experience=self.exp, preferred_date=soon.date(), pickup_time=soon.time().replace(second=0, microsecond=0),
+            people=2, full_name="Rafael", email="", phone="+55 84 97777-0000", status="confirmed", round_trip=True,
+            return_date=(now + timedelta(days=5)).date(), pickup_place="Aeroporto", dropoff_place="Pousada X")
         with mock.patch("core.telegram.urllib.request.urlopen") as urlopen:
-            urlopen.return_value.__enter__.return_value.read.return_value = b'{"ok": true}'
+            self.ok(urlopen)
+            call_command("telegram_lembretes", stdout=open("/dev/null", "w"))
+            call_command("telegram_lembretes", stdout=open("/dev/null", "w"))  # second run: nothing new
+        reminders = [x for x in self.sent_texts(urlopen) if "Lembrete" in x]
+        self.assertEqual(len(reminders), 1)
+        self.assertIn("Rafael", reminders[0])
+        self.assertIn("Aeroporto → Pousada X", reminders[0])
+        self.assertIn("sem motorista", reminders[0])
+        self.assertIn("(Ida)", reminders[0].replace("— Ida", "(Ida)"))
+        b.refresh_from_db()
+        self.assertIsNotNone(b.outbound_reminded_at)
+        self.assertIsNone(b.return_reminded_at)  # the return is in 5 days: not yet
+
+    def test_cancelled_and_far_trips_get_no_reminder(self):
+        now = timezone.localtime()
+        BookingRequest.objects.create(experience=self.exp, preferred_date=(now + timedelta(hours=10)).date(),
+                                      people=1, full_name="Cancelada", email="", phone="1", status="cancelled")
+        BookingRequest.objects.create(experience=self.exp, preferred_date=(now + timedelta(days=3)).date(),
+                                      people=1, full_name="Longe", email="", phone="1", status="confirmed")
+        from panel import trips
+        self.assertEqual([leg.booking.full_name for leg in trips.due_reminders(now)], [])
+
+    def test_daily_agenda_once_a_day(self):
+        from django.core.cache import cache
+        cache.clear()
+        today = timezone.localdate()
+        BookingRequest.objects.create(experience=self.exp, preferred_date=today, people=2, full_name="Hoje Cliente",
+                                      email="", phone="1", status="confirmed", driver_name="Rodrigo",
+                                      vehicle_plate="PLZ2E15")
+        BookingRequest.objects.create(experience=self.exp, preferred_date=today + timedelta(days=1), people=2,
+                                      full_name="Amanhã Cliente", email="", phone="1", status="contacted")
+        with mock.patch("core.telegram.urllib.request.urlopen") as urlopen:
+            self.ok(urlopen)
             call_command("telegram_pendencias", stdout=open("/dev/null", "w"))
-        text = self.sent_texts(urlopen)[0]
-        self.assertIn("Amanhã", text)
-        self.assertIn("confirmar a reserva com o cliente", text)
+        agenda = [x for x in self.sent_texts(urlopen) if "Agenda" in x][0]
+        self.assertIn("Hoje Cliente", agenda)
+        self.assertIn("Rodrigo", agenda)
+        self.assertIn("Amanhã Cliente", agenda)
+        self.assertIn("confirmar a reserva com o cliente", agenda)
 
     @override_settings(TELEGRAM_BOT_TOKEN="")
     def test_off_without_token(self):
         with mock.patch("core.telegram.urllib.request.urlopen") as urlopen:
-            call_command("telegram_pendencias", "--sempre", stdout=open("/dev/null", "w"))
+            call_command("telegram_lembretes", "--agenda", stdout=open("/dev/null", "w"))
         urlopen.assert_not_called()

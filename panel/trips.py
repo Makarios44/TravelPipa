@@ -5,6 +5,7 @@ Used by "Viagens confirmadas", the reminders (pendências) and "Vendas do mês".
 import datetime
 from dataclasses import dataclass
 
+from django.db import models
 from django.utils import timezone
 
 from bookings.models import BookingRequest
@@ -22,6 +23,21 @@ class Leg:
     date: datetime.date
     time: datetime.time | None
     done_at: datetime.datetime | None
+
+    DEFAULT_TIME = datetime.time(8, 0)  # trips without a time are treated as 8h for reminders
+
+    @property
+    def starts_at(self):
+        return timezone.make_aware(datetime.datetime.combine(self.date, self.time or self.DEFAULT_TIME))
+
+    @property
+    def reminded_at(self):
+        return self.booking.return_reminded_at if self.kind == "volta" else self.booking.outbound_reminded_at
+
+    def mark_reminded(self):
+        field = "return_reminded_at" if self.kind == "volta" else "outbound_reminded_at"
+        setattr(self.booking, field, timezone.now())
+        self.booking.save(update_fields=[field])
 
     @property
     def done(self):
@@ -92,6 +108,24 @@ def reminders(today=None):
     qs = BookingRequest.objects.select_related("experience").filter(status__in=OPEN_STATUSES)
     open_legs = [leg for leg in legs(qs, done=False) if leg.date <= limit]
     return [leg for leg in open_legs if leg.missing or leg.date < today]
+
+
+def due_reminders(now=None, hours=24):
+    """Open legs starting within the next `hours` that were not reminded yet (cancelled ones never)."""
+    now = now or timezone.now()
+    limit = now + datetime.timedelta(hours=hours)
+    today = timezone.localdate(now)
+    qs = BookingRequest.objects.select_related("experience").filter(status__in=OPEN_STATUSES).filter(
+        models.Q(preferred_date__range=(today, limit.date())) | models.Q(return_date__range=(today, limit.date())))
+    return [leg for leg in legs(qs, done=False)
+            if not leg.reminded_at and now <= leg.starts_at <= limit]
+
+
+def today_legs(today=None):
+    today = today or timezone.localdate()
+    qs = BookingRequest.objects.select_related("experience").filter(status__in=OPEN_STATUSES).filter(
+        models.Q(preferred_date=today) | models.Q(return_date=today))
+    return [leg for leg in legs(qs, done=False) if leg.date == today]
 
 
 def mark_leg(booking, kind, done=True):
