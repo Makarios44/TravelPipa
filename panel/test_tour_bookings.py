@@ -92,3 +92,26 @@ class ReturnTitleTests(PanelTestCase):
         back = self.client.get(reverse("voucher", args=[b.uuid]) + "?trecho=volta").content.decode()
         self.assertIn("Transfer Aeroporto de Natal → Pipa", go)
         self.assertIn("Transfer Pipa → Aeroporto de Natal", back)
+
+
+@override_settings(SITE_URL="https://travelpipa.com.br")
+class TourHasNoTransferFieldsTests(PanelTestCase):
+    def test_no_destination_or_flight_for_tours(self):
+        b = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=timezone.localdate() + timezone.timedelta(days=2), people=2,
+            full_name="Rui Alves", phone="+55 84 98888-1111", service_language="pt-br", status="confirmed",
+            pickup_time=datetime.time(9), pickup_place="Pousada Sol", dropoff_place="Aeroporto",
+            flight_number="G3 1234", total_price=Decimal("140"))
+        detail = self.client.get(reverse("panel:booking_detail", args=[b.pk]))
+        self.assertNotContains(detail, 'name="vch-flight_number"')
+        self.assertNotContains(detail, 'name="vch-dropoff_place"')
+        self.assertContains(detail, "Horário do passeio")
+        self.client.post(reverse("panel:booking_detail", args=[b.pk]),
+                         {"form": "voucher", "action": "save", "vch-pickup_time": "10:00",
+                          "vch-pickup_place": "Praia do Amor", "vch-total_price": "140"})
+        b.refresh_from_db()
+        self.assertEqual(b.pickup_place, "Praia do Amor")
+        page = self.client.get(reverse("voucher", args=[b.uuid])).content.decode()
+        self.assertNotIn("G3 1234", page)
+        self.assertNotIn("Aeroporto", page)
+        self.assertIn("Encontro / busca", page)

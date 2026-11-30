@@ -75,10 +75,14 @@ class LegView:
     @property
     def dropoff(self):
         b = self.booking
+        if not b.is_transfer:
+            return ""  # tours have no destination
         return (b.return_dropoff_place or b.pickup_place) if self.is_return else b.dropoff_place
 
     @property
     def flight(self):
+        if not self.booking.is_transfer:
+            return ""
         return self.booking.return_flight_number if self.is_return else self.booking.flight_number
 
     @property

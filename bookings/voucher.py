@@ -87,12 +87,16 @@ GUIDE_SOON = {
 }
 
 
+MEETING = {"pt-br": "Encontro / busca", "en": "Meeting point / pick-up", "es": "Encuentro / recogida"}
+
+
 def _texts_for(booking, lang):
     texts = CLIENT.get(lang, CLIENT["en"])
     if booking.is_transfer:
         return texts
     texts = for_booking(texts, booking, lang)
     texts["driver_soon"] = GUIDE_SOON.get(lang, GUIDE_SOON["en"])
+    texts["from"] = MEETING.get(lang, MEETING["en"])
     return texts
 
 
@@ -118,10 +122,11 @@ def missing_for_voucher(booking, kind="ida"):
         missing.append("marcar a reserva como Confirmada")
     if not leg.is_return and booking.total_price is None:
         missing.append("valor total")
+    tour = not booking.is_transfer
     if not leg.time:
-        missing.append("horário da volta" if leg.is_return else "horário de saída")
+        missing.append("horário da volta" if leg.is_return else ("horário do passeio" if tour else "horário de saída"))
     if not leg.pickup:
-        missing.append("local de busca da volta" if leg.is_return else "local de embarque")
+        missing.append("local de busca da volta" if leg.is_return else ("local de encontro" if tour else "local de embarque"))
     return missing
 
 
@@ -252,7 +257,7 @@ def driver_message(booking, request=None, kind="ida"):
              f"Data: {ctx['date']}" + (f" às {leg.time:%H:%M}" if leg.time else ""),
              f"Cliente: {booking.full_name} ({booking.people} pessoa{'s' if booking.people != 1 else ''})"]
     if leg.pickup:
-        lines.append(f"Buscar em: {leg.pickup}")
+        lines.append(f"{'Buscar em' if booking.is_transfer else 'Encontro / busca'}: {leg.pickup}")
     if leg.dropoff:
         lines.append(f"Levar para: {leg.dropoff}")
     if leg.flight:

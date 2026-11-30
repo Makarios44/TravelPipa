@@ -114,12 +114,17 @@
       {% csrf_token %}
       <input type="hidden" name="form" value="voucher">
       <h2><i class="bi bi-ticket-perforated"></i> {% if return_form %}Ida — voucher{% else %}Voucher da viagem{% endif %}</h2>
+      {% if booking.is_transfer %}
       <div class="row g-2">
         <div class="col-5">{% include "panel/_field.html" with field=voucher_form.pickup_time %}</div>
         <div class="col-7">{% include "panel/_field.html" with field=voucher_form.flight_number %}</div>
       </div>
       {% include "panel/_field.html" with field=voucher_form.pickup_place %}
       {% include "panel/_field.html" with field=voucher_form.dropoff_place %}
+      {% else %}
+      {% include "panel/_field.html" with field=voucher_form.pickup_time %}
+      {% include "panel/_field.html" with field=voucher_form.pickup_place %}
+      {% endif %}
       <div class="row g-2">
         <div class="col-6">{% include "panel/_field.html" with field=voucher_form.total_price %}</div>
         {% if voucher_form.deposit_received %}<div class="col-6">{% include "panel/_field.html" with field=voucher_form.deposit_received %}</div>{% endif %}

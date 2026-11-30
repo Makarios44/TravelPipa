@@ -376,6 +376,12 @@ class VoucherForm(PanelFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, prefix="vch", **kwargs)
         booking = self.instance
+        if not booking.is_transfer:
+            # Tours: no destination and no flight, only where and when the guide meets the client.
+            del self.fields["dropoff_place"], self.fields["flight_number"]
+            self.fields["pickup_time"].label = "Horário do passeio"
+            self.fields["pickup_place"].label = "Local de encontro / busca"
+            self.fields["pickup_place"].help_text = "Ex.: Pousada Sol, Pipa — ou ponto de encontro do passeio"
         if booking.total_price is None and booking.quoted_total is not None:
             self.initial["total_price"] = booking.quoted_total
             self.fields["total_price"].help_text = "Sugerido pelo valor calculado na reserva; confira."
