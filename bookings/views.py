@@ -63,7 +63,7 @@ def booking_thanks(request):
     reference = request.session.get(SESSION_KEY)
     if not reference:
         return redirect("bookings:request")
-    booking = BookingRequest.objects.filter(reference=reference).select_related("experience").first()
+    booking = BookingRequest.objects.filter(reference=reference).select_related("experience__category").first()
     if not booking:
         return redirect("bookings:request")
     site = SiteSettings.load()
@@ -100,7 +100,7 @@ def suggested_display_name(full_name):
 @never_cache
 def review(request, token):
     """Personal review page of a booking: one review per booking, then the Google button."""
-    booking = get_object_or_404(BookingRequest.objects.select_related("experience"), uuid=token)
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), uuid=token)
     site = SiteSettings.load()
     existing = Testimonial.objects.filter(booking=booking).first()
     form = None
@@ -145,7 +145,7 @@ def _deposit_urls(request, booking):
 @never_cache
 def deposit(request, token):
     """Customer page of the booking deposit: pay with Mercado Pago, or see that it is paid."""
-    booking = get_object_or_404(BookingRequest.objects.select_related("experience"), uuid=token)
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), uuid=token)
     payment_id = request.GET.get("payment_id") or request.GET.get("collection_id")
     if payment_id and mercadopago.configured() and booking.payment_status != BookingRequest.PaymentStatus.PAID:
         try:
@@ -228,7 +228,7 @@ def _voucher_response(request, booking, context):
 @never_cache
 def voucher(request, token):
     """Customer voucher, in the customer's language."""
-    booking = get_object_or_404(BookingRequest.objects.select_related("experience"), uuid=token)
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), uuid=token)
     if not vouchers.is_available(booking):
         raise Http404
     site = SiteSettings.load()
@@ -242,7 +242,7 @@ def voucher(request, token):
 @never_cache
 def driver_voucher(request, token):
     """Driver voucher (Portuguese): customer contact and the amount to collect."""
-    qs = BookingRequest.objects.select_related("experience")
+    qs = BookingRequest.objects.select_related("experience__category")
     booking, kind = qs.filter(driver_token=token).first(), "ida"
     if not booking:
         booking, kind = qs.filter(return_driver_token=token).first(), "volta"

@@ -145,6 +145,9 @@ class BookingRequest(TimeStampedModel):
                                     db_index=True)
     people = models.PositiveSmallIntegerField("quantidade de pessoas",
                                               validators=[MinValueValidator(1), MaxValueValidator(60)])
+    parent = models.ForeignKey("self", verbose_name="reserva principal do cliente", null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name="extras",
+                               help_text="Outro serviço do mesmo cliente (ex.: passeio somado ao transfer).")
     children_ages = models.CharField("idades das crianças", max_length=60, blank=True,
                                      help_text="Separadas por vírgula, ex.: 4, 10. As crianças contam em “pessoas”.")
     full_name = models.CharField("nome completo", max_length=150)
@@ -234,6 +237,23 @@ class BookingRequest(TimeStampedModel):
             return self.experience.is_transfer
         title = (self.experience_title or "").lower()
         return bool(self.round_trip or self.flight_number or "transfer" in title or "traslado" in title)
+
+    @property
+    def service_label(self):
+        return "Transfer" if self.is_transfer else "Passeio"
+
+    @property
+    def service_title(self):
+        if self.experience_id:
+            return self.experience.title_pt or self.experience.title_en
+        return self.experience_title
+
+    def client_group(self):
+        """All services of this client: the main booking and everything added to it."""
+        root = self.parent or self
+        ids = [root.pk, *root.extras.values_list("pk", flat=True)]
+        return (type(self).objects.filter(pk__in=ids).select_related("experience__category")
+                .order_by("preferred_date", "pickup_time", "pk"))
 
     @property
     def staff_word(self):

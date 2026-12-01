@@ -1,11 +1,11 @@
 {% extends "panel/base.html" %}
 {% load static %}
-{% block title %}{% if booking %}Editar {{ booking.reference }}{% else %}Nova reserva{% endif %}{% endblock %}
+{% block title %}{% if booking %}Editar {{ booking.reference }}{% elif main %}Adicionar serviço{% else %}Nova reserva{% endif %}{% endblock %}
 {% block content %}
 <div class="page-head"><div>
-  <h1>{% if booking %}Editar reserva {{ booking.reference }}{% else %}Nova reserva{% endif %}</h1>
-  <p class="sub">{% if booking %}Corrija data, pessoas, trajeto ou valores. Motorista, voucher e financeiro continuam na página da reserva.{% else %}Para clientes que reservaram direto com vocês (WhatsApp, Instagram, indicação). Depois de salvar, a reserva aparece em Viagens, Pendências e Vendas do mês como as do site.{% endif %}</p>
-</div>{% if booking %}<a class="btn btn-outline-secondary" href="{% url 'panel:booking_detail' booking.pk %}">Voltar</a>{% endif %}</div>
+  <h1>{% if booking %}Editar reserva {{ booking.reference }}{% elif main %}Adicionar serviço para {{ main.full_name }}{% else %}Nova reserva{% endif %}</h1>
+  <p class="sub">{% if main %}Escolha o passeio ou transfer extra. Os dados do cliente já vêm da reserva <a href="{% url 'panel:booking_detail' main.pk %}">{{ main.reference }}</a> e os dois serviços ficam juntos na página da reserva.{% elif booking %}Corrija data, pessoas, trajeto ou valores. Motorista, voucher e financeiro continuam na página da reserva.{% else %}Para clientes que reservaram direto com vocês (WhatsApp, Instagram, indicação). Depois de salvar, a reserva aparece em Viagens, Pendências e Vendas do mês como as do site.{% endif %}</p>
+</div>{% if booking %}<a class="btn btn-outline-secondary" href="{% url 'panel:booking_detail' booking.pk %}">Voltar</a>{% elif main %}<a class="btn btn-outline-secondary" href="{% url 'panel:booking_detail' main.pk %}">Voltar</a>{% endif %}</div>
 
 <form method="post" novalidate class="manual-booking" id="manualBooking">
   {% csrf_token %}

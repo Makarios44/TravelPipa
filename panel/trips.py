@@ -117,7 +117,7 @@ def reminders(today=None):
     """Legs from today to today + REMIND_DAYS (and overdue open ones) that still have something to do."""
     today = today or timezone.localdate()
     limit = today + datetime.timedelta(days=REMIND_DAYS)
-    qs = BookingRequest.objects.select_related("experience").filter(status__in=OPEN_STATUSES)
+    qs = BookingRequest.objects.select_related("experience__category").filter(status__in=OPEN_STATUSES)
     open_legs = [leg for leg in legs(qs, done=False) if leg.date <= limit]
     return [leg for leg in open_legs if leg.missing or leg.date < today]
 
@@ -127,7 +127,7 @@ def due_reminders(now=None, hours=24):
     now = now or timezone.now()
     limit = now + datetime.timedelta(hours=hours)
     today = timezone.localdate(now)
-    qs = BookingRequest.objects.select_related("experience").filter(status__in=OPEN_STATUSES).filter(
+    qs = BookingRequest.objects.select_related("experience__category").filter(status__in=OPEN_STATUSES).filter(
         models.Q(preferred_date__range=(today, limit.date())) | models.Q(return_date__range=(today, limit.date())))
     return [leg for leg in legs(qs, done=False)
             if not leg.reminded_at and now <= leg.starts_at <= limit]
@@ -135,7 +135,7 @@ def due_reminders(now=None, hours=24):
 
 def today_legs(today=None):
     today = today or timezone.localdate()
-    qs = BookingRequest.objects.select_related("experience").filter(status__in=OPEN_STATUSES).filter(
+    qs = BookingRequest.objects.select_related("experience__category").filter(status__in=OPEN_STATUSES).filter(
         models.Q(preferred_date=today) | models.Q(return_date=today))
     return [leg for leg in legs(qs, done=False) if leg.date == today]
 

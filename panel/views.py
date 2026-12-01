@@ -158,8 +158,8 @@ def password_change(request):
 def dashboard(request):
     today = timezone.localdate()
     upcoming = (BookingRequest.objects.filter(preferred_date__gte=today, status__in=ACTIVE_STATUSES)
-                .select_related("experience").order_by("preferred_date", "created_at")[:6])
-    latest = BookingRequest.objects.select_related("experience").order_by("-created_at")[:5]
+                .select_related("experience__category").order_by("preferred_date", "created_at")[:6])
+    latest = BookingRequest.objects.select_related("experience__category").order_by("-created_at")[:5]
     return panel_render(request, "panel/dashboard.html", {
         "section": "dashboard",
         "stats": {
@@ -392,7 +392,7 @@ def booking_list(request):
     status = request.GET.get("status", "")
     q = request.GET.get("q", "").strip()
     when = request.GET.get("when", "")
-    qs = BookingRequest.objects.select_related("experience")
+    qs = BookingRequest.objects.select_related("experience__category")
     S = BookingRequest.Status
     if status in S.values:
         qs = qs.filter(status=status)
@@ -490,7 +490,7 @@ def review_whatsapp_for(booking, url):
 
 @staff_required
 def booking_detail(request, pk):
-    booking = get_object_or_404(BookingRequest.objects.select_related("experience"), pk=pk)
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), pk=pk)
     posted = request.POST.get("form", "") if request.method == "POST" else None
     is_driver_post = posted == "driver"
     is_voucher_post = posted == "voucher"
@@ -549,8 +549,18 @@ def booking_detail(request, pk):
         "email_ready": driver_message.email_configured(),
         "voucher_form": voucher_form, "voucher_missing": vouchers.missing_for_voucher(booking),
         "legs": trips.legs_for(booking),
+        **_group_context(booking),
         **(_voucher_links(request, booking) if not vouchers.missing_for_voucher(booking) else {}),
         **(_return_context(request, booking, return_form) if booking.round_trip and booking.return_date else {})})
+
+
+def _group_context(booking):
+    """The client's other services (a tour added to a transfer, etc.) and what is left to receive overall."""
+    group = list(booking.client_group())
+    active = [s for s in group if s.status not in (BookingRequest.Status.CANCELLED, BookingRequest.Status.REJECTED)]
+    total = sum((s.total_price or 0) for s in active)
+    deposit = sum((s.deposit_paid or 0) for s in active)
+    return {"group": group, "group_total": total, "group_deposit": deposit, "group_due": max(total - deposit, 0)}
 
 
 def _return_context(request, booking, form):
@@ -582,11 +592,11 @@ def trip_list(request):
     today = timezone.localdate()
     S = BookingRequest.Status
     if past:
-        qs = BookingRequest.objects.select_related("experience").filter(status__in=trips.SOLD_STATUSES)
+        qs = BookingRequest.objects.select_related("experience__category").filter(status__in=trips.SOLD_STATUSES)
         legs = sorted(trips.legs(qs, done=True), key=lambda leg: (leg.date, leg.time or datetime.time()),
                       reverse=True)[:300]
     else:
-        qs = BookingRequest.objects.select_related("experience").filter(status=S.CONFIRMED)
+        qs = BookingRequest.objects.select_related("experience__category").filter(status=S.CONFIRMED)
         legs = trips.legs(qs, done=False)[:300]
     return panel_render(request, "panel/trip_list.html", {
         "section": "trips", "days": trips.group_by_day(legs), "past": past, "today": today,
@@ -615,12 +625,28 @@ def trip_leg(request, pk, kind):
 @staff_required
 def booking_create(request):
     """A booking that came in by WhatsApp, Instagram or referral: registered by the team."""
-    form = ManualBookingForm(request.POST or None)
+    main = None
+    if request.GET.get("para", "").isdigit():
+        main = BookingRequest.objects.filter(pk=request.GET["para"]).first()
+        main = main and (main.parent or main)  # always attach to the client's first booking
+    initial = None
+    if main:
+        initial = {"full_name": main.full_name, "phone": main.phone, "email": main.email,
+                   "service_language": main.service_language, "source": main.source,
+                   "people": max(main.people - len(main.children_list), 1), "children_ages": main.children_ages,
+                   "status": BookingRequest.Status.CONFIRMED, "preferred_date": main.preferred_date}
+    form = ManualBookingForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
-        booking = form.save()
-        messages.success(request, f"Reserva {booking.reference} de {booking.full_name} cadastrada.")
+        booking = form.save(commit=False) if main else form.save()
+        if main:
+            booking.parent = main
+            booking.save()
+            messages.success(request, f"{booking.service_label} {booking.reference} adicionado aos serviços de {booking.full_name}.")
+        else:
+            messages.success(request, f"Reserva {booking.reference} de {booking.full_name} cadastrada.")
         return redirect("panel:booking_detail", pk=booking.pk)
-    return panel_render(request, "panel/booking_manual.html", {"section": "bookings", "form": form, "booking": None})
+    return panel_render(request, "panel/booking_manual.html",
+                        {"section": "bookings", "form": form, "booking": None, "main": main})
 
 
 @staff_required
@@ -728,7 +754,7 @@ def sales(request):
     nxt = (first + datetime.timedelta(days=32)).replace(day=1)
     prev = (first - datetime.timedelta(days=1)).replace(day=1)
     S = BookingRequest.Status
-    base = BookingRequest.objects.select_related("experience").filter(
+    base = BookingRequest.objects.select_related("experience__category").filter(
         Q(preferred_date__gte=first, preferred_date__lt=nxt) | Q(return_date__gte=first, return_date__lt=nxt))
     sold = list(base.filter(status__in=trips.SOLD_STATUSES, preferred_date__gte=first, preferred_date__lt=nxt))
     zero = Decimal("0")

@@ -115,3 +115,47 @@ class TourHasNoTransferFieldsTests(PanelTestCase):
         self.assertNotIn("G3 1234", page)
         self.assertNotIn("Aeroporto", page)
         self.assertIn("Encontro / busca", page)
+
+
+class ClientServicesTests(PanelTestCase):
+    def setUp(self):
+        super().setUp()
+        transfers = Category.objects.create(name_en="Transfers", slug="transfers-g", is_transfer=True)
+        self.transfer = Experience.objects.create(category=transfers, title_en="Transfer Natal Airport ↔ Pipa",
+                                                  title_pt="Transfer Aeroporto de Natal ↔ Pipa")
+        self.main = BookingRequest.objects.create(
+            experience=self.transfer, preferred_date=timezone.localdate() + timezone.timedelta(days=3), people=2,
+            full_name="Clara Dias", phone="+55 84 98888-3333", email="clara@example.com", service_language="en",
+            status="confirmed", round_trip=True, return_date=timezone.localdate() + timezone.timedelta(days=7),
+            pickup_time=datetime.time(14), pickup_place="Aeroporto de Natal", dropoff_place="Pousada Sol",
+            flight_number="G3 1234", total_price=Decimal("460"), deposit_received=Decimal("46"))
+
+    def test_transfer_page_says_transfer_and_shows_both_legs(self):
+        page = self.client.get(reverse("panel:booking_detail", args=[self.main.pk]))
+        self.assertContains(page, '<i class="bi bi-car-front"></i> Transfer</h2>', html=False)
+        self.assertNotContains(page, "<dt>Passeio</dt>")
+        self.assertContains(page, "Voo G3 1234")
+        self.assertContains(page, 'class="leg-box', count=2)
+
+    def test_add_tour_to_transfer_client(self):
+        url = reverse("panel:booking_create") + f"?para={self.main.pk}"
+        form_page = self.client.get(url)
+        self.assertContains(form_page, "Adicionar serviço para Clara Dias")
+        self.assertEqual(form_page.context["form"]["phone"].value(), "+55 84 98888-3333")
+        self.tour.price, self.tour.price_unit = Decimal("70"), "person"
+        self.tour.save()
+        self.client.post(url, {
+            "source": "whatsapp", "status": "confirmed", "experience": self.tour.pk, "full_name": "Clara Dias",
+            "phone": "+55 84 98888-3333", "email": "clara@example.com", "service_language": "en", "people": "2",
+            "preferred_date": (timezone.localdate() + timezone.timedelta(days=4)).isoformat(),
+            "pickup_time": "08:00", "pickup_place": "Pousada Sol", "total_price": "", "deposit_received": ""})
+        extra = BookingRequest.objects.exclude(pk=self.main.pk).get(full_name="Clara Dias")
+        self.assertEqual(extra.parent, self.main)
+        self.assertEqual(extra.total_price, Decimal("140"))
+        # Adding from the extra still attaches to the first booking.
+        self.client.get(reverse("panel:booking_create") + f"?para={extra.pk}")
+        page = self.client.get(reverse("panel:booking_detail", args=[extra.pk]))
+        self.assertEqual([s.pk for s in page.context["group"]], [self.main.pk, extra.pk])
+        self.assertEqual(page.context["group_total"], Decimal("600"))
+        self.assertEqual(page.context["group_due"], Decimal("554"))
+        self.assertContains(page, "Serviços deste cliente")

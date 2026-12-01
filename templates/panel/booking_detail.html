@@ -23,19 +23,72 @@
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="card-p">
-      <h2><i class="bi bi-person"></i> Cliente e pedido</h2>
-      <dl class="dl">
-        <dt>Passeio</dt><dd>{% if booking.experience %}<a href="{% url 'panel:experience_edit' booking.experience.pk %}">{{ booking.experience.title_pt|default:booking.experience.title_en }}</a>{% else %}{{ booking.experience_title }} <small class="muted">(passeio excluído)</small>{% endif %}</dd>
-        <dt>{% if booking.round_trip %}Ida{% else %}Data do passeio{% endif %}</dt><dd>{{ booking.preferred_date|date:"l, d/m/Y" }}</dd>
-        {% if booking.round_trip %}<dt>Volta</dt><dd>{{ booking.return_date|date:"l, d/m/Y" }} <span class="badge text-bg-warning">Ida e volta{% if not booking.quote_summary %} — negociar desconto{% endif %}</span></dd>{% endif %}
-        <dt>Pessoas</dt><dd>{{ booking.people }}{% if booking.children_ages %} <small class="muted">(crianças: {{ booking.children_ages }} anos)</small>{% endif %}</dd>
-        {% if booking.quote_summary %}<dt>Valor mostrado ao cliente</dt><dd><strong>{{ booking.quote_summary }}</strong></dd>{% endif %}
+      <div class="svc-head">
+        <h2 class="mb-0"><i class="bi bi-{% if booking.is_transfer %}car-front{% else %}compass{% endif %}"></i> {{ booking.service_label }}</h2>
+        <span class="svc-kind svc-{% if booking.is_transfer %}transfer{% else %}tour{% endif %}">{% if booking.is_transfer %}{% if booking.round_trip %}Ida e volta{% else %}Só ida{% endif %}{% else %}Passeio{% endif %}</span>
+      </div>
+      <p class="svc-title">{% if booking.experience %}<a href="{% url 'panel:experience_edit' booking.experience.pk %}">{{ booking.service_title }}</a>{% else %}{{ booking.experience_title }} <small class="muted">(serviço excluído do catálogo)</small>{% endif %}</p>
+      <div class="leg-grid">
+        {% for leg in legs %}
+          <div class="leg-box{% if leg.done %} is-done{% endif %}">
+            <div class="leg-tag">{% if leg.view.label %}{{ leg.view.label }}{% elif booking.is_transfer %}Transfer{% else %}Passeio{% endif %}{% if leg.done %} <i class="bi bi-check-circle-fill" title="Concluído"></i>{% endif %}</div>
+            <div class="leg-when"><i class="bi bi-calendar3"></i> {{ leg.date|date:"D, d/m/Y" }}{% if leg.time %} <strong>às {{ leg.time|time:"H:i" }}</strong>{% else %} <span class="muted small">· horário a definir</span>{% endif %}</div>
+            {% if booking.is_transfer %}
+              <div class="leg-route">
+                <span>{{ leg.view.pickup|default:"—" }}</span>
+                <i class="bi bi-arrow-down"></i>
+                <span>{{ leg.view.dropoff|default:"—" }}</span>
+              </div>
+              {% if leg.view.flight %}<div class="leg-extra"><i class="bi bi-airplane"></i> Voo {{ leg.view.flight }}</div>{% endif %}
+            {% else %}
+              <div class="leg-extra"><i class="bi bi-geo-alt"></i> {{ leg.view.pickup|default:"Local de encontro a definir" }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="svc-facts">
+        <div><span>Pessoas</span><strong>{{ booking.people }}</strong>{% if booking.children_ages %} <small class="muted">(crianças: {{ booking.children_ages }} anos)</small>{% endif %}</div>
+        {% if booking.quote_summary %}<div><span>Valor mostrado ao cliente</span><strong>{{ booking.quote_summary }}</strong></div>{% endif %}
+      </div>
+    </div>
+
+    <div class="card-p mt-3" id="servicos">
+      <div class="svc-head">
+        <h2 class="mb-0"><i class="bi bi-collection"></i> Serviços deste cliente</h2>
+        <a class="btn btn-sm btn-accent" href="{% url 'panel:booking_create' %}?para={{ booking.pk }}"><i class="bi bi-plus-lg"></i> Adicionar serviço</a>
+      </div>
+      {% if group|length > 1 %}
+        <ul class="svc-list">
+          {% for s in group %}
+            <li{% if s.pk == booking.pk %} class="is-current"{% endif %}>
+              <a href="{% url 'panel:booking_detail' s.pk %}">
+                <span class="svc-kind svc-{% if s.is_transfer %}transfer{% else %}tour{% endif %}">{{ s.service_label }}</span>
+                <span class="svc-name">{{ s.service_title }}<small>{{ s.reference }} · {{ s.preferred_date|date:"d/m" }}{% if s.round_trip and s.return_date %} ⇄ {{ s.return_date|date:"d/m" }}{% endif %}{% if s.pk == booking.pk %} · esta reserva{% endif %}</small></span>
+                <span class="svc-price">{% if s.total_price is not None %}R$ {{ s.total_price|floatformat:"2g" }}{% else %}—{% endif %}<span class="badge-status st-{{ s.status }}">{{ s.status_label }}</span></span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+        <dl class="voucher-sum mt-2 mb-0">
+          <div><dt>Total do cliente</dt><dd>R$ {{ group_total|floatformat:"2g" }}</dd></div>
+          <div><dt>Sinais recebidos</dt><dd>R$ {{ group_deposit|floatformat:"2g" }}</dd></div>
+          <div class="due"><dt>Falta receber</dt><dd>R$ {{ group_due|floatformat:"2g" }}</dd></div>
+        </dl>
+        <p class="small muted mt-2 mb-0">Cada serviço tem seu próprio voucher, motorista ou guia e financeiro. Os cancelados não entram na soma.</p>
+      {% else %}
+        <p class="small muted mb-0">O cliente quer também um passeio ou outro transfer? Adicione aqui: os dados dele já vêm preenchidos e os serviços ficam juntos.</p>
+      {% endif %}
+    </div>
+
+    <div class="card-p mt-3">
+      <h2><i class="bi bi-person"></i> Cliente</h2>
+      <dl class="dl dl-compact">
         <dt>Nome</dt><dd>{{ booking.full_name }}</dd>
+        <dt>WhatsApp</dt><dd>{{ booking.phone }}</dd>
         <dt>E-mail</dt><dd>{% if booking.email %}<a href="mailto:{{ booking.email }}">{{ booking.email }}</a>{% else %}<span class="muted">não informado</span>{% endif %}</dd>
-        <dt>WhatsApp / telefone</dt><dd>{{ booking.phone }}</dd>
-        <dt>Idioma de atendimento</dt><dd>{{ booking.get_service_language_display }}</dd>
-        <dt>Observações do cliente</dt><dd>{{ booking.notes|default:"—"|linebreaksbr }}</dd>
-        <dt>Consentimento LGPD</dt><dd>{{ booking.consent_at|date:"d/m/Y H:i"|default:"—" }}</dd>
+        <dt>Idioma</dt><dd>{{ booking.get_service_language_display }}</dd>
+        <dt>Observações</dt><dd>{{ booking.notes|default:"—"|linebreaksbr }}</dd>
+        <dt>LGPD</dt><dd>{{ booking.consent_at|date:"d/m/Y H:i"|default:"—" }}</dd>
       </dl>
     </div>
   </div>
