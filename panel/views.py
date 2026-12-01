@@ -560,7 +560,14 @@ def _group_context(booking):
     active = [s for s in group if s.status not in (BookingRequest.Status.CANCELLED, BookingRequest.Status.REJECTED)]
     total = sum((s.total_price or 0) for s in active)
     deposit = sum((s.deposit_paid or 0) for s in active)
-    return {"group": group, "group_total": total, "group_deposit": deposit, "group_due": max(total - deposit, 0)}
+    due = sum((s.amount_due or 0) for s in active)
+    partner_ok = all(s.driver_amount is not None and s.total_price is not None for s in active)
+    partner = sum((s.driver_amount or 0) for s in active)
+    no_price = [s.reference for s in active if s.total_price is None]
+    missing = f"Falta o valor de venda de {', '.join(no_price)}." if no_price else ""
+    return {"group": group, "group_active": active, "group_total": total, "group_deposit": deposit,
+            "group_due": due, "group_partner": partner, "group_partner_ok": partner_ok,
+            "group_commission": total - partner, "group_missing": missing}
 
 
 def _return_context(request, booking, form):
@@ -659,6 +666,45 @@ def booking_edit(request, pk):
         messages.success(request, f"Dados da reserva {booking.reference} atualizados.")
         return redirect("panel:booking_detail", pk=pk)
     return panel_render(request, "panel/booking_manual.html", {"section": "bookings", "form": form, "booking": booking})
+
+
+@staff_required
+@require_POST
+def client_amounts(request, pk):
+    """Sale price, deposit and driver/guide amount of each of the client's services, in one go."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    back = reverse("panel:booking_detail", args=[pk]) + "#servicos"
+    changed = []
+    for s in booking.client_group():
+        try:
+            total = _money_input(request.POST.get(f"total_{s.pk}"))
+            partner = _money_input(request.POST.get(f"partner_{s.pk}"))
+            deposit = _money_input(request.POST.get(f"deposit_{s.pk}")) if f"deposit_{s.pk}" in request.POST else None
+        except ValueError:
+            messages.error(request, f"Valor inválido em {s.reference}. Use, por exemplo, 180 ou 180,50.")
+            return redirect(back)
+        if partner is not None and total is not None and partner > total:
+            messages.error(request, f"{s.reference}: o valor do {s.staff_word} não pode ser maior que a venda.")
+            return redirect(back)
+        if f"deposit_{s.pk}" in request.POST and deposit is not None and total is not None and deposit > total:
+            messages.error(request, f"{s.reference}: o sinal não pode ser maior que a venda.")
+            return redirect(back)
+        fields = []
+        if f"total_{s.pk}" in request.POST and total != s.total_price:
+            s.total_price = total
+            fields.append("total_price")
+        if f"partner_{s.pk}" in request.POST and partner != s.driver_amount:
+            s.driver_amount = partner
+            fields.append("driver_amount")
+        if f"deposit_{s.pk}" in request.POST and deposit != s.deposit_received:
+            s.deposit_received = deposit
+            fields.append("deposit_received")
+        if fields:
+            s.save(update_fields=[*fields, "updated_at"])
+            changed.append(s.reference)
+    if changed:
+        messages.success(request, "Valores salvos: " + ", ".join(changed) + ".")
+    return redirect(back)
 
 
 @staff_required

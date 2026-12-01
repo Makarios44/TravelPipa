@@ -1,3 +1,4 @@
+{% load booking_text %}
 {% load static %}<!doctype html>
 <html lang="{{ lang }}">
 <head>
@@ -28,7 +29,7 @@
       {% if is_driver %}
         <div><dt>WhatsApp do cliente</dt><dd>{% if customer_whatsapp %}<a href="{{ customer_whatsapp }}">{{ booking.phone }}</a>{% else %}{{ booking.phone }}{% endif %}</dd></div>
       {% endif %}
-      {% if leg.notes %}<div class="v-wide"><dt>{% if is_driver %}Observações do cliente{% else %}{{ labels.notes }}{% endif %}</dt><dd>{{ leg.notes|linebreaksbr }}</dd></div>{% endif %}
+      {% if leg.notes %}<div class="v-wide"><dt>{% if is_driver %}Observações do cliente{% else %}{{ labels.notes }}{% endif %}</dt><dd>{{ leg.notes|tidy|linebreaksbr }}</dd></div>{% endif %}
     </dl>
   </section>
 

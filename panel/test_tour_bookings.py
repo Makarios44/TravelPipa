@@ -159,3 +159,33 @@ class ClientServicesTests(PanelTestCase):
         self.assertEqual(page.context["group_total"], Decimal("600"))
         self.assertEqual(page.context["group_due"], Decimal("554"))
         self.assertContains(page, "Serviços deste cliente")
+
+
+class ClientAmountsTests(ClientServicesTests):
+    def test_each_service_keeps_its_own_values(self):
+        extra = BookingRequest.objects.create(
+            parent=self.main, experience=self.tour, preferred_date=timezone.localdate() + timezone.timedelta(days=4),
+            people=2, full_name="Clara Dias", phone="+55 84 98888-3333", service_language="en", status="confirmed",
+            pickup_time=datetime.time(8), pickup_place="Pousada Sol")
+        url = reverse("panel:client_amounts", args=[extra.pk])
+        self.client.post(url, {f"total_{self.main.pk}": "460", f"partner_{self.main.pk}": "180",
+                               f"deposit_{self.main.pk}": "46",
+                               f"total_{extra.pk}": "650,00", f"partner_{extra.pk}": "500", f"deposit_{extra.pk}": "13"})
+        self.main.refresh_from_db(); extra.refresh_from_db()
+        self.assertEqual((self.main.driver_amount, self.main.commission), (Decimal("180"), Decimal("280")))
+        self.assertEqual((extra.total_price, extra.driver_amount, extra.commission), (Decimal("650"), Decimal("500"), Decimal("150")))
+        page = self.client.get(reverse("panel:booking_detail", args=[extra.pk]))
+        self.assertEqual(page.context["group_due"], Decimal("414") + Decimal("637"))
+        self.assertEqual(page.context["group_commission"], Decimal("430"))
+        self.assertContains(page, "Pendente transfer")
+        self.assertContains(page, "Pendente passeio")
+        # A partner amount bigger than the sale is refused.
+        self.client.post(url, {f"total_{extra.pk}": "650", f"partner_{extra.pk}": "700"})
+        extra.refresh_from_db()
+        self.assertEqual(extra.driver_amount, Decimal("500"))
+
+    def test_pasted_flight_notes_are_tidy(self):
+        self.main.notes = "Data:\n03/12/2026\nVoo:\nOrigem:\nAEP\nDestino:\nNAT\nChegada:\n03:25"
+        self.main.save()
+        page = self.client.get(reverse("panel:booking_detail", args=[self.main.pk]))
+        self.assertContains(page, "Data: 03/12/2026<br>Voo: Origem AEP · Destino NAT · Chegada 03:25")

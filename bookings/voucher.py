@@ -25,6 +25,7 @@ from core.templatetags.travelpipa import money
 from .legs import LegView
 from .models import BookingRequest
 from .notifications import email_configured, one_line
+from .text import tidy_notes
 from .wording import for_booking
 
 logger = logging.getLogger(__name__)
@@ -263,7 +264,7 @@ def driver_message(booking, request=None, kind="ida"):
     if leg.flight:
         lines.append(f"Voo: {leg.flight}")
     if leg.notes:
-        lines.append(f"Observações: {leg.notes}")
+        lines.append(f"Observações: {tidy_notes(leg.notes)}")
     if ctx["money_rows"]:
         lines.append("")
         lines += [f"{label.upper() if strong else label}: {value}" for label, value, strong in ctx["money_rows"]]

@@ -1,4 +1,5 @@
 {% extends "panel/base.html" %}
+{% load booking_text %}
 {% block title %}{{ booking.reference }}{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -58,23 +59,45 @@
         <a class="btn btn-sm btn-accent" href="{% url 'panel:booking_create' %}?para={{ booking.pk }}"><i class="bi bi-plus-lg"></i> Adicionar serviço</a>
       </div>
       {% if group|length > 1 %}
-        <ul class="svc-list">
-          {% for s in group %}
-            <li{% if s.pk == booking.pk %} class="is-current"{% endif %}>
-              <a href="{% url 'panel:booking_detail' s.pk %}">
-                <span class="svc-kind svc-{% if s.is_transfer %}transfer{% else %}tour{% endif %}">{{ s.service_label }}</span>
-                <span class="svc-name">{{ s.service_title }}<small>{{ s.reference }} · {{ s.preferred_date|date:"d/m" }}{% if s.round_trip and s.return_date %} ⇄ {{ s.return_date|date:"d/m" }}{% endif %}{% if s.pk == booking.pk %} · esta reserva{% endif %}</small></span>
-                <span class="svc-price">{% if s.total_price is not None %}R$ {{ s.total_price|floatformat:"2g" }}{% else %}—{% endif %}<span class="badge-status st-{{ s.status }}">{{ s.status_label }}</span></span>
-              </a>
-            </li>
-          {% endfor %}
-        </ul>
-        <dl class="voucher-sum mt-2 mb-0">
-          <div><dt>Total do cliente</dt><dd>R$ {{ group_total|floatformat:"2g" }}</dd></div>
-          <div><dt>Sinais recebidos</dt><dd>R$ {{ group_deposit|floatformat:"2g" }}</dd></div>
-          <div class="due"><dt>Falta receber</dt><dd>R$ {{ group_due|floatformat:"2g" }}</dd></div>
-        </dl>
-        <p class="small muted mt-2 mb-0">Cada serviço tem seu próprio voucher, motorista ou guia e financeiro. Os cancelados não entram na soma.</p>
+        <form method="post" action="{% url 'panel:client_amounts' booking.pk %}" novalidate>{% csrf_token %}
+          <div class="svc-money">
+            {% for s in group %}
+              <div class="svc-row{% if s.pk == booking.pk %} is-current{% endif %}{% if s.status == 'cancelled' or s.status == 'rejected' %} is-off{% endif %}">
+                <a class="svc-row-head" href="{% url 'panel:booking_detail' s.pk %}">
+                  <span class="svc-kind svc-{% if s.is_transfer %}transfer{% else %}tour{% endif %}">{{ s.service_label }}</span>
+                  <span class="svc-name">{{ s.service_title }}<small>{{ s.reference }} · {{ s.preferred_date|date:"d/m" }}{% if s.round_trip and s.return_date %} ⇄ {{ s.return_date|date:"d/m" }}{% endif %}{% if s.pk == booking.pk %} · esta reserva{% endif %}</small></span>
+                  <span class="badge-status st-{{ s.status }}">{{ s.status_label }}</span>
+                </a>
+                <div class="svc-fields">
+                  <label>Venda ao cliente
+                    <input class="form-control form-control-sm" name="total_{{ s.pk }}" inputmode="decimal" placeholder="R$" value="{% if s.total_price is not None %}{{ s.total_price|floatformat:'2' }}{% endif %}"></label>
+                  <label>Sinal recebido
+                    {% if s.payment_status == "paid" %}<input class="form-control form-control-sm" value="{{ s.deposit_paid|floatformat:'2' }}" disabled title="Pago pelo Mercado Pago">
+                    {% else %}<input class="form-control form-control-sm" name="deposit_{{ s.pk }}" inputmode="decimal" placeholder="0" value="{% if s.deposit_received is not None %}{{ s.deposit_received|floatformat:'2' }}{% endif %}">{% endif %}</label>
+                  <label>{{ s.staff_word|capfirst }} recebe
+                    <input class="form-control form-control-sm" name="partner_{{ s.pk }}" inputmode="decimal" placeholder="R$" value="{% if s.driver_amount is not None %}{{ s.driver_amount|floatformat:'2' }}{% endif %}"></label>
+                </div>
+                <div class="svc-calc">
+                  <span>A cobrar no dia <strong>{% if s.amount_due is not None %}R$ {{ s.amount_due|floatformat:"2g" }}{% else %}falta a venda{% endif %}</strong></span>
+                  <span>Comissão TravelPipa <strong>{% if s.commission is not None %}R$ {{ s.commission|floatformat:"2g" }}{% else %}—{% endif %}</strong></span>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          <dl class="voucher-sum mt-3 mb-2">
+            {% for s in group_active %}
+              <div><dt>Pendente {{ s.service_label|lower }} <small class="muted">· {{ s.service_title|truncatechars:30 }}</small></dt><dd>{% if s.amount_due is not None %}R$ {{ s.amount_due|floatformat:"2g" }}{% else %}<span class="text-danger">sem valor</span>{% endif %}</dd></div>
+            {% endfor %}
+            <div class="due"><dt>Total a cobrar no dia</dt><dd>R$ {{ group_due|floatformat:"2g" }}</dd></div>
+            <div class="mt-2"><dt>Venda total</dt><dd>R$ {{ group_total|floatformat:"2g" }}</dd></div>
+            <div><dt>Sinais recebidos</dt><dd>R$ {{ group_deposit|floatformat:"2g" }}</dd></div>
+            <div><dt>Repasse a motoristas e guias</dt><dd>{% if group_partner_ok %}R$ {{ group_partner|floatformat:"2g" }}{% else %}<span class="muted">falta lançar</span>{% endif %}</dd></div>
+            <div><dt>Comissão TravelPipa</dt><dd>{% if group_partner_ok %}R$ {{ group_commission|floatformat:"2g" }}{% else %}<span class="muted">falta lançar</span>{% endif %}</dd></div>
+          </dl>
+          {% if group_missing %}<p class="small text-danger mb-2"><i class="bi bi-exclamation-circle"></i> {{ group_missing }}</p>{% endif %}
+          <button class="btn btn-primary btn-sm w-100" type="submit"><i class="bi bi-check-lg"></i> Salvar valores</button>
+          <p class="small muted mt-2 mb-0">Cada linha é de um serviço: o valor de venda, o sinal e quanto fica com o motorista ou guia daquele serviço. Cancelados não entram na soma.</p>
+        </form>
       {% else %}
         <p class="small muted mb-0">O cliente quer também um passeio ou outro transfer? Adicione aqui: os dados dele já vêm preenchidos e os serviços ficam juntos.</p>
       {% endif %}
@@ -87,7 +110,7 @@
         <dt>WhatsApp</dt><dd>{{ booking.phone }}</dd>
         <dt>E-mail</dt><dd>{% if booking.email %}<a href="mailto:{{ booking.email }}">{{ booking.email }}</a>{% else %}<span class="muted">não informado</span>{% endif %}</dd>
         <dt>Idioma</dt><dd>{{ booking.get_service_language_display }}</dd>
-        <dt>Observações</dt><dd>{{ booking.notes|default:"—"|linebreaksbr }}</dd>
+        <dt>Observações</dt><dd>{{ booking.notes|tidy|default:"—"|linebreaksbr }}</dd>
         <dt>LGPD</dt><dd>{{ booking.consent_at|date:"d/m/Y H:i"|default:"—" }}</dd>
       </dl>
     </div>
@@ -105,7 +128,7 @@
 
     {% if booking.status == "confirmed" or booking.status == "done" %}
       <div class="card-p mt-3" id="financeiro">
-        <h2><i class="bi bi-cash-coin"></i> Financeiro</h2>
+        <h2><i class="bi bi-cash-coin"></i> Financeiro {% if group|length > 1 %}<small class="muted fw-normal">— só este {{ booking.service_label|lower }}</small>{% endif %}</h2>
         {% if booking.total_price is None %}
           <p class="small muted mb-0">Preencha o <a href="#voucher">valor total</a> no quadro do voucher para calcular a comissão.</p>
         {% else %}

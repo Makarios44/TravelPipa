@@ -31,6 +31,7 @@ urlpatterns = [
     path("reservas/<int:pk>/editar/", views.booking_edit, name="booking_edit"),
     path("reservas/<int:pk>/status/", views.booking_status, name="booking_status"),
     path("reservas/<int:pk>/financeiro/", views.booking_finance, name="booking_finance"),
+    path("reservas/<int:pk>/valores/", views.client_amounts, name="client_amounts"),
     path("vendas/", views.sales, name="sales"),
     path("reservas/<int:pk>/", views.booking_detail, name="booking_detail"),
 
