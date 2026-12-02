@@ -792,6 +792,7 @@ def booking_finance(request, pk):
             if earned > booking.total_price:
                 messages.error(request, f"{booking.reference}: a comissão não pode ser maior que a venda.")
                 return redirect(back)
+            booking.commission_expected = booking.commission  # what was agreed before closing
             booking.driver_amount = booking.total_price - earned
             booking.commission_received = earned - booking.deposit_paid
             booking.commission_received_at = timezone.now()
@@ -810,14 +811,21 @@ def booking_finance(request, pk):
     if action == "undo":
         booking.commission_received = None
         booking.commission_received_at = None
+        booking.commission_expected = None
     if booking.driver_amount is not None and booking.total_price is not None \
             and booking.driver_amount > booking.total_price:
         messages.error(request, "O valor do motorista não pode ser maior que o valor total.")
         return redirect(back)
-    booking.save(update_fields=["driver_amount", "commission_received", "commission_received_at", "updated_at"])
+    booking.save(update_fields=["driver_amount", "commission_received", "commission_received_at",
+                                "commission_expected", "updated_at"])
     if action == "confirm":
         brl = lambda v: f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")  # noqa: E731
-        if booking.commission is not None and booking.partner_amount is not None:
+        short = booking.commission_shortfall
+        if short:
+            messages.warning(request, f"{booking.reference} fechado com {brl(short)} a menos que o combinado: "
+                                      f"recebeu {brl(booking.commission)}, o combinado era "
+                                      f"{brl(booking.commission_expected)}.")
+        elif booking.commission is not None and booking.partner_amount is not None:
             messages.success(request, f"{booking.reference} fechado: sua comissão {brl(booking.commission)}, "
                                       f"{booking.staff_word} ficou com {brl(booking.partner_amount)}.")
         else:
@@ -860,6 +868,18 @@ def sales(request):
     to_complete = sum((b.commission_to_complete or zero for b in pending if b.commission is not None), zero)
     open_requests = list(base.filter(status__in=(S.PENDING, S.CONTACTED), preferred_date__gte=first,
                                      preferred_date__lt=nxt))
+    from bookings.models import Expense
+    expenses = list(Expense.objects.filter(date__gte=first, date__lt=nxt))
+    E = Expense.Category
+    spent = {c: sum((e.amount for e in expenses if e.category == c), zero) for c in E.values}
+    expenses_total = sum(spent.values(), zero)
+    cash_in_total = deposits + received
+    ads = [b for b in sold if b.source == BookingRequest.Source.GOOGLE_ADS]
+    ads_cash = sum((b.cash_in for b in ads), zero)
+    ads_spent = spent[E.GOOGLE_ADS]
+    ads_info = {"spent": ads_spent, "bookings": len(ads), "cash": ads_cash,
+                "per_client": (ads_spent / len(ads)).quantize(Decimal("0.01")) if ads else None,
+                "result": ads_cash - ads_spent}
     by_source = {}
     for b in sold:
         row = by_source.setdefault(b.source, {"name": b.get_source_display(), "n": 0, "total": zero,
@@ -883,7 +903,12 @@ def sales(request):
         "section": "sales", "month_name": f"{months[first.month - 1]} de {first.year}",
         "prev": prev.strftime("%Y-%m"), "next": nxt.strftime("%Y-%m"),
         "is_current": first == timezone.localdate().replace(day=1),
-        "sold_count": len(sold), "total": total, "cash_in": deposits + received, "deposits": deposits,
+        "sold_count": len(sold), "total": total, "cash_in": cash_in_total, "deposits": deposits,
+        "expenses": expenses, "expenses_total": expenses_total, "net": cash_in_total - expenses_total,
+        "spent": [(label, spent[value]) for value, label in E.choices if spent[value]], "ads": ads_info,
+        "expense_categories": E.choices, "month_param": first.strftime("%Y-%m"),
+        "default_expense_date": min(timezone.localdate(), nxt - datetime.timedelta(days=1)).isoformat(),
+        "short": [b for b in sold if b.commission_shortfall],
         "received": received, "commission": commission, "to_complete": to_complete,
         "missing_total": [b for b in sold if b.total_price is None],
         "pending": pending, "closed_count": len(closed),
@@ -992,3 +1017,37 @@ def site_settings(request):
             return redirect("panel:settings")
         messages.error(request, "Confira os campos destacados em vermelho.")
     return panel_render(request, "panel/settings.html", {"section": "settings", "form": form})
+
+
+@staff_required
+@require_POST
+def expense_add(request):
+    """A month's cost (Google Ads, Mercado Pago fees, others) for the net profit in Sales."""
+    from bookings.models import Expense
+    back = reverse("panel:sales") + f"?mes={request.POST.get('mes', '')}#despesas"
+    try:
+        amount = _money_input(request.POST.get("amount"))
+        date = datetime.date.fromisoformat(request.POST.get("date", ""))
+    except ValueError:
+        messages.error(request, "Despesa não salva: confira a data e o valor (ex.: 210 ou 210,50).")
+        return redirect(back)
+    category = request.POST.get("category", "")
+    if not amount or category not in Expense.Category.values:
+        messages.error(request, "Despesa não salva: escolha o tipo e digite um valor maior que zero.")
+        return redirect(back)
+    Expense.objects.create(date=date, category=category, amount=amount,
+                           description=request.POST.get("description", "").strip()[:120])
+    messages.success(request, "Despesa lançada.")
+    return redirect(back)
+
+
+@staff_required
+@require_POST
+def expense_delete(request, pk):
+    from bookings.models import Expense
+    expense = get_object_or_404(Expense, pk=pk)
+    month = expense.date.strftime("%Y-%m")
+    expense.delete()
+    messages.success(request, "Despesa apagada.")
+    return redirect(reverse("panel:sales") + f"?mes={month}#despesas")
+

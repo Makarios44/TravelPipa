@@ -243,3 +243,5 @@ a { text-underline-offset: .2em; }
 .kind-tab { padding: .5rem 1rem; font-weight: 700; color: #5d6b73; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -2px; }
 .kind-tab.active { color: #0d6e6e; border-bottom-color: #0d6e6e; }
 .sales-earn { width: 6.5rem; }
+.expense-form { display: grid; grid-template-columns: 1.2fr 1fr 2fr 1fr auto; gap: .4rem; }
+@media (max-width: 767px) { .expense-form { grid-template-columns: 1fr 1fr; } }

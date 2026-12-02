@@ -117,6 +117,9 @@ class BookingRequest(TimeStampedModel):
     commission_received = models.DecimalField(
         "comissão recebida além do sinal (R$)", max_digits=10, decimal_places=2, null=True, blank=True,
         editable=False)
+    commission_expected = models.DecimalField(
+        "comissão combinada (ao fechar)", max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="A comissão prevista no momento do fechamento, para avisar quando entrou menos.")
     commission_received_at = models.DateTimeField("comissão confirmada em", null=True, blank=True, editable=False)
     outbound_done_at = models.DateTimeField("ida concluída em", null=True, blank=True, editable=False)
     return_done_at = models.DateTimeField("volta concluída em", null=True, blank=True, editable=False)
@@ -236,6 +239,14 @@ class BookingRequest(TimeStampedModel):
         return self.commission_rule
 
     @property
+    def commission_shortfall(self):
+        """How much less than agreed came in when the service was closed (None when nothing is missing)."""
+        if self.commission_received_at and self.commission_expected is not None and self.commission is not None:
+            missing = self.commission_expected - self.commission
+            return missing if missing > 0 else None
+        return None
+
+    @property
     def partner_amount(self):
         """What the driver, guide or partner keeps."""
         if self.driver_amount is not None:
@@ -311,3 +322,26 @@ class BookingRequest(TimeStampedModel):
     @property
     def phone_digits(self):
         return "".join(ch for ch in self.phone if ch.isdigit())
+
+
+class Expense(models.Model):
+    """A cost of running the agency in a month (Google Ads, Mercado Pago fees...), for the net profit in Sales."""
+
+    class Category(models.TextChoices):
+        GOOGLE_ADS = "google_ads", "Google Ads"
+        MERCADO_PAGO = "mercado_pago", "Taxas do Mercado Pago"
+        OTHER = "other", "Outros"
+
+    date = models.DateField("data")
+    category = models.CharField("tipo", max_length=20, choices=Category.choices, default=Category.GOOGLE_ADS)
+    description = models.CharField("descrição", max_length=120, blank=True)
+    amount = models.DecimalField("valor (R$)", max_digits=10, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-pk"]
+        verbose_name = "despesa"
+
+    def __str__(self):
+        return f"{self.get_category_display()} {self.amount} ({self.date:%d/%m/%Y})"
+

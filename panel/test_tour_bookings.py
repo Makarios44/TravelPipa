@@ -315,3 +315,41 @@ class DepositIsCommissionTests(ClientServicesTests):
         form = BookingUpdateForm(instance=self.main)
         self.assertEqual(form.initial["deposit_amount"], Decimal("100"))
         self.assertIn("sinal sugerido", form.fields["deposit_amount"].help_text)
+
+
+class ExpensesAndProfitTests(ClientServicesTests):
+    def test_net_profit_ads_cost_and_shortfall(self):
+        from bookings.models import Expense
+        month = self.main.preferred_date.strftime("%Y-%m")
+        BookingRequest.objects.filter(pk=self.main.pk).update(source="google_ads")
+        sales = reverse("panel:sales") + f"?mes={month}"
+        self.client.post(reverse("panel:expense_add"), {"mes": month, "category": "google_ads",
+                                                         "date": self.main.preferred_date.isoformat(),
+                                                         "amount": "210,00", "description": "Novembro"})
+        self.client.post(reverse("panel:expense_add"), {"mes": month, "category": "mercado_pago",
+                                                         "date": self.main.preferred_date.isoformat(), "amount": "3"})
+        self.client.post(reverse("panel:expense_add"), {"mes": month, "category": "other",
+                                                         "date": "xx", "amount": "5"})  # refused
+        self.assertEqual(Expense.objects.count(), 2)
+        # Closing the transfer: R$ 50 agreed (fixed per trip × 2), only R$ 80 came in → warning.
+        self.transfer.commission_fixed = Decimal("50")
+        self.transfer.save()
+        response = self.client.post(reverse("panel:booking_finance", args=[self.main.pk]),
+                                    {"action": "confirm", "earned": "80", "next": sales}, follow=True)
+        self.assertContains(response, "R$ 20,00 a menos que o combinado")
+        self.main.refresh_from_db()
+        self.assertEqual((self.main.commission_expected, self.main.commission_shortfall),
+                         (Decimal("100"), Decimal("20")))
+        page = self.client.get(sales)
+        self.assertEqual(page.context["expenses_total"], Decimal("213"))
+        self.assertEqual(page.context["net"], Decimal("80") - Decimal("213"))
+        self.assertEqual(page.context["ads"]["per_client"], Decimal("210.00"))
+        self.assertContains(page, "Recebido menos que o combinado")
+        self.client.post(reverse("panel:expense_delete", args=[Expense.objects.first().pk]))
+        self.assertEqual(Expense.objects.count(), 1)
+
+    def test_faq_explains_intermediation(self):
+        with translation.override("pt-br"):
+            page = self.client.get(reverse("core:faq"))
+        self.assertContains(page, "A TravelPipa faz os transfers e passeios?")
+        self.assertNotContains(page, "90%")

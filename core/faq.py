@@ -10,6 +10,12 @@ FAQ_GROUPS = [
          _("Yes. We are a small agency based in Praia da Pipa, Rio Grande do Norte. A real person from our team "
            "answers you by WhatsApp or e-mail, in English, Portuguese or Spanish, before you book and during "
            "your trip. You can read what other travellers say on our reviews page.")),
+        (_("Does TravelPipa run the transfers and tours itself?"),
+         _("We are a local agency that organizes and books your trip. The transport and the tours are carried "
+           "out by our partner drivers and guides: drivers registered with DER/RN for tourist transport, and "
+           "guides registered in Cadastur. We choose partners who have worked in the region for years, send you "
+           "their details before the trip, and stay responsible for your booking and your deposit, including "
+           "the refund rules below.")),
         (_("Who will drive me, and is the car registered?"),
          _("We work with a network of accredited partner drivers registered with DER/RN, the transport "
            "authority of Rio Grande do Norte, for tourist transport. Up to 12 hours before your trip we send "
@@ -31,7 +37,7 @@ FAQ_GROUPS = [
            "the payment goes through, your booking is marked as paid automatically. Visiting from abroad, or don't have "
            "Pix? Write to us and we agree another way to pay the deposit.")),
         (_("How do I pay the rest?"),
-         _("The remaining 90% is paid on the day, directly to the driver or guide, by Pix or in cash.")),
+         _("The rest is paid on the day, directly to the driver or guide, by Pix or in cash.")),
         (_("How do I know my booking is confirmed?"),
          _("You get a booking code as soon as you book. Our team then contacts you by WhatsApp or e-mail to "
            "confirm the details, and for transfers you receive the driver and car details up to 12 hours "

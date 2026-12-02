@@ -18,6 +18,22 @@
   <div class="card-p sales-card"><div class="l">Cobrado dos clientes</div><div class="v">R$ {{ total|floatformat:"2g" }}</div><small>{{ sold_count }} reserva{{ sold_count|pluralize }}{% if open_requests %} · {{ open_requests|length }} pedido{{ open_requests|length|pluralize }} em aberto{% endif %}{% if cancelled %} · {{ cancelled }} cancelada{{ cancelled|pluralize }}{% endif %}</small></div>
 </div>
 
+<div class="sales-cards mb-4">
+  <div class="card-p sales-card"><div class="l">Despesas do mês</div><div class="v text-danger">− R$ {{ expenses_total|floatformat:"2g" }}</div><small>{% for label, value in spent %}{{ label }} R$ {{ value|floatformat:"2g" }}{% if not forloop.last %} · {% endif %}{% empty %}<a href="#despesas">lance o Google Ads e as taxas</a>{% endfor %}</small></div>
+  <div class="card-p sales-card profit-card"><div class="l">Lucro líquido</div><div class="v {% if net < 0 %}text-danger{% else %}text-success{% endif %}">R$ {{ net|floatformat:"2g" }}</div><small>entrou no caixa − despesas</small></div>
+  <div class="card-p sales-card ads-card"><div class="l"><i class="bi bi-google"></i> Google Ads</div>
+    {% if ads.spent or ads.bookings %}
+      <div class="v">{% if ads.per_client is not None %}R$ {{ ads.per_client|floatformat:"2g" }}<span class="small fw-normal"> por cliente</span>{% else %}sem reservas{% endif %}</div>
+      <small>gasto R$ {{ ads.spent|floatformat:"2g" }} · {{ ads.bookings }} reserva{{ ads.bookings|pluralize }} do anúncio · trouxe R$ {{ ads.cash|floatformat:"2g" }} ({% if ads.result >= 0 %}+{% endif %}R$ {{ ads.result|floatformat:"2g" }})</small>
+    {% else %}<div class="v muted">—</div><small>lance o gasto do mês em Despesas</small>{% endif %}
+  </div>
+</div>
+
+{% if short %}
+  <div class="alert alert-danger small"><i class="bi bi-exclamation-octagon"></i> Recebido menos que o combinado:
+    {% for b in short %}<a href="{% url 'panel:booking_detail' b.pk %}#svc-{{ b.pk }}">{{ b.reference }}</a> (faltou R$ {{ b.commission_shortfall|floatformat:"2g" }}){% if not forloop.last %}, {% endif %}{% endfor %}.</div>
+{% endif %}
+
 {% if missing_total %}
   <div class="alert alert-warning small">
     {% if missing_total %}<div><i class="bi bi-exclamation-triangle"></i> Sem valor total: {% for b in missing_total %}<a href="{% url 'panel:booking_detail' b.pk %}#voucher">{{ b.reference }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
@@ -96,4 +112,29 @@
     </table>
   </div>
 {% endif %}
+
+<h2 class="h5 mt-4" id="despesas">Despesas de {{ month_name }}</h2>
+<div class="card-p">
+  <form method="post" action="{% url 'panel:expense_add' %}" class="expense-form" novalidate>{% csrf_token %}
+    <input type="hidden" name="mes" value="{{ month_param }}">
+    <select class="form-select form-select-sm" name="category" aria-label="Tipo">{% for value, label in expense_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+    <input class="form-control form-control-sm" type="date" name="date" value="{{ default_expense_date }}" aria-label="Data">
+    <input class="form-control form-control-sm" name="description" placeholder="Descrição (opcional)" aria-label="Descrição">
+    <input class="form-control form-control-sm" name="amount" inputmode="decimal" placeholder="R$" aria-label="Valor">
+    <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Lançar</button>
+  </form>
+  <p class="small muted mt-2 mb-2">Ex.: o gasto do Google Ads no mês (veja em Faturamento no Google Ads) e as taxas do Mercado Pago (no extrato). Entram no lucro líquido e no custo por cliente.</p>
+  {% if expenses %}
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th class="text-end">Valor</th><th></th></tr></thead>
+      <tbody>
+        {% for e in expenses %}
+          <tr><td>{{ e.date|date:"d/m" }}</td><td>{{ e.get_category_display }}</td><td>{{ e.description|default:"—" }}</td>
+            <td class="text-end">R$ {{ e.amount|floatformat:"2g" }}</td>
+            <td class="text-end"><form method="post" action="{% url 'panel:expense_delete' e.pk %}">{% csrf_token %}<button class="btn btn-sm btn-link text-danger p-0" type="submit" title="Apagar"><i class="bi bi-trash"></i></button></form></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}<p class="small muted mb-0">Nenhuma despesa lançada neste mês.</p>{% endif %}
+</div>
 {% endblock %}
