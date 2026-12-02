@@ -1,3 +1,4 @@
+import io
 from datetime import timedelta
 from unittest import mock
 
@@ -105,3 +106,23 @@ class TelegramTests(TestCase):
         with mock.patch("core.telegram.urllib.request.urlopen") as urlopen:
             call_command("telegram_lembretes", "--agenda", stdout=open("/dev/null", "w"))
         urlopen.assert_not_called()
+
+
+@override_settings(TELEGRAM_BOT_TOKEN="123:abc", TELEGRAM_CHAT_ID="42", TELEGRAM_SYNC=True)
+class AgendaWindowTests(TestCase):
+    def run_at(self, hour):
+        import datetime as dt
+        from django.core.cache import cache
+        cache.clear()
+        fake = timezone.localtime().replace(hour=hour, minute=5)
+        with mock.patch("panel.management.commands.telegram_lembretes.timezone.localtime", return_value=fake), \
+                mock.patch("core.telegram.urllib.request.urlopen") as urlopen:
+            urlopen.return_value.__enter__.return_value.read.return_value = b'{"ok": true}'
+            out = io.StringIO()
+            call_command("telegram_lembretes", stdout=out)
+        return out.getvalue()
+
+    def test_agenda_only_in_the_morning(self):
+        self.assertIn("agenda=True", self.run_at(9))
+        self.assertIn("agenda=False", self.run_at(21))  # a restart at night does not send the day's agenda
+        self.assertIn("agenda=False", self.run_at(6))

@@ -12,6 +12,7 @@ from panel import trips
 from panel.telegram_alerts import daily_agenda, leg_reminder
 
 AGENDA_HOUR = 8
+AGENDA_UNTIL = 14  # after a restart at night, don't send the day's agenda late
 
 
 class Command(BaseCommand):
@@ -32,7 +33,7 @@ class Command(BaseCommand):
                 sent += 1
         key = f"telegram-agenda-{now:%Y-%m-%d}"
         agenda = False
-        if options["agenda"] or (now.hour >= AGENDA_HOUR and not cache.get(key)):
+        if options["agenda"] or (AGENDA_HOUR <= now.hour < AGENDA_UNTIL and not cache.get(key)):
             if telegram.send_now(daily_agenda(now.date())):
                 cache.set(key, True, 60 * 60 * 36)
                 agenda = True
