@@ -242,3 +242,4 @@ a { text-underline-offset: .2em; }
 .kind-tabs { display: flex; gap: .25rem; border-bottom: 2px solid #e6ddcc; margin: .25rem 0 .75rem; }
 .kind-tab { padding: .5rem 1rem; font-weight: 700; color: #5d6b73; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -2px; }
 .kind-tab.active { color: #0d6e6e; border-bottom-color: #0d6e6e; }
+.sales-earn { width: 6.5rem; }

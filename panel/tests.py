@@ -534,7 +534,7 @@ class TripsSalesTests(PanelTestCase):
         B.objects.filter(pk=self.rt.pk).update(preferred_date=self.today.replace(day=1))
         url = reverse("panel:sales") + f"?mes={self.today:%Y-%m}"
         page = self.client.get(url)
-        self.assertContains(page, "Sem comissão definida")
+        self.assertContains(page, "Pendentes de fechar")
         self.assertContains(page, "R$ 46")  # the deposit is already in the cash
         finance = reverse("panel:booking_finance", args=[self.rt.pk])
         self.client.post(finance, {"driver_amount": "360"})  # total 460: commission 100, 54 to complete
@@ -550,10 +550,30 @@ class TripsSalesTests(PanelTestCase):
         self.assertEqual(self.rt.cash_in, Decimal("100"))
         page = self.client.get(url)
         self.assertContains(page, "R$ 100")
-        self.assertContains(page, "recebida")
+        self.assertContains(page, "fechado")
         self.client.post(finance, {"action": "undo"})
         self.rt.refresh_from_db()
         self.assertIsNone(self.rt.commission_received)
+
+    def test_close_with_the_commission_received(self):
+        """Sold R$ 460, got R$ 60 of commission in total (R$ 46 deposit + 14): the driver kept R$ 400."""
+        from decimal import Decimal
+        B = type(self.rt)
+        B.objects.filter(pk=self.rt.pk).update(preferred_date=self.today.replace(day=1))
+        url = reverse("panel:sales") + f"?mes={self.today:%Y-%m}"
+        self.client.post(reverse("panel:booking_finance", args=[self.rt.pk]),
+                         {"action": "confirm", "earned": "60", "next": url})
+        self.rt.refresh_from_db()
+        self.assertEqual((self.rt.driver_amount, self.rt.commission), (Decimal("400"), Decimal("60")))
+        self.assertEqual((self.rt.commission_received, self.rt.cash_in), (Decimal("14"), Decimal("60")))
+        page = self.client.get(url)
+        self.assertEqual(page.context["pending"], [])
+        self.assertEqual(page.context["commission"], Decimal("60"))
+        # More than the sale is refused.
+        self.client.post(reverse("panel:booking_finance", args=[self.rt.pk]), {"action": "undo"})
+        self.client.post(reverse("panel:booking_finance", args=[self.rt.pk]), {"action": "confirm", "earned": "999"})
+        self.rt.refresh_from_db()
+        self.assertIsNone(self.rt.commission_received_at)
 
     def test_commission_with_other_amount_and_driver_raise(self):
         from decimal import Decimal

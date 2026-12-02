@@ -31,3 +31,31 @@
     total.addEventListener("input", sync);
   });
 })();
+
+/* Closing a service: show what the driver/guide kept while the commission is typed. */
+(function () {
+  "use strict";
+  function num(text) {
+    text = String(text || "").trim().replace("R$", "").replace(/\s/g, "");
+    if (!text) return null;
+    if (text.indexOf(",") >= 0) text = text.replace(/\./g, "").replace(",", ".");
+    var n = parseFloat(text);
+    return isNaN(n) ? null : n;
+  }
+  function brl(n) { return "R$ " + n.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  document.querySelectorAll(".close-form").forEach(function (form) {
+    var input = form.querySelector('[name="earned"]'), hint = form.querySelector(".close-hint");
+    var total = num(form.dataset.total), deposit = num(form.dataset.deposit) || 0, staff = form.dataset.staff;
+    var original = hint.textContent;
+    function show() {
+      var e = num(input.value);
+      if (e === null || total === null) { hint.textContent = original; return; }
+      if (e > total) { hint.textContent = "A comissão não pode ser maior que a venda (" + brl(total) + ")."; return; }
+      var rest = e - deposit;
+      hint.textContent = "Venda " + brl(total) + " − sua comissão " + brl(e) + " = " + staff + " ficou com " + brl(total - e) +
+        (deposit ? (rest >= 0 ? ". Além do sinal, entram " + brl(rest) + "." : ". Você devolve " + brl(-rest) + " do sinal ao " + staff + ".") : ".");
+    }
+    input.addEventListener("input", show);
+    show();
+  });
+})();

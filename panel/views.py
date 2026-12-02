@@ -780,7 +780,22 @@ def booking_finance(request, pk):
     try:
         if "driver_amount" in request.POST:
             booking.driver_amount = _money_input(request.POST.get("driver_amount"))
-        if action == "confirm":
+        if action == "confirm" and "earned" in request.POST:
+            # Closing: the team types the whole commission it got; the driver/guide kept the rest of the sale.
+            earned = _money_input(request.POST.get("earned"))
+            if booking.total_price is None:
+                messages.error(request, f"{booking.reference}: preencha primeiro o valor de venda.")
+                return redirect(back)
+            if earned is None:
+                messages.error(request, f"{booking.reference}: digite quanto você recebeu de comissão.")
+                return redirect(back)
+            if earned > booking.total_price:
+                messages.error(request, f"{booking.reference}: a comissão não pode ser maior que a venda.")
+                return redirect(back)
+            booking.driver_amount = booking.total_price - earned
+            booking.commission_received = earned - booking.deposit_paid
+            booking.commission_received_at = timezone.now()
+        elif action == "confirm":
             received = _money_input(request.POST.get("received"), allow_negative=True)
             if received is None:
                 received = booking.commission_to_complete
@@ -801,8 +816,12 @@ def booking_finance(request, pk):
         return redirect(back)
     booking.save(update_fields=["driver_amount", "commission_received", "commission_received_at", "updated_at"])
     if action == "confirm":
-        amount = f"{booking.commission_received:.2f}".replace(".", ",")
-        messages.success(request, f"Comissão de {booking.reference} confirmada: R$ {amount} entrou no caixa.")
+        brl = lambda v: f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")  # noqa: E731
+        if booking.commission is not None and booking.partner_amount is not None:
+            messages.success(request, f"{booking.reference} fechado: sua comissão {brl(booking.commission)}, "
+                                      f"{booking.staff_word} ficou com {brl(booking.partner_amount)}.")
+        else:
+            messages.success(request, f"{booking.reference} fechado: {brl(booking.commission_received)} entrou no caixa.")
     elif action == "undo":
         messages.success(request, f"Confirmação da comissão de {booking.reference} desfeita.")
     else:
@@ -835,9 +854,10 @@ def sales(request):
     total = sum((b.total_price or zero for b in sold), zero)
     deposits = sum((b.deposit_paid for b in sold), zero)
     received = sum((b.commission_received or zero for b in sold), zero)
-    commission = sum((b.commission or zero for b in sold), zero)
-    to_complete = sum((b.commission_to_complete or zero for b in sold
-                       if b.commission_received_at is None and b.commission is not None), zero)
+    closed = [b for b in sold if b.commission_received_at]
+    pending = [b for b in sold if not b.commission_received_at]
+    commission = sum((b.commission or zero for b in closed), zero)  # what really came in, closed services only
+    to_complete = sum((b.commission_to_complete or zero for b in pending if b.commission is not None), zero)
     open_requests = list(base.filter(status__in=(S.PENDING, S.CONTACTED), preferred_date__gte=first,
                                      preferred_date__lt=nxt))
     by_source = {}
@@ -866,7 +886,7 @@ def sales(request):
         "sold_count": len(sold), "total": total, "cash_in": deposits + received, "deposits": deposits,
         "received": received, "commission": commission, "to_complete": to_complete,
         "missing_total": [b for b in sold if b.total_price is None],
-        "missing_driver": [b for b in sold if b.total_price is not None and b.commission is None],
+        "pending": pending, "closed_count": len(closed),
         "sold": sorted(sold, key=lambda b: (b.preferred_date, b.pickup_time or datetime.time())),
         "this_url": request.get_full_path(),
         "by_source": sorted(by_source.values(), key=lambda r: -r["n"]),

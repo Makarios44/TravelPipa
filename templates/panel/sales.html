@@ -9,26 +9,25 @@
     <a class="btn btn-outline-primary" href="?mes={{ next }}">Próximo <i class="bi bi-chevron-right"></i></a>
   </div>
 </div>
-<p class="muted small">Reservas <strong>Confirmadas</strong> ou <strong>Concluídas</strong> com viagem neste mês. O caixa soma os sinais recebidos e as comissões que você confirmou; o valor que fica com os motoristas não entra.</p>
+<p class="muted small">Serviços <strong>confirmados</strong> ou <strong>concluídos</strong> com data neste mês. Cada transfer ou passeio é fechado separado: você digita quanto recebeu de comissão e o sistema calcula o que ficou com o motorista ou guia. O que não foi fechado fica pendente.</p>
 
 <div class="sales-cards mb-4">
   <div class="card-p sales-card"><div class="l">Entrou no caixa</div><div class="v text-success">R$ {{ cash_in|floatformat:"2g" }}</div><small>sinais R$ {{ deposits|floatformat:"2g" }} · comissões R$ {{ received|floatformat:"2g" }}</small></div>
-  <div class="card-p sales-card"><div class="l">A receber</div><div class="v" style="color:#0d6e6e">R$ {{ to_complete|floatformat:"2g" }}</div><small>comissão que falta completar</small></div>
-  <div class="card-p sales-card"><div class="l">Comissão do mês</div><div class="v">R$ {{ commission|floatformat:"2g" }}</div><small>prevista, com o valor dos motoristas preenchido</small></div>
+  <div class="card-p sales-card"><div class="l">Sua comissão</div><div class="v">R$ {{ commission|floatformat:"2g" }}</div><small>{{ closed_count }} serviço{{ closed_count|pluralize }} fechado{{ closed_count|pluralize }}</small></div>
+  <div class="card-p sales-card"><div class="l">Pendentes de fechar</div><div class="v" style="color:#9a5b12">{{ pending|length }}</div><small>{% if to_complete %}previsto ainda R$ {{ to_complete|floatformat:"2g" }}{% else %}feche cada um quando receber{% endif %}</small></div>
   <div class="card-p sales-card"><div class="l">Cobrado dos clientes</div><div class="v">R$ {{ total|floatformat:"2g" }}</div><small>{{ sold_count }} reserva{{ sold_count|pluralize }}{% if open_requests %} · {{ open_requests|length }} pedido{{ open_requests|length|pluralize }} em aberto{% endif %}{% if cancelled %} · {{ cancelled }} cancelada{{ cancelled|pluralize }}{% endif %}</small></div>
 </div>
 
-{% if missing_total or missing_driver %}
+{% if missing_total %}
   <div class="alert alert-warning small">
     {% if missing_total %}<div><i class="bi bi-exclamation-triangle"></i> Sem valor total: {% for b in missing_total %}<a href="{% url 'panel:booking_detail' b.pk %}#voucher">{{ b.reference }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
-    {% if missing_driver %}<div><i class="bi bi-exclamation-triangle"></i> Sem comissão definida (lance a comissão ou o valor do motorista/guia): {% for b in missing_driver %}<a href="{% url 'panel:booking_detail' b.pk %}#financeiro">{{ b.reference }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
   </div>
 {% endif %}
 
 <h2 class="h5 mt-4">Caixa por reserva</h2>
 <div class="card-p p-0 table-responsive">
   <table class="table table-sm align-middle mb-0 sales-table">
-    <thead><tr><th>Data</th><th>Cliente</th><th class="text-end">Cobrado</th><th class="text-end">Sinal</th><th class="text-end">Motorista</th><th class="text-end">Comissão</th><th class="text-end">Entrou</th><th class="text-end">A completar</th></tr></thead>
+    <thead><tr><th>Data</th><th>Cliente</th><th class="text-end">Cobrado</th><th class="text-end">Sinal</th><th class="text-end">Motorista/guia</th><th class="text-end">Sua comissão</th><th class="text-end">Entrou</th><th class="text-end">Fechar</th></tr></thead>
     <tbody>
       {% for b in sold %}
         <tr>
@@ -36,18 +35,18 @@
           <td><a href="{% url 'panel:booking_detail' b.pk %}#servicos">{{ b.full_name }}</a><br><span class="small muted">{{ b.trip_title_pt }}</span></td>
           <td class="text-end">{% if b.total_price is not None %}{{ b.total_price|floatformat:"2g" }}{% else %}—{% endif %}</td>
           <td class="text-end">{{ b.deposit_paid|floatformat:"2g" }}</td>
-          <td class="text-end">{% if b.partner_amount is not None %}{{ b.partner_amount|floatformat:"2g" }}{% else %}—{% endif %}</td>
-          <td class="text-end">{% if b.commission is not None %}{{ b.commission|floatformat:"2g" }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if b.commission_received_at %}{{ b.partner_amount|floatformat:"2g" }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="text-end">{% if b.commission_received_at %}<strong>{{ b.commission|floatformat:"2g" }}</strong>{% elif b.commission is not None %}<span class="muted" title="Previsto">~{{ b.commission|floatformat:"2g" }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td class="text-end text-success fw-semibold">{{ b.cash_in|floatformat:"2g" }}</td>
           <td class="text-end">
-            {% if b.commission_received_at %}<span class="badge text-bg-success">recebida</span>
-            {% elif b.commission is not None %}
+            {% if b.commission_received_at %}<span class="badge text-bg-success">fechado</span>
+            {% elif b.total_price is not None %}
               <form method="post" action="{% url 'panel:booking_finance' b.pk %}" class="d-inline-flex align-items-center gap-1">{% csrf_token %}
                 <input type="hidden" name="action" value="confirm"><input type="hidden" name="next" value="{{ this_url }}">
-                <span>{{ b.commission_to_complete|floatformat:"2g" }}</span>
-                <button class="btn btn-sm btn-outline-success py-0" type="submit" title="Confirmar comissão recebida"><i class="bi bi-check2"></i></button>
+                <input class="form-control form-control-sm sales-earn" name="earned" inputmode="decimal" placeholder="recebi R$" aria-label="Comissão recebida" value="{% if b.commission is not None %}{{ b.commission|floatformat:'2' }}{% endif %}">
+                <button class="btn btn-sm btn-outline-success py-0" type="submit" title="Fechar com este valor de comissão"><i class="bi bi-check2"></i></button>
               </form>
-            {% else %}—{% endif %}
+            {% else %}<a class="small" href="{% url 'panel:booking_detail' b.pk %}#servicos">falta a venda</a>{% endif %}
           </td>
         </tr>
       {% empty %}
@@ -56,7 +55,7 @@
     </tbody>
   </table>
 </div>
-<p class="small muted mt-2">O botão <i class="bi bi-check2"></i> confirma que o valor “a completar” entrou. Se recebeu outro valor, abra a reserva e ajuste antes de confirmar. Valor negativo = a agência devolve ao motorista.</p>
+<p class="small muted mt-2">Para fechar: digite quanto você recebeu de comissão no total (com o sinal) e clique em <i class="bi bi-check2"></i>. O valor do motorista ou guia é calculado sozinho: venda − comissão. “~” = previsto, ainda não fechado.</p>
 
 <h2 class="h5 mt-4">Agendamentos do mês</h2>
 <div class="card-p p-0 table-responsive">
