@@ -158,7 +158,7 @@ class ClientServicesTests(PanelTestCase):
         self.assertEqual([s.pk for s in page.context["group"]], [self.main.pk, extra.pk])
         self.assertEqual(page.context["group_total"], Decimal("600"))
         self.assertEqual(page.context["group_due"], Decimal("554"))
-        self.assertContains(page, "Serviços deste cliente")
+        self.assertContains(page, "Serviços e financeiro")
 
 
 class ClientAmountsTests(ClientServicesTests):
@@ -177,8 +177,10 @@ class ClientAmountsTests(ClientServicesTests):
         page = self.client.get(reverse("panel:booking_detail", args=[extra.pk]))
         self.assertEqual(page.context["group_due"], Decimal("414") + Decimal("637"))
         self.assertEqual(page.context["group_commission"], Decimal("430"))
-        self.assertContains(page, "Pendente transfer")
-        self.assertContains(page, "Pendente passeio")
+        self.assertContains(page, f'id="svc-{self.main.pk}"')
+        self.assertContains(page, f'id="svc-{extra.pk}" open')  # the page's own service starts open
+        self.assertContains(page, "Fechar este transfer")
+        self.assertContains(page, "Fechar este passeio")
         # A partner amount bigger than the sale is refused.
         self.client.post(url, {f"total_{extra.pk}": "650", f"partner_{extra.pk}": "700"})
         extra.refresh_from_db()
@@ -189,3 +191,43 @@ class ClientAmountsTests(ClientServicesTests):
         self.main.save()
         page = self.client.get(reverse("panel:booking_detail", args=[self.main.pk]))
         self.assertContains(page, "Data: 03/12/2026<br>Voo: Origem AEP · Destino NAT · Chegada 03:25")
+
+
+class CommissionRuleTests(ClientServicesTests):
+    def test_commission_per_person_and_closing_one_service(self):
+        self.tour.commission_per_person = Decimal("50")
+        self.tour.save()
+        extra = BookingRequest.objects.create(
+            parent=self.main, experience=self.tour, preferred_date=timezone.localdate() + timezone.timedelta(days=4),
+            people=2, full_name="Clara Dias", phone="+55 84 98888-3333", service_language="en", status="confirmed",
+            pickup_time=datetime.time(8), pickup_place="Pousada Sol", total_price=Decimal("700"))
+        # R$ 350 per person, R$ 50 commission per person: R$ 100 for the agency, R$ 600 for the partner.
+        self.assertEqual((extra.commission, extra.partner_amount), (Decimal("100"), Decimal("600")))
+        page = self.client.get(reverse("panel:booking_detail", args=[extra.pk]))
+        self.assertContains(page, "R$ 50,00 de comissão por pessoa × 2 = R$ 100,00")
+        # Typing the transfer's commission sets what the driver keeps.
+        self.client.post(reverse("panel:client_amounts", args=[extra.pk]),
+                         {"only": self.main.pk, f"total_{self.main.pk}": "460", f"commission_{self.main.pk}": "280",
+                          f"partner_{self.main.pk}": "180"})
+        self.main.refresh_from_db()
+        self.assertEqual(self.main.driver_amount, Decimal("180"))
+        # Closing the transfer leaves the tour open.
+        self.client.post(reverse("panel:booking_finance", args=[self.main.pk]),
+                         {"action": "confirm", "received": "234", "next": f"/gestao/reservas/{extra.pk}/"})
+        self.main.refresh_from_db(); extra.refresh_from_db()
+        self.assertIsNotNone(self.main.commission_received_at)
+        self.assertIsNone(extra.commission_received_at)
+        self.assertEqual(extra.commission_to_complete, Decimal("100"))
+
+    def test_der_only_for_transfers_and_kind_tabs(self):
+        tour = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=timezone.localdate() + timezone.timedelta(days=4), people=2,
+            full_name="Beto Passeio", phone="+55 84 98888-4444", service_language="pt-br", status="confirmed")
+        self.assertNotContains(self.client.get(reverse("panel:booking_detail", args=[tour.pk])), "drv-vehicle_der")
+        self.assertContains(self.client.get(reverse("panel:booking_detail", args=[self.main.pk])), "drv-vehicle_der")
+        transfers = self.client.get(reverse("panel:bookings") + "?tipo=transfer&status=all")
+        tours = self.client.get(reverse("panel:bookings") + "?tipo=passeio&status=all")
+        self.assertContains(transfers, "Clara Dias")
+        self.assertNotContains(transfers, "Beto Passeio")
+        self.assertContains(tours, "Beto Passeio")
+        self.assertNotContains(tours, "Clara Dias")

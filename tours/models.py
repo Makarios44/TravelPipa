@@ -142,6 +142,10 @@ class Experience(TimeStampedModel):
         "pessoas por veículo", null=True, blank=True,
         help_text="Para preço por veículo (ex.: quadriciclo para 2). O site calcula quantos veículos o grupo "
                   "precisa e cobra o sinal certo. Vazio = o sinal é definido pela equipe no painel.")
+    commission_per_person = models.DecimalField(
+        "sua comissão por pessoa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
+        help_text="Ex.: 50 = a TravelPipa fica com R$ 50 por pessoa e o resto vai para o parceiro. "
+                  "Vazio = você digita o valor do motorista/guia em cada reserva.")
     child_free_until_age = models.PositiveSmallIntegerField(
         "criança não paga até (idade)", null=True, blank=True,
         help_text="Para preço por pessoa. Ex.: 2 = até 2 anos não paga. Vazio = criança pequena paga.")

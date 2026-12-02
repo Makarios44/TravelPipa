@@ -200,11 +200,36 @@ class BookingRequest(TimeStampedModel):
         return self.deposit_received or Decimal("0")
 
     @property
+    def commission_by_rule(self):
+        """Per-person commission of the experience × people (e.g. R$ 50 × 2 = R$ 100)."""
+        if self.experience_id and self.experience.commission_per_person is not None:
+            return self.experience.commission_per_person * self.people
+        return None
+
+    @property
+    def commission_rule(self):
+        """Commission per person set on the experience (e.g. R$ 50 × people), or None."""
+        if self.driver_amount is None and self.total_price is not None and self.experience_id \
+                and self.experience.commission_per_person is not None:
+            return min(self.experience.commission_per_person * self.people, self.total_price)
+        return None
+
+    @property
     def commission(self):
-        """TravelPipa's share: total charged minus what the driver keeps (None until both are known)."""
-        if self.total_price is None or self.driver_amount is None:
+        """TravelPipa's share: total minus what the driver/guide keeps, or the experience's per-person rule."""
+        if self.total_price is None:
             return None
-        return self.total_price - self.driver_amount
+        if self.driver_amount is not None:
+            return self.total_price - self.driver_amount
+        return self.commission_rule
+
+    @property
+    def partner_amount(self):
+        """What the driver, guide or partner keeps."""
+        if self.driver_amount is not None:
+            return self.driver_amount
+        commission = self.commission
+        return None if commission is None else self.total_price - commission
 
     @property
     def commission_to_complete(self):

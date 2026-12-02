@@ -90,7 +90,7 @@ class ExperienceForm(PanelFormMixin, forms.ModelForm):
         fields = (
             ["category", "slug", "order"] + EXPERIENCE_STATUS
             + ["price", "currency", "price_unit", "people_per_vehicle", "price_is_starting",
-               "child_free_until_age", "child_half_until_age"]
+               "child_free_until_age", "child_half_until_age", "commission_per_person"]
             + [f"{b}_{s}" for b in EXPERIENCE_TEXT_BASES + EXPERIENCE_SEO_BASES for s in SUFFIXES]
             + [f"{b}_{s}" for b in ("origin", "destination") for s in SUFFIXES]
             + ["transfer_type", "max_passengers", "transfer_rates", "group_from", "video", "video_poster"]
@@ -415,6 +415,7 @@ class DriverForm(PanelFormMixin, forms.ModelForm):
                 field.label = as_guide(str(field.label))
                 if field.help_text:
                     field.help_text = as_guide(str(field.help_text))
+            del self.fields["vehicle_der"]  # DER/RN is for transfers (passenger transport) only
             self.fields["vehicle_model"].label = "Veículo / embarcação (opcional)"
             self.fields["vehicle_plate"].label = "Placa (opcional)"
 

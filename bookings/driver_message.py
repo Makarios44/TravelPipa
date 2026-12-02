@@ -97,7 +97,7 @@ def message_body(booking, channel="email"):
         lines.append(t["plate"].format(v=booking.vehicle_plate))
     if booking.driver_phone:
         lines.append(t["phone"].format(v=booking.driver_phone))
-    if booking.vehicle_der:
+    if booking.vehicle_der and booking.is_transfer:
         lines.append(t["der"])
     if _has_photos(booking):
         lines += ["", t["photos"] if channel == "email" else t["photos_wa"]]

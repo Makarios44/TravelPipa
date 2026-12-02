@@ -392,8 +392,19 @@ def booking_list(request):
     status = request.GET.get("status", "")
     q = request.GET.get("q", "").strip()
     when = request.GET.get("when", "")
+    kind = request.GET.get("tipo", "")
     qs = BookingRequest.objects.select_related("experience__category")
     S = BookingRequest.Status
+    transfer_q = (Q(experience__category__is_transfer=True)
+                  | Q(experience__isnull=True) & (Q(round_trip=True) | ~Q(flight_number="")
+                                                  | Q(experience_title__icontains="transfer")
+                                                  | Q(experience_title__icontains="traslado")))
+    if kind == "transfer":
+        qs = qs.filter(transfer_q)
+    elif kind == "passeio":
+        qs = qs.exclude(transfer_q)
+    else:
+        kind = ""
     if status in S.values:
         qs = qs.filter(status=status)
     elif status != "all":  # default: only bookings still in progress
@@ -415,7 +426,8 @@ def booking_list(request):
                                                           S.CANCELLED, S.REJECTED)]
             + [("all", "Todas", sum(counts.values()))])
     return panel_render(request, "panel/booking_list.html", {
-        "section": "bookings", "bookings": qs[:200], "status": status, "q": q, "when": when, "tabs": tabs})
+        "section": "bookings", "bookings": qs[:200], "status": status, "q": q, "when": when, "tabs": tabs,
+        "kind": kind, "kinds": [("", "Tudo"), ("transfer", "Transfers"), ("passeio", "Passeios")]})
 
 
 def whatsapp_for(booking):
@@ -671,32 +683,46 @@ def booking_edit(request, pk):
 @staff_required
 @require_POST
 def client_amounts(request, pk):
-    """Sale price, deposit and driver/guide amount of each of the client's services, in one go."""
+    """Sale price, deposit and commission (or driver/guide amount) of one of the client's services."""
     booking = get_object_or_404(BookingRequest, pk=pk)
+    services = booking.client_group()
+    if request.POST.get("only", "").isdigit():
+        services = services.filter(pk=request.POST["only"])
     back = reverse("panel:booking_detail", args=[pk]) + "#servicos"
     changed = []
-    for s in booking.client_group():
+    for s in services:
+        back = reverse("panel:booking_detail", args=[pk]) + f"#svc-{s.pk}"
+        posted = lambda name: f"{name}_{s.pk}" in request.POST  # noqa: E731
         try:
-            total = _money_input(request.POST.get(f"total_{s.pk}"))
-            partner = _money_input(request.POST.get(f"partner_{s.pk}"))
-            deposit = _money_input(request.POST.get(f"deposit_{s.pk}")) if f"deposit_{s.pk}" in request.POST else None
+            total = _money_input(request.POST.get(f"total_{s.pk}")) if posted("total") else s.total_price
+            deposit = _money_input(request.POST.get(f"deposit_{s.pk}")) if posted("deposit") else None
+            commission = _money_input(request.POST.get(f"commission_{s.pk}")) if posted("commission") else None
+            partner = _money_input(request.POST.get(f"partner_{s.pk}")) if posted("partner") else None
         except ValueError:
             messages.error(request, f"Valor inválido em {s.reference}. Use, por exemplo, 180 ou 180,50.")
             return redirect(back)
-        if partner is not None and total is not None and partner > total:
-            messages.error(request, f"{s.reference}: o valor do {s.staff_word} não pode ser maior que a venda.")
+        old_commission, old_partner = s.commission, s.partner_amount
+        driver = s.driver_amount
+        if posted("commission") and commission != old_commission:
+            # The commission was typed: the partner keeps the rest.
+            driver = None if commission is None or total is None else total - commission
+        elif posted("partner") and partner != old_partner:
+            driver = partner
+        elif total != s.total_price and s.driver_amount is not None and old_commission is not None \
+                and total is not None:
+            driver = total - old_commission  # new price, same commission
+        if total is not None and driver is not None and not (0 <= driver <= total):
+            messages.error(request, f"{s.reference}: a comissão e o valor do {s.staff_word} têm que caber na venda.")
             return redirect(back)
-        if f"deposit_{s.pk}" in request.POST and deposit is not None and total is not None and deposit > total:
+        if posted("deposit") and deposit is not None and total is not None and deposit > total:
             messages.error(request, f"{s.reference}: o sinal não pode ser maior que a venda.")
             return redirect(back)
         fields = []
-        if f"total_{s.pk}" in request.POST and total != s.total_price:
-            s.total_price = total
-            fields.append("total_price")
-        if f"partner_{s.pk}" in request.POST and partner != s.driver_amount:
-            s.driver_amount = partner
-            fields.append("driver_amount")
-        if f"deposit_{s.pk}" in request.POST and deposit != s.deposit_received:
+        for name, value in (("total_price", total), ("driver_amount", driver)):
+            if getattr(s, name) != value:
+                setattr(s, name, value)
+                fields.append(name)
+        if posted("deposit") and deposit != s.deposit_received:
             s.deposit_received = deposit
             fields.append("deposit_received")
         if fields:
@@ -748,7 +774,9 @@ def booking_finance(request, pk):
     """Driver amount and the confirmation that the rest of the commission came in."""
     booking = get_object_or_404(BookingRequest, pk=pk)
     action = request.POST.get("action", "save")
-    back = request.POST.get("next") or (reverse("panel:booking_detail", args=[pk]) + "#financeiro")
+    back = request.POST.get("next", "")
+    if not back.startswith("/gestao/"):  # only back into the panel
+        back = reverse("panel:booking_detail", args=[pk]) + "#servicos"
     try:
         if "driver_amount" in request.POST:
             booking.driver_amount = _money_input(request.POST.get("driver_amount"))
@@ -838,7 +866,7 @@ def sales(request):
         "sold_count": len(sold), "total": total, "cash_in": deposits + received, "deposits": deposits,
         "received": received, "commission": commission, "to_complete": to_complete,
         "missing_total": [b for b in sold if b.total_price is None],
-        "missing_driver": [b for b in sold if b.total_price is not None and b.driver_amount is None],
+        "missing_driver": [b for b in sold if b.total_price is not None and b.commission is None],
         "sold": sorted(sold, key=lambda b: (b.preferred_date, b.pickup_time or datetime.time())),
         "this_url": request.get_full_path(),
         "by_source": sorted(by_source.values(), key=lambda r: -r["n"]),

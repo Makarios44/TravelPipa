@@ -21,7 +21,7 @@
 {% if missing_total or missing_driver %}
   <div class="alert alert-warning small">
     {% if missing_total %}<div><i class="bi bi-exclamation-triangle"></i> Sem valor total: {% for b in missing_total %}<a href="{% url 'panel:booking_detail' b.pk %}#voucher">{{ b.reference }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
-    {% if missing_driver %}<div><i class="bi bi-exclamation-triangle"></i> Sem valor do motorista (comissão não calculada): {% for b in missing_driver %}<a href="{% url 'panel:booking_detail' b.pk %}#financeiro">{{ b.reference }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+    {% if missing_driver %}<div><i class="bi bi-exclamation-triangle"></i> Sem comissão definida (lance a comissão ou o valor do motorista/guia): {% for b in missing_driver %}<a href="{% url 'panel:booking_detail' b.pk %}#financeiro">{{ b.reference }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
   </div>
 {% endif %}
 
@@ -33,10 +33,10 @@
       {% for b in sold %}
         <tr>
           <td>{{ b.preferred_date|date:"d/m" }}</td>
-          <td><a href="{% url 'panel:booking_detail' b.pk %}#financeiro">{{ b.full_name }}</a><br><span class="small muted">{{ b.trip_title_pt }}</span></td>
+          <td><a href="{% url 'panel:booking_detail' b.pk %}#servicos">{{ b.full_name }}</a><br><span class="small muted">{{ b.trip_title_pt }}</span></td>
           <td class="text-end">{% if b.total_price is not None %}{{ b.total_price|floatformat:"2g" }}{% else %}—{% endif %}</td>
           <td class="text-end">{{ b.deposit_paid|floatformat:"2g" }}</td>
-          <td class="text-end">{% if b.driver_amount is not None %}{{ b.driver_amount|floatformat:"2g" }}{% else %}—{% endif %}</td>
+          <td class="text-end">{% if b.partner_amount is not None %}{{ b.partner_amount|floatformat:"2g" }}{% else %}—{% endif %}</td>
           <td class="text-end">{% if b.commission is not None %}{{ b.commission|floatformat:"2g" }}{% else %}—{% endif %}</td>
           <td class="text-end text-success fw-semibold">{{ b.cash_in|floatformat:"2g" }}</td>
           <td class="text-end">

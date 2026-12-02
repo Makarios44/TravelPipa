@@ -4,7 +4,7 @@
 <div class="page-head"><div><h1>Reservas</h1><p class="sub">Pedidos do site e reservas cadastradas pela equipe (WhatsApp, Instagram, indicação).</p></div>
   <a class="btn btn-primary" href="{% url 'panel:booking_create' %}"><i class="bi bi-plus-lg"></i> Nova reserva</a></div>
 <form class="search-row" method="get">
-  <input type="hidden" name="status" value="{{ status }}">
+  <input type="hidden" name="status" value="{{ status }}"><input type="hidden" name="tipo" value="{{ kind }}">
   <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Buscar por nome, código, e-mail, telefone ou passeio" aria-label="Buscar">
   <select class="form-select" name="when" aria-label="Ordenar" data-autosubmit>
     <option value="">Mais recentes primeiro</option>
@@ -12,8 +12,11 @@
   </select>
   <button class="btn btn-outline-secondary" type="submit" aria-label="Buscar"><i class="bi bi-search"></i></button>
 </form>
+<div class="kind-tabs" role="tablist">
+  {% for value, label in kinds %}<a class="kind-tab{% if kind == value %} active{% endif %}" href="?tipo={{ value }}&status={{ status }}&q={{ q|urlencode }}&when={{ when }}">{% if value == "transfer" %}<i class="bi bi-car-front"></i> {% elif value == "passeio" %}<i class="bi bi-compass"></i> {% endif %}{{ label }}</a>{% endfor %}
+</div>
 <div class="filters">
-  {% for value, label, n in tabs %}<a class="pill {% if status == value %}active{% endif %}" href="?status={{ value }}&q={{ q|urlencode }}&when={{ when }}">{{ label }} <span class="c">{{ n }}</span></a>{% endfor %}
+  {% for value, label, n in tabs %}<a class="pill {% if status == value %}active{% endif %}" href="?status={{ value }}&tipo={{ kind }}&q={{ q|urlencode }}&when={{ when }}">{{ label }} <span class="c">{{ n }}</span></a>{% endfor %}
 </div>
 {% if bookings %}
   <div class="row-list">{% for b in bookings %}{% include "panel/_booking_card.html" %}{% endfor %}</div>

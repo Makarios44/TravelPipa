@@ -534,7 +534,7 @@ class TripsSalesTests(PanelTestCase):
         B.objects.filter(pk=self.rt.pk).update(preferred_date=self.today.replace(day=1))
         url = reverse("panel:sales") + f"?mes={self.today:%Y-%m}"
         page = self.client.get(url)
-        self.assertContains(page, "Sem valor do motorista")
+        self.assertContains(page, "Sem comissão definida")
         self.assertContains(page, "R$ 46")  # the deposit is already in the cash
         finance = reverse("panel:booking_finance", args=[self.rt.pk])
         self.client.post(finance, {"driver_amount": "360"})  # total 460: commission 100, 54 to complete
@@ -562,7 +562,7 @@ class TripsSalesTests(PanelTestCase):
         self.rt.refresh_from_db()
         self.assertEqual(self.rt.commission_to_complete, Decimal("-16"))
         page = self.client.get(reverse("panel:booking_detail", args=[self.rt.pk]))
-        self.assertContains(page, "Devolver ao motorista")
+        self.assertContains(page, "Você devolve ao motorista")
         self.client.post(finance, {"action": "confirm", "received": "-16,00"})
         self.rt.refresh_from_db()
         self.assertEqual(self.rt.cash_in, Decimal("30"))
