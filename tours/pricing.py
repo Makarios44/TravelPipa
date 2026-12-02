@@ -116,7 +116,7 @@ def commission_for(experience, people, round_trip=False):
         return None, ""
     if experience.is_transfer:
         q = quote(experience, people, bool(round_trip))
-        cars = (q.cars if q is not None and not q.is_group and q.cars else 1)
+        cars = len(q.cars) if q is not None and not q.is_group and q.cars else 1  # q.cars = people per car
         trips = 2 if round_trip else 1
         units = trips * cars
         if round_trip:

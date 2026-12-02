@@ -353,3 +353,21 @@ class ExpensesAndProfitTests(ClientServicesTests):
             page = self.client.get(reverse("core:faq"))
         self.assertContains(page, "A TravelPipa faz os transfers e passeios?")
         self.assertNotContains(page, "90%")
+
+
+class FixedCommissionWithRatesTests(ClientServicesTests):
+    """Regression: a transfer with a price table and a fixed commission broke Sales (q.cars is a list)."""
+
+    def test_sales_with_transfer_rates_and_fixed_commission(self):
+        self.transfer.transfer_rates = "3: 240 / 230\n4: 280 / 270\n5: 300 / 290"
+        self.transfer.commission_fixed = Decimal("30")
+        self.transfer.save()
+        self.main.refresh_from_db()
+        self.assertEqual(self.main.commission_by_rule, Decimal("60"))  # 1 car, round trip
+        month = self.main.preferred_date.strftime("%Y-%m")
+        self.assertEqual(self.client.get(reverse("panel:sales") + f"?mes={month}").status_code, 200)
+        self.assertEqual(self.client.get(reverse("panel:booking_detail", args=[self.main.pk])).status_code, 200)
+        from tours.pricing import commission_for
+        self.assertEqual(commission_for(self.transfer, 6, True)[0], Decimal("120"))  # 2 cars × 2 trips
+        with translation.override("pt-br"):
+            self.assertEqual(self.client.get(reverse("bookings:request")).status_code, 200)
