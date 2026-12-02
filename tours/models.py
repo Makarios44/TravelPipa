@@ -142,6 +142,9 @@ class Experience(TimeStampedModel):
         "pessoas por veículo", null=True, blank=True,
         help_text="Para preço por veículo (ex.: quadriciclo para 2). O site calcula quantos veículos o grupo "
                   "precisa e cobra o sinal certo. Vazio = o sinal é definido pela equipe no painel.")
+    transport_extra_per_person = models.DecimalField(
+        "acréscimo com transporte, por pessoa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
+        help_text="Ex.: 25 = R$ 325 sem transporte, R$ 350 com transporte. Aparece como opção na nova reserva.")
     commission_per_person = models.DecimalField(
         "sua comissão por pessoa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
         help_text="Ex.: 50 = a TravelPipa fica com R$ 50 por pessoa e o resto vai para o parceiro. "

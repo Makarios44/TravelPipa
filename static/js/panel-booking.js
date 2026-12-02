@@ -11,6 +11,7 @@
   var exp = $("id_experience"), title = $("id_experience_title"), adults = $("id_people");
   var agesInput = $("id_children_ages"), round = $("id_round_trip");
   var total = $("id_total_price"), deposit = $("id_deposit_received");
+  var transport = $("id_with_transport"), transportBox = $("transportBox");
 
   function brl(n) {
     return "R$ " + n.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -82,6 +83,13 @@
       if (label && original[id] !== undefined) label.firstChild.nodeValue = transfer ? original[id] : LABELS[id];
     });
     if (title) title.closest(".mb-3").hidden = !!(exp && exp.value);
+    var p = current();
+    if (transportBox) {
+      transportBox.hidden = !(p && p.transport);
+      var lbl = transportBox.querySelector("label");
+      if (p && p.transport && lbl) lbl.textContent = "Com transporte (+ " + brl(parseFloat(p.transport)) + " por pessoa)";
+      if (!(p && p.transport) && transport) transport.checked = false;
+    }
     if (placeHelp) placeHelp.textContent = transfer ? placeHelpText : "Ex.: Pousada Sol, Pipa — ou ponto de encontro do passeio";
   }
 
@@ -107,6 +115,7 @@
     }
     if (p.price === null) return { total: null, detail: "Experiência sem preço: digite o valor combinado." };
     var price = parseFloat(p.price);
+    if (p.transport && transport && transport.checked) price += parseFloat(p.transport);
     if (p.unit === "group") return { total: price, detail: "valor do grupo" };
     if (p.unit === "vehicle") {
       var n = p.ppv ? Math.ceil(people / p.ppv) : 1;
@@ -154,7 +163,7 @@
     auto = true;
     update();
   });
-  [exp, adults, round, deposit, title].forEach(function (el) {
+  [exp, adults, round, deposit, title, transport].forEach(function (el) {
     if (!el) return;
     el.addEventListener("input", update);
     el.addEventListener("change", update);

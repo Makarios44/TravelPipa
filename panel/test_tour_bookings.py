@@ -231,3 +231,20 @@ class CommissionRuleTests(ClientServicesTests):
         self.assertNotContains(transfers, "Beto Passeio")
         self.assertContains(tours, "Beto Passeio")
         self.assertNotContains(tours, "Clara Dias")
+
+
+class TransportOptionTests(PanelTestCase):
+    def test_with_transport_and_child_ages(self):
+        self.tour.price, self.tour.price_unit, self.tour.transport_extra_per_person = Decimal("325"), "person", Decimal("25")
+        self.tour.child_free_until_age, self.tour.child_half_until_age = 6, 12
+        self.tour.save()
+        # 2 adults with transport (350) + child 10 (half of 350) + child 4 (free)
+        self.assertEqual(suggested_total(self.tour, 4, [10, 4], with_transport=True)[0], Decimal("875"))
+        self.assertEqual(suggested_total(self.tour, 2)[0], Decimal("650"))
+        self.client.post(reverse("panel:booking_create"), {
+            "source": "whatsapp", "status": "confirmed", "experience": self.tour.pk, "full_name": "Lia Rocha",
+            "phone": "+55 84 98765-1111", "service_language": "pt-br", "people": "2", "children_ages": "10",
+            "with_transport": "on", "preferred_date": (timezone.localdate() + timezone.timedelta(days=2)).isoformat(),
+            "pickup_time": "11:15", "pickup_place": "Pousada X", "total_price": ""})
+        b = BookingRequest.objects.get(full_name="Lia Rocha")
+        self.assertEqual((b.with_transport, b.total_price), (True, Decimal("875")))

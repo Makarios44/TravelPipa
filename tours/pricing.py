@@ -35,7 +35,7 @@ def _brl(value):
     return f"R$ {text}"
 
 
-def suggested_total(experience, people, ages=(), round_trip=False):
+def suggested_total(experience, people, ages=(), round_trip=False, with_transport=False):
     """(total, explanation) for this group, or (None, "") when the price depends on a quote.
 
     ``people`` is everyone travelling, children included.
@@ -57,6 +57,8 @@ def suggested_total(experience, people, ages=(), round_trip=False):
     price = experience.price
     if price is None:
         return None, ""
+    if with_transport and experience.transport_extra_per_person:
+        price += experience.transport_extra_per_person
     unit = experience.price_unit
     if unit == Experience.PriceUnit.GROUP:
         return price, "valor do grupo"
@@ -78,7 +80,8 @@ def panel_payload(experience, max_people=20):
     data = {"price": str(experience.price) if experience.price is not None else None,
             "unit": experience.price_unit, "ppv": experience.people_per_vehicle,
             "transfer": experience.is_transfer, "starting": experience.price_is_starting,
-            "half": experience.child_half_until_age, "free": experience.child_free_until_age}
+            "half": experience.child_half_until_age, "free": experience.child_free_until_age,
+            "transport": str(experience.transport_extra_per_person) if experience.transport_extra_per_person else None}
     if experience.is_transfer:
         data["ow"] = {n: _str(suggested_total(experience, n)[0]) for n in range(1, max_people + 1)}
         data["rt"] = {n: _str(suggested_total(experience, n, round_trip=True)[0]) for n in range(1, max_people + 1)}

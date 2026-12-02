@@ -48,6 +48,7 @@
         {% endfor %}
       </div>
       <div class="svc-facts">
+        {% if booking.with_transport %}<div><span>Transporte</span><strong>Com transporte</strong></div>{% endif %}
         <div><span>Pessoas</span><strong>{{ booking.people }}</strong>{% if booking.children_ages %} <small class="muted">(crianças: {{ booking.children_ages }} anos)</small>{% endif %}</div>
         {% if booking.quote_summary %}<div><span>Valor mostrado ao cliente</span><strong>{{ booking.quote_summary }}</strong></div>{% endif %}
       </div>

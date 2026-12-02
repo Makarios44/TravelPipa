@@ -90,7 +90,8 @@ class ExperienceForm(PanelFormMixin, forms.ModelForm):
         fields = (
             ["category", "slug", "order"] + EXPERIENCE_STATUS
             + ["price", "currency", "price_unit", "people_per_vehicle", "price_is_starting",
-               "child_free_until_age", "child_half_until_age", "commission_per_person"]
+               "child_free_until_age", "child_half_until_age", "commission_per_person",
+               "transport_extra_per_person"]
             + [f"{b}_{s}" for b in EXPERIENCE_TEXT_BASES + EXPERIENCE_SEO_BASES for s in SUFFIXES]
             + [f"{b}_{s}" for b in ("origin", "destination") for s in SUFFIXES]
             + ["transfer_type", "max_passengers", "transfer_rates", "group_from", "video", "video_poster"]
@@ -197,7 +198,7 @@ class ManualBookingForm(PanelFormMixin, forms.ModelForm):
     class Meta:
         model = BookingRequest
         fields = ["source", "status", "experience", "experience_title", "full_name", "phone", "email",
-                  "service_language", "people", "children_ages", "preferred_date", "pickup_time", "round_trip",
+                  "service_language", "people", "children_ages", "with_transport", "preferred_date", "pickup_time", "round_trip",
                   "return_date",
                   "return_time", "pickup_place", "dropoff_place", "flight_number", "total_price", "deposit_received",
                   "driver_amount", "notes", "internal_notes"]
@@ -257,6 +258,8 @@ class ManualBookingForm(PanelFormMixin, forms.ModelForm):
             data["people"] += len(getattr(self, "ages", []))  # "Adultos" on screen; people = everyone
             if data["people"] > 60:
                 self.add_error("people", "Máximo de 60 pessoas por reserva.")
+        if not (exp and exp.transport_extra_per_person):
+            data["with_transport"] = False
         if exp and not exp.is_transfer:
             # Tours: no return leg, no flight and no drop-off.
             data["round_trip"] = False
@@ -284,7 +287,10 @@ class ManualBookingForm(PanelFormMixin, forms.ModelForm):
             from tours.pricing import suggested_total
             from tours.transfer_pricing import quote, summary_pt
             is_round = bool(booking.round_trip and exp.is_transfer)
-            total, detail = suggested_total(exp, booking.people, booking.children_list, is_round)
+            total, detail = suggested_total(exp, booking.people, booking.children_list, is_round,
+                                            booking.with_transport)
+            if booking.with_transport and exp.transport_extra_per_person:
+                detail = f"com transporte: {detail}"
             if total is not None:
                 booking.total_price = booking.quoted_total = total
                 q = quote(exp, booking.people, is_round) if exp.is_transfer else None
