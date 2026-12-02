@@ -561,14 +561,19 @@ def booking_detail(request, pk):
         "email_ready": driver_message.email_configured(),
         "voucher_form": voucher_form, "voucher_missing": vouchers.missing_for_voucher(booking),
         "legs": trips.legs_for(booking),
-        **_group_context(booking),
+        **_group_context(booking, request),
         **(_voucher_links(request, booking) if not vouchers.missing_for_voucher(booking) else {}),
         **(_return_context(request, booking, return_form) if booking.round_trip and booking.return_date else {})})
 
 
-def _group_context(booking):
+def _group_context(booking, request=None):
     """The client's other services (a tour added to a transfer, etc.) and what is left to receive overall."""
+    from bookings import receipt as receipts
     group = list(booking.client_group())
+    for s in group:  # deposit receipt links, per service
+        available = receipts.is_available(s)
+        s.receipt_url = receipts.url(s, request) if available else ""
+        s.receipt_whatsapp = receipts.whatsapp_url(s, request) if available else ""
     active = [s for s in group if s.status not in (BookingRequest.Status.CANCELLED, BookingRequest.Status.REJECTED)]
     total = sum((s.total_price or 0) for s in active)
     deposit = sum((s.deposit_paid or 0) for s in active)
@@ -577,7 +582,7 @@ def _group_context(booking):
     partner = sum((s.driver_amount or 0) for s in active)
     no_price = [s.reference for s in active if s.total_price is None]
     missing = f"Falta o valor de venda de {', '.join(no_price)}." if no_price else ""
-    return {"group": group, "group_active": active, "group_total": total, "group_deposit": deposit,
+    return {"group": group, "group_active": active, "receipt_configured": receipts.configured(), "group_total": total, "group_deposit": deposit,
             "group_due": due, "group_partner": partner, "group_partner_ok": partner_ok,
             "group_commission": total - partner, "group_missing": missing}
 
@@ -1050,4 +1055,18 @@ def expense_delete(request, pk):
     expense.delete()
     messages.success(request, "Despesa apagada.")
     return redirect(reverse("panel:sales") + f"?mes={month}#despesas")
+
+
+@staff_required
+@require_POST
+def receipt_email(request, pk):
+    """E-mail the deposit receipt link to the customer."""
+    from bookings import receipt as receipts
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    error = receipts.send_email(booking, request)
+    if error:
+        messages.error(request, error)
+    else:
+        messages.success(request, f"Recibo de {booking.reference} enviado para {booking.email}.")
+    return redirect(reverse("panel:booking_detail", args=[request.POST.get("back") or pk]) + f"#svc-{pk}")
 

@@ -70,6 +70,15 @@
         </form>
       {% endif %}
     {% endif %}
+    <div class="receipt-row mt-3">
+      <span class="small fw-semibold"><i class="bi bi-receipt"></i> Recibo do sinal</span>
+      {% if s.receipt_url %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ s.receipt_url }}" target="_blank" rel="noopener">Ver</a>
+        {% if s.receipt_whatsapp %}<a class="btn btn-sm btn-outline-success" href="{{ s.receipt_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>{% endif %}
+        {% if s.email %}<form method="post" action="{% url 'panel:receipt_email' s.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="back" value="{{ booking.pk }}"><button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-envelope"></i> E-mail</button></form>{% endif %}
+      {% elif not receipt_configured %}<span class="small muted">configure RECEIPT_NAME e RECEIPT_CPF no Railway</span>
+      {% else %}<span class="small muted">aparece quando o sinal for recebido</span>{% endif %}
+    </div>
     {% if s.pk != booking.pk %}<a class="small d-inline-block mt-2" href="{% url 'panel:booking_detail' s.pk %}">Abrir a reserva deste {{ s.service_label|lower }} (voucher, {{ s.staff_word }}) <i class="bi bi-arrow-right"></i></a>{% endif %}
   </div>
 </details>

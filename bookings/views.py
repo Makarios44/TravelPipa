@@ -234,9 +234,26 @@ def voucher(request, token):
     site = SiteSettings.load()
     kind = "volta" if request.GET.get("trecho") == "volta" and booking.round_trip and booking.return_date else "ida"
     ctx = vouchers.client_context(booking, kind)
+    from . import receipt as receipts
     ctx.update({"labels": ctx["t"], "heading": ctx["t"]["title_return" if kind == "volta" else "title"],
-                "is_driver": False, "site": site, "help_url": whatsapp_link(site, f"{booking.reference}")})
+                "is_driver": False, "site": site, "help_url": whatsapp_link(site, f"{booking.reference}"),
+                "receipt_url": reverse("receipt", args=[booking.uuid]) if receipts.is_available(booking) else "",
+                "receipt_label": receipts.TEXTS.get(booking.service_language, receipts.TEXTS["en"])["title"]})
     return _voucher_response(request, booking, ctx)
+
+
+@never_cache
+def receipt(request, token):
+    """Deposit receipt, in the customer's language (printable as PDF)."""
+    from . import receipt as receipts
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), uuid=token)
+    if not receipts.is_available(booking):
+        raise Http404
+    response = render(request, "bookings/receipt.html", receipts.context(booking))
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Cache-Control"] = "private, no-store"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @never_cache

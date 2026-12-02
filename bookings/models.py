@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 from core.models import IMAGE_VALIDATORS, TimeStampedModel
 
@@ -82,6 +83,8 @@ class BookingRequest(TimeStampedModel):
     paid_amount = models.DecimalField("valor pago", max_digits=10, decimal_places=2, null=True, blank=True,
                                       editable=False)
     paid_at = models.DateTimeField("sinal pago em", null=True, blank=True, editable=False)
+    deposit_received_at = models.DateTimeField("sinal recebido em (fora do site)", null=True, blank=True,
+                                               editable=False)
     # Driver and car, sent to the customer up to 12 hours before the trip.
     driver_name = models.CharField("nome do motorista", max_length=80, blank=True)
     driver_phone = models.CharField("WhatsApp do motorista", max_length=30, blank=True,
@@ -190,6 +193,10 @@ class BookingRequest(TimeStampedModel):
             self.reference = ref
         if self.experience_id and not self.experience_title:
             self.experience_title = self.experience.title_en
+        if self.deposit_received and not self.deposit_received_at:
+            self.deposit_received_at = timezone.now()  # the date on the deposit receipt
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = [*kwargs["update_fields"], "deposit_received_at"]
         super().save(*args, **kwargs)
 
     @property

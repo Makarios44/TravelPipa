@@ -245,3 +245,4 @@ a { text-underline-offset: .2em; }
 .sales-earn { width: 6.5rem; }
 .expense-form { display: grid; grid-template-columns: 1.2fr 1fr 2fr 1fr auto; gap: .4rem; }
 @media (max-width: 767px) { .expense-form { grid-template-columns: 1fr 1fr; } }
+.receipt-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-top: .6rem; border-top: 1px dashed #eee5d6; }

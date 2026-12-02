@@ -29,6 +29,7 @@ urlpatterns = [
     # Mercado Pago payment notifications (no language prefix, no CSRF: Mercado Pago calls it).
     path("pagamentos/mercadopago/", booking_views.mercadopago_webhook, name="mercadopago_webhook"),
     path("voucher/<uuid:token>/", booking_views.voucher, name="voucher"),
+    path("recibo/<uuid:token>/", booking_views.receipt, name="receipt"),
     path("voucher/motorista/<uuid:token>/", booking_views.driver_voucher, name="driver_voucher"),
 ]
 

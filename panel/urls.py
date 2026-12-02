@@ -33,6 +33,7 @@ urlpatterns = [
     path("reservas/<int:pk>/financeiro/", views.booking_finance, name="booking_finance"),
     path("reservas/<int:pk>/valores/", views.client_amounts, name="client_amounts"),
     path("vendas/despesas/nova/", views.expense_add, name="expense_add"),
+    path("reservas/<int:pk>/recibo/email/", views.receipt_email, name="receipt_email"),
     path("vendas/despesas/<int:pk>/apagar/", views.expense_delete, name="expense_delete"),
     path("vendas/", views.sales, name="sales"),
     path("reservas/<int:pk>/", views.booking_detail, name="booking_detail"),

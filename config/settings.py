@@ -68,7 +68,11 @@ MERCADOPAGO_WEBHOOK_SECRET = os.environ.get("MERCADOPAGO_WEBHOOK_SECRET", "").st
 
 # Telegram alerts for the team (core/telegram.py). Empty = off.
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()  # optional extra check
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+# Deposit receipt issued by a person (no CNPJ yet): name and CPF only in the environment, never in the code.
+RECEIPT_NAME = os.environ.get("RECEIPT_NAME", "").strip()
+RECEIPT_CPF = os.environ.get("RECEIPT_CPF", "").strip()
+RECEIPT_CITY = os.environ.get("RECEIPT_CITY", "Natal/RN").strip()  # optional extra check
 DEPOSIT_PERCENT = int(os.environ.get("DEPOSIT_PERCENT", "10"))
 
 # Google reviews shown on the site (Places API key, restricted to the Places API).

@@ -371,3 +371,42 @@ class FixedCommissionWithRatesTests(ClientServicesTests):
         self.assertEqual(commission_for(self.transfer, 6, True)[0], Decimal("120"))  # 2 cars × 2 trips
         with translation.override("pt-br"):
             self.assertEqual(self.client.get(reverse("bookings:request")).status_code, 200)
+
+
+@override_settings(RECEIPT_NAME="Fulano de Tal", RECEIPT_CPF="123.456.789-09", RECEIPT_CITY="Natal/RN",
+                   SITE_URL="https://travelpipa.com.br")
+class ReceiptTests(ClientServicesTests):
+    def test_receipt_page_and_panel_buttons(self):
+        from bookings.receipt import masked_cpf
+        self.assertEqual(masked_cpf("12345678909"), "***.456.789-**")
+        url = reverse("receipt", args=[self.main.uuid])
+        # English customer, R$ 46 deposit typed in the panel, R$ 414 left for the driver.
+        page = self.client.get(url).content.decode()
+        self.assertIn("I received from Clara Dias the amount of R$", page)
+        self.assertIn("46", page)
+        self.assertIn("***.456.789-**", page)
+        self.assertNotIn("123.456.789-09", page)
+        self.assertIn("directly to the partner driver", page)
+        self.assertIn("Print or save as PDF", page)
+        # Linked from the voucher and from the panel.
+        self.assertIn(url, self.client.get(reverse("voucher", args=[self.main.uuid])).content.decode())
+        detail = self.client.get(reverse("panel:booking_detail", args=[self.main.pk]))
+        self.assertContains(detail, "Recibo do sinal")
+        self.assertContains(detail, "https://travelpipa.com.br" + url)
+        # Portuguese tour customer.
+        self.main.service_language = "pt-br"
+        self.main.save()
+        self.assertIn("Recebi de Clara Dias a quantia de R$", self.client.get(url).content.decode())
+
+    def test_no_receipt_without_deposit_or_when_cancelled(self):
+        url = reverse("receipt", args=[self.main.uuid])
+        BookingRequest.objects.filter(pk=self.main.pk).update(deposit_received=None)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        BookingRequest.objects.filter(pk=self.main.pk).update(deposit_received=Decimal("46"), status="cancelled")
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    @override_settings(RECEIPT_NAME="")
+    def test_not_configured(self):
+        self.assertEqual(self.client.get(reverse("receipt", args=[self.main.uuid])).status_code, 404)
+        self.assertContains(self.client.get(reverse("panel:booking_detail", args=[self.main.pk])),
+                            "configure RECEIPT_NAME")

@@ -51,6 +51,7 @@
       {% for label, value, strong in money_rows %}<div{% if strong %} class="v-due"{% endif %}><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
     </dl>
     <p class="v-note">{% if paid_full %}{{ labels.paid_full }}{% else %}{{ labels.due_how }}{% endif %}</p>
+    {% if receipt_url %}<p class="v-note"><a href="{{ receipt_url }}">{{ receipt_label }} →</a></p>{% endif %}
   </section>
   {% elif is_driver and nothing_to_pay %}
   <section class="v-block"><p class="v-note mb-0"><strong>Nada a cobrar nesta viagem.</strong></p></section>

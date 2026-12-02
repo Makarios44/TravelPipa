@@ -32,3 +32,8 @@ dd { margin: .1rem 0 0; font-weight: 600; }
 @media print { body { background: #fff; } .voucher { box-shadow: none; margin: 0; max-width: none; } .v-actions { display: none; } }
 dd a { color: #0d6e6e; }
 .v-leg { display: inline-block; margin-left: .4rem; padding: .1rem .6rem; border-radius: 99px; background: #0d6e6e; color: #fff; font-size: .8rem; vertical-align: middle; }
+
+/* Deposit receipt */
+.receipt .r-body { font-size: 1.05rem; line-height: 1.55; margin: 0 0 1rem; }
+.receipt .r-sign { text-align: center; }
+.receipt .r-line { border-top: 1px solid #333; display: inline-block; padding-top: .5rem; margin-top: 1.5rem; min-width: 60%; }
