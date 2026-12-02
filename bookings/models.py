@@ -73,7 +73,7 @@ class BookingRequest(TimeStampedModel):
 
     deposit_amount = models.DecimalField(
         "valor do sinal", max_digits=10, decimal_places=2, null=True, blank=True,
-        help_text="Calculado como 10% do valor mostrado ao cliente. Pode ser ajustado antes de enviar o link.")
+        help_text="Calculado pela sua comissão no serviço (ou 10% se a experiência não tem comissão). Pode ser ajustado antes de enviar o link.")
     payment_status = models.CharField("pagamento do sinal", max_length=12, choices=PaymentStatus.choices,
                                       blank=True, default=PaymentStatus.NONE, db_index=True)
     mp_preference_id = models.CharField("Mercado Pago — preferência", max_length=80, blank=True, editable=False)
@@ -203,23 +203,10 @@ class BookingRequest(TimeStampedModel):
 
     def _rule(self):
         """(commission, explanation) from the experience's rule, or (None, "")."""
-        exp = self.experience if self.experience_id else None
-        if exp is None:
+        from tours.pricing import commission_for
+        if not self.experience_id:
             return None, ""
-        brl = lambda v: f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")  # noqa: E731
-        if exp.commission_per_person is not None:
-            return (exp.commission_per_person * self.people,
-                    f"{brl(exp.commission_per_person)} por pessoa × {self.people}")
-        if exp.commission_fixed is None:
-            return None, ""
-        if exp.is_transfer:
-            units, word = (2, "viagens (ida e volta)") if self.round_trip else (1, "viagem")
-        elif exp.price_unit == exp.PriceUnit.VEHICLE:
-            units = exp.vehicles_for(self.people) or 1
-            word = "veículo" if units == 1 else "veículos"
-        else:
-            units, word = 1, "reserva"
-        return exp.commission_fixed * units, f"{brl(exp.commission_fixed)} fixo × {units} {word}"
+        return commission_for(self.experience, self.people, self.round_trip)
 
     @property
     def commission_by_rule(self):

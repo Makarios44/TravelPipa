@@ -165,8 +165,8 @@ def client_payload(experience):
             "leg": money(rt.per_leg, cur),
             "rt": money(rt.total, cur),
             "save": money(rt.savings, cur),
-            "dep_ow": money(deposit_for(one.total), cur),
-            "dep_rt": money(deposit_for(rt.total), cur),
+            "dep_ow": money(deposit_for(one.total, experience, people, False), cur),
+            "dep_rt": money(deposit_for(rt.total, experience, people, True), cur),
         }
     return {"group": table["group_from"], "rows": rows}
 

@@ -24,10 +24,10 @@ FAQ_GROUPS = [
     ]),
     (_("Booking and payment"), [
         (_("Do I pay anything when I book?"),
-         _("Only the 10% deposit, by Pix, when you confirm the booking: it secures your date. Then we contact "
+         _("Only the deposit, by Pix, when you confirm the booking: it secures your date. Then we contact "
            "you as soon as possible to arrange the details, and the rest is paid on the day of the trip.")),
         (_("How do I pay the deposit, and is it safe?"),
-         _("The 10% deposit is paid by Pix on a secure Mercado Pago page, through the link we send you. When "
+         _("The deposit is paid by Pix on a secure Mercado Pago page, through the link we send you. When "
            "the payment goes through, your booking is marked as paid automatically. Visiting from abroad, or don't have "
            "Pix? Write to us and we agree another way to pay the deposit.")),
         (_("How do I pay the rest?"),

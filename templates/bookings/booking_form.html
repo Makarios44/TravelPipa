@@ -29,9 +29,9 @@
           <div class="notice mb-4">
             <i class="bi bi-lightning-charge" aria-hidden="true"></i>
             {% if deposits_online %}
-              <div><strong>{% trans "Secure your date with a 10% deposit." %}</strong> {% trans "When you confirm the booking you pay the 10% deposit by Pix. Then we contact you as soon as possible to arrange the rest of the details." %}</div>
+              <div><strong>{% trans "Secure your date with a deposit." %}</strong> {% trans "When you confirm the booking you pay the deposit by Pix. Then we contact you as soon as possible to arrange the rest of the details." %}</div>
             {% else %}
-              <div><strong>{% trans "Book in a few minutes." %}</strong> {% trans "Right after the booking we contact you to confirm the meeting point and the 10% deposit that secures your date." %}</div>
+              <div><strong>{% trans "Book in a few minutes." %}</strong> {% trans "Right after the booking we contact you to confirm the meeting point and the deposit that secures your date." %}</div>
             {% endif %}
           </div>
 
@@ -74,7 +74,7 @@
             </div>
             {% if deposits_online %}
               <p class="deposit-line mb-3" data-deposit-box hidden aria-live="polite"
-                 data-t-amount="{% trans 'Deposit (10%) by Pix when you confirm: {amount}' %}"
+                 data-t-amount="{% trans 'Deposit by Pix when you confirm: {amount}' %}"
                  data-t-later="{% trans 'For this experience, we confirm the price and the deposit with you right after the booking.' %}">
                 <i class="bi bi-credit-card" aria-hidden="true"></i> <span data-deposit-text></span>
               </p>
@@ -110,9 +110,9 @@
               <li>{% trans "Choose the date and the number of people." %}</li>
               <li>{% trans "Your booking is registered right away." %}</li>
               {% if deposits_online %}
-                <li>{% trans "You pay the 10% deposit by Pix and we contact you as soon as possible with the meeting point, time and details." %}</li>
+                <li>{% trans "You pay the deposit by Pix and we contact you as soon as possible with the meeting point, time and details." %}</li>
               {% else %}
-                <li>{% trans "We contact you with the meeting point, time and the 10% deposit that secures your date." %}</li>
+                <li>{% trans "We contact you with the meeting point, time and the deposit that secures your date." %}</li>
               {% endif %}
             </ol>
           </div>

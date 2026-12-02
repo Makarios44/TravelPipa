@@ -155,7 +155,15 @@
     $("calcDue").textContent = t === null ? "—" : brl(Math.max(t - d, 0));
     var hints = [];
     if (p && p.starting && !p.transfer) hints.push("Preço “a partir de”: confira o valor.");
-    if (t !== null && !d) hints.push("Sinal de 10%: " + brl(Math.round(t * 10) / 100) + ".");
+    if (t !== null && !d) {
+      var people = (parseInt(adults.value, 10) || 0) + ages().length, c = null;
+      if (p && p.cpp) c = parseFloat(p.cpp) * people;
+      else if (p && p.cfix) {
+        var f = parseFloat(p.cfix);
+        c = p.transfer ? f * (round && round.checked ? 2 : 1) : (p.unit === "vehicle" && p.ppv ? f * Math.ceil(people / p.ppv) : f);
+      }
+      hints.push(c !== null ? "Sinal = sua comissão: " + brl(Math.min(c, t)) + "." : "Sinal sugerido (10%, sem comissão cadastrada): " + brl(Math.round(t * 10) / 100) + ".");
+    }
     $("calcHint").textContent = hints.join(" ");
   }
 

@@ -44,7 +44,16 @@ def configured():
     return bool(settings.MERCADOPAGO_ACCESS_TOKEN)
 
 
-def deposit_for(total):
+def deposit_for(total, experience=None, people=None, round_trip=False):
+    """Deposit charged to book: the agency's commission on the service (the driver or guide is paid the rest
+    on the day). Without a commission rule on the experience, DEPOSIT_PERCENT of the total."""
+    if experience is not None and people:
+        from tours.pricing import commission_for
+        commission = commission_for(experience, people, round_trip)[0]
+        if commission:
+            if total is not None:
+                commission = min(Decimal(commission), Decimal(total))
+            return Decimal(commission).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) or None
     if total is None:
         return None
     value = (Decimal(total) * Decimal(settings.DEPOSIT_PERCENT) / Decimal(100)).quantize(
@@ -61,6 +70,14 @@ def deposit_hint(experience):
     if not configured() or experience is None:
         return ""
     cur = experience.currency
+    if experience.commission_per_person is not None:
+        return _("%(amount)s per person") % {"amount": money(experience.commission_per_person, cur)}
+    if experience.commission_fixed is not None:
+        if experience.is_transfer:
+            return _("from %(amount)s") % {"amount": money(experience.commission_fixed, cur)}
+        if experience.price_unit == "vehicle":
+            return _("%(amount)s per vehicle") % {"amount": money(experience.commission_fixed, cur)}
+        return money(experience.commission_fixed, cur)
     if experience.is_transfer:
         rates = experience.rates
         amount = deposit_for(rates[0].one_way) if rates else None

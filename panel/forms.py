@@ -315,6 +315,15 @@ class BookingUpdateForm(PanelFormMixin, forms.ModelForm):
         self.fields["deposit_amount"].label = "Valor do sinal (R$)"
         self.fields["deposit_amount"].help_text = (
             "O cliente paga este valor por Pix pelo Mercado Pago. Vazio = sem cobrança online.")
+        rule = self.instance.commission_by_rule if self.instance.pk else None
+        if rule:
+            if self.instance.total_price is not None:
+                rule = min(rule, self.instance.total_price)
+            self.fields["deposit_amount"].help_text += (
+                f" Sua comissão neste serviço: R$ {rule:.2f}".replace(".", ",")
+                + f" ({self.instance.commission_rule_text}) — é o sinal sugerido.")
+            if self.instance.deposit_amount is None and self.instance.payment_status != BookingRequest.PaymentStatus.PAID:
+                self.initial["deposit_amount"] = rule
         if self.instance.payment_status == BookingRequest.PaymentStatus.PAID:
             self.fields["deposit_amount"].disabled = True
             self.fields["deposit_amount"].help_text = "Sinal já pago: não pode ser alterado."

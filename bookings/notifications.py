@@ -93,7 +93,7 @@ def notify_new_booking(request, booking):
         f"Abrir no painel: {panel_url}",
         "",
         "O cliente já recebeu a mensagem de que a reserva foi feita e aguarda o contato da equipe.",
-        "Entre em contato em breve com ponto de encontro, horário e o sinal de 10% que garante a reserva.",
+        "Entre em contato em breve com ponto de encontro, horário e o sinal (sua comissão) que garante a reserva.",
         "Responder este e-mail envia a resposta direto para o cliente.",
     ])
     try:

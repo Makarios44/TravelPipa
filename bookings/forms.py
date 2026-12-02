@@ -26,10 +26,18 @@ class ExperienceSelect(forms.Select):
             payload = client_payload(instance)
             if payload:
                 option["attrs"]["data-quotes"] = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-        elif instance is not None and BookingRequestForm._exact_total(instance, 1, None) is not None:
-            # Fixed price: the form shows the 10% deposit for the number of people typed.
-            option["attrs"].update({"data-price": str(instance.price), "data-unit": instance.price_unit,
-                                    "data-ppv": instance.people_per_vehicle or "", "data-currency": instance.currency})
+        elif instance is not None:
+            # The form shows the deposit (the agency's commission) for the number of people typed.
+            attrs = {"data-unit": instance.price_unit, "data-ppv": instance.people_per_vehicle or "",
+                     "data-currency": instance.currency}
+            if instance.commission_per_person is not None:
+                attrs["data-dep-pp"] = str(instance.commission_per_person)
+            elif instance.commission_fixed is not None:
+                attrs["data-dep-fixed"] = str(instance.commission_fixed)
+            if BookingRequestForm._exact_total(instance, 1, None) is not None:
+                attrs["data-price"] = str(instance.price)
+            if len(attrs) > 3:
+                option["attrs"].update(attrs)
         return option
 
 
@@ -155,7 +163,8 @@ class BookingRequestForm(StyledFormMixin, AntiSpamFormMixin):
             round_trip=data.get("round_trip", False),
             return_date=data.get("return_date"),
             quoted_total=data.get("exact_total"),
-            deposit_amount=deposit_for(data.get("exact_total")),
+            deposit_amount=deposit_for(data.get("exact_total"), data["experience"], data["people"],
+                                       data.get("round_trip", False)),
             quote_summary=summary_pt(data.get("quote"), data["experience"].currency) or vehicle_summary(
                 data["experience"], data["people"]),
             people=data["people"],

@@ -28,7 +28,7 @@
           <dt>{% trans "Date" %}</dt><dd>{{ booking.preferred_date|date:"DATE_FORMAT" }}{% if booking.round_trip and booking.return_date %} ⇄ {{ booking.return_date|date:"DATE_FORMAT" }}{% endif %}</dd>
           <dt>{% trans "People" %}</dt><dd>{{ booking.people }}</dd>
           {% if total %}<dt>{% trans "Total" %}</dt><dd>{{ total }}</dd>{% endif %}
-          {% if deposit %}<dt>{% blocktrans %}Deposit (10%){% endblocktrans %}</dt><dd><strong class="deposit-amount">{{ deposit }}</strong></dd>{% endif %}
+          {% if deposit %}<dt>{% blocktrans %}Deposit{% endblocktrans %}</dt><dd><strong class="deposit-amount">{{ deposit }}</strong></dd>{% endif %}
         </dl>
 
         {% if closed %}

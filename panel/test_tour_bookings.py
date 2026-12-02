@@ -289,3 +289,29 @@ class FixedCommissionTests(ClientServicesTests):
         self.assertEqual(quad.commission, Decimal("30"))
         quad.driver_amount = Decimal("500")
         self.assertEqual(quad.commission, Decimal("100"))
+
+
+@override_settings(MERCADOPAGO_ACCESS_TOKEN="TEST-token")
+class DepositIsCommissionTests(ClientServicesTests):
+    def test_deposit_is_the_commission(self):
+        from bookings.mercadopago import deposit_for, deposit_hint
+        from panel.forms import BookingUpdateForm
+        # No commission set: still 10%.
+        self.assertEqual(deposit_for(Decimal("460"), self.transfer, 2, True), Decimal("46.00"))
+        # Transfer with R$ 50 fixed per trip: round trip = R$ 100 to book.
+        self.transfer.commission_fixed = Decimal("50")
+        self.transfer.save()
+        self.assertEqual(deposit_for(Decimal("460"), self.transfer, 2, True), Decimal("100.00"))
+        self.assertEqual(deposit_for(Decimal("230"), self.transfer, 2, False), Decimal("50.00"))
+        self.assertIn("50", deposit_hint(self.transfer))
+        # Tour with R$ 50 per person, even with a "from" price: 2 people = R$ 100.
+        self.tour.price, self.tour.price_unit, self.tour.price_is_starting = Decimal("350"), "person", True
+        self.tour.commission_per_person = Decimal("50")
+        self.tour.save()
+        self.assertEqual(deposit_for(None, self.tour, 2), Decimal("100.00"))
+        self.assertEqual(deposit_for(Decimal("70"), self.tour, 2), Decimal("70.00"))  # never more than the sale
+        # The panel suggests the commission as the deposit.
+        self.main.refresh_from_db()
+        form = BookingUpdateForm(instance=self.main)
+        self.assertEqual(form.initial["deposit_amount"], Decimal("100"))
+        self.assertIn("sinal sugerido", form.fields["deposit_amount"].help_text)

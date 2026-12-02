@@ -81,7 +81,8 @@ def panel_payload(experience, max_people=20):
             "unit": experience.price_unit, "ppv": experience.people_per_vehicle,
             "transfer": experience.is_transfer, "starting": experience.price_is_starting,
             "half": experience.child_half_until_age, "free": experience.child_free_until_age,
-            "transport": str(experience.transport_extra_per_person) if experience.transport_extra_per_person else None}
+            "transport": str(experience.transport_extra_per_person) if experience.transport_extra_per_person else None,
+            "cpp": _str(experience.commission_per_person), "cfix": _str(experience.commission_fixed)}
     if experience.is_transfer:
         data["ow"] = {n: _str(suggested_total(experience, n)[0]) for n in range(1, max_people + 1)}
         data["rt"] = {n: _str(suggested_total(experience, n, round_trip=True)[0]) for n in range(1, max_people + 1)}
@@ -90,3 +91,41 @@ def panel_payload(experience, max_people=20):
 
 def _str(value):
     return None if value is None else str(value)
+
+
+def _brl_plain(value):
+    return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def commission_for(experience, people, round_trip=False):
+    """(commission, explanation) the agency keeps on this service, from the experience's rule, or (None, "").
+
+    The commission is also the deposit the client pays to book: the rest goes straight to the driver or guide.
+    Per person wins; otherwise the fixed amount counts per trip and car (transfers), per vehicle or per booking.
+    """
+    from tours.models import Experience
+    from tours.transfer_pricing import quote
+
+    if experience is None or not people:
+        return None, ""
+    if experience.commission_per_person is not None:
+        return (experience.commission_per_person * people,
+                f"{_brl_plain(experience.commission_per_person)} por pessoa × {people}")
+    fixed = experience.commission_fixed
+    if fixed is None:
+        return None, ""
+    if experience.is_transfer:
+        q = quote(experience, people, bool(round_trip))
+        cars = (q.cars if q is not None and not q.is_group and q.cars else 1)
+        trips = 2 if round_trip else 1
+        units = trips * cars
+        if round_trip:
+            word = "viagens (ida e volta)" if cars == 1 else f"viagens ({cars} carros, ida e volta)"
+        else:
+            word = "viagem" if cars == 1 else f"viagens ({cars} carros)"
+    elif experience.price_unit == Experience.PriceUnit.VEHICLE:
+        units = experience.vehicles_for(people) or 1
+        word = "veículo" if units == 1 else "veículos"
+    else:
+        units, word = 1, "reserva"
+    return fixed * units, f"{_brl_plain(fixed)} fixo × {units} {word}"

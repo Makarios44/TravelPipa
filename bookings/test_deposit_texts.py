@@ -30,7 +30,7 @@ class DepositTextsTests(TestCase):
         with translation.override("pt-br"):
             transfer_url, boat_url, gastro_url = (e.get_absolute_url() for e in (self.transfer, self.boat, self.gastro))
         self.assertContains(self.client.get(transfer_url),
-                            "Ao confirmar a reserva, você paga um sinal de 10% por Pix (a partir de R$ 21)")
+                            "Ao confirmar a reserva, você paga um sinal por Pix (a partir de R$ 21)")
         self.assertContains(self.client.get(boat_url), "(R$ 7 por pessoa)")
         gastro = self.client.get(gastro_url)
         self.assertContains(gastro, "entramos em contato o mais rápido possível com o valor")
@@ -38,11 +38,11 @@ class DepositTextsTests(TestCase):
 
     def test_booking_form_and_terms_in_portuguese(self):
         form = self.client.get("/pt-br/reservar/")
-        self.assertContains(form, "Garanta sua data com um sinal de 10%.")
-        self.assertContains(form, "Sinal (10%) por Pix ao confirmar: {amount}")
+        self.assertContains(form, "Garanta sua data com um sinal.")
+        self.assertContains(form, "Sinal por Pix ao confirmar: {amount}")
         self.assertContains(form, 'data-price="70.00"')
         self.assertNotContains(form, "sem pagar nada")
-        self.assertContains(self.client.get("/pt-br/termos-e-condicoes/"), "Para garantir a reserva pedimos um sinal de 10%")
+        self.assertContains(self.client.get("/pt-br/termos-e-condicoes/"), "Para garantir a reserva pedimos um sinal")
 
     @override_settings(MERCADOPAGO_ACCESS_TOKEN="")
     def test_without_online_payment_keeps_the_old_flow(self):

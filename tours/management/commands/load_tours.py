@@ -126,7 +126,7 @@ TOURS = [
                 "O valor é por carro, para até 3 pessoas. Para famílias e grupos maiores, temos carros de 7 lugares "
                 "e opções para grupos grandes: informe quantas pessoas viajam e indicamos a melhor opção.\n\n"
                 "Negociamos desconto fechando ida e volta. Reserve informando o número do voo e o horário "
-                "de chegada. Ao confirmar, você paga o sinal de 10% por Pix e entramos em contato o mais rápido possível com os detalhes do embarque."
+                "de chegada. Ao confirmar, você paga o sinal por Pix e entramos em contato o mais rápido possível com os detalhes do embarque."
             ),
             "origin": "Aeroporto Internacional de Natal (NAT)",
             "destination": "Praia da Pipa",
@@ -155,7 +155,7 @@ TOURS = [
                 "The price is per car, for up to 3 people. For families and larger groups we have 7-seat cars "
                 "and options for large groups: tell us how many people are travelling and we suggest the best option.\n\n"
                 "We negotiate a discount for round trips. Include your flight number and arrival time when you "
-                "book. When you confirm you pay the 10% deposit by Pix, and we contact you as soon as possible with the pickup details."
+                "book. When you confirm you pay the deposit by Pix, and we contact you as soon as possible with the pickup details."
             ),
             "origin": "Natal International Airport (NAT)",
             "destination": "Praia da Pipa",
@@ -184,7 +184,7 @@ TOURS = [
                 "El precio es por coche, para hasta 3 personas. Para familias y grupos más grandes tenemos coches de "
                 "7 plazas y opciones para grupos grandes: cuéntanos cuántas personas viajan y te indicamos la mejor opción.\n\n"
                 "Negociamos un descuento si cierras ida y vuelta. Indica tu número de vuelo y la hora de llegada al "
-                "reservar. Al confirmar pagas la seña del 10% con Pix y te contactamos lo antes posible con los detalles de la recogida."
+                "reservar. Al confirmar pagas la seña con Pix y te contactamos lo antes posible con los detalles de la recogida."
             ),
             "origin": "Aeropuerto Internacional de Natal (NAT)",
             "destination": "Praia da Pipa",
@@ -247,7 +247,7 @@ TOURS = [
                 "caminho de volta.\n\n"
                 "O valor é por carro, para até 3 pessoas. Para famílias e grupos maiores, temos carros de 7 lugares: "
                 "informe quantas pessoas viajam e indicamos a melhor opção.\n\n"
-                "Ao confirmar a reserva, você paga o sinal de 10% por Pix; depois entramos em contato o mais "
+                "Ao confirmar a reserva, você paga o sinal por Pix; depois entramos em contato o mais "
                 "rápido possível para alinhar o horário de saída e os detalhes."
             ),
             "origin": "Praia da Pipa",
@@ -265,7 +265,7 @@ TOURS = [
                 "Informe a quantidade de malas para indicarmos o carro certo"
             ),
             "meta_title": "Transfer Pipa para Ponta Negra (Natal)",
-            "meta_description": "Transfer com motorista entre Pipa e Ponta Negra, em Natal, a partir de R$ 210 por carro (até 3 pessoas). Reserve com sinal de 10% por Pix.",
+            "meta_description": "Transfer com motorista entre Pipa e Ponta Negra, em Natal, a partir de R$ 210 por carro (até 3 pessoas). Reserve com sinal por Pix.",
         },
         "en": {
             "title": "Pipa ↔ Ponta Negra (Natal) Transfer",
@@ -276,7 +276,7 @@ TOURS = [
                 "again.\n\n"
                 "The price is per car, for up to 3 people. For families and larger groups we have 7-seat cars: tell "
                 "us how many people are travelling and we suggest the best option.\n\n"
-                "When you confirm the booking you pay the 10% deposit by Pix; then we contact you as soon as "
+                "When you confirm the booking you pay the deposit by Pix; then we contact you as soon as "
                 "possible to arrange the departure time and the details."
             ),
             "origin": "Praia da Pipa",
@@ -294,7 +294,7 @@ TOURS = [
                 "Tell us how many bags you have so we can suggest the right car"
             ),
             "meta_title": "Pipa to Ponta Negra (Natal) Transfer",
-            "meta_description": "Transfer with driver between Pipa and Ponta Negra, Natal, from R$ 210 per car (up to 3 people). Book with a 10% deposit by Pix.",
+            "meta_description": "Transfer with driver between Pipa and Ponta Negra, Natal, from R$ 210 per car (up to 3 people). Book with a deposit by Pix.",
         },
         "es": {
             "title": "Traslado Pipa ↔ Ponta Negra (Natal)",
@@ -305,7 +305,7 @@ TOURS = [
                 "el camino de vuelta.\n\n"
                 "El precio es por coche, para hasta 3 personas. Para familias y grupos más grandes tenemos coches de "
                 "7 plazas: cuéntanos cuántas personas viajan y te indicamos la mejor opción.\n\n"
-                "Al confirmar la reserva pagas la seña del 10% con Pix; después te contactamos lo antes posible "
+                "Al confirmar la reserva pagas la seña con Pix; después te contactamos lo antes posible "
                 "para acordar el horario de salida y los detalles."
             ),
             "origin": "Praia da Pipa",
@@ -323,7 +323,7 @@ TOURS = [
                 "Indícanos cuántas maletas llevas para sugerir el coche adecuado"
             ),
             "meta_title": "Traslado de Pipa a Ponta Negra (Natal)",
-            "meta_description": "Traslado con conductor entre Pipa y Ponta Negra, en Natal, desde R$ 210 por coche (hasta 3 personas). Reserva con una seña del 10% con Pix.",
+            "meta_description": "Traslado con conductor entre Pipa y Ponta Negra, en Natal, desde R$ 210 por coche (hasta 3 personas). Reserva con una seña con Pix.",
         },
     },
     {

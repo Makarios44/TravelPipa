@@ -667,7 +667,7 @@ class RoundTripBookingTests(BaseTestCase):
     def test_transfer_options_are_marked_in_the_select(self):
         page = self.client.get(reverse("bookings:request"))
         self.assertContains(page, 'data-transfer="1"', count=1)
-        self.assertContains(page, "10% deposit")
+        self.assertContains(page, "deposit")
 
 
 class CustomerReviewTests(BaseTestCase):

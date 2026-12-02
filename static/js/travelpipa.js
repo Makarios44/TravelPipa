@@ -131,7 +131,7 @@
       showQuote(quotes, people, round);
       showDeposit(option, isTransfer, quotes, people, round);
     };
-    // 10% deposit charged by Pix when the booking is confirmed (only when online payment is on).
+    // Deposit (the agency's commission, or 10% without one) charged by Pix when the booking is confirmed.
     var depositBox = document.querySelector("[data-deposit-box]");
     var formatMoney = function (value, currency) {
       var whole = Math.round(value * 100) % 100 === 0;
@@ -150,13 +150,21 @@
         if (isTransfer && quotes) {
           var row = quotes.rows[String(people)];
           if (row && people < quotes.group) amount = round ? row.dep_rt : row.dep_ow;
-        } else if (!isTransfer && option.getAttribute("data-price")) {
-          var price = parseFloat(option.getAttribute("data-price"));
+        } else if (!isTransfer) {
           var unit = option.getAttribute("data-unit");
           var ppv = parseInt(option.getAttribute("data-ppv"), 10);
-          var count = unit === "person" ? people : (unit === "vehicle" ? Math.ceil(people / ppv) : 1);
-          if (!isNaN(price) && count > 0) {
-            amount = formatMoney(Math.round(price * count * 10) / 100, option.getAttribute("data-currency"));
+          var vehicles = ppv > 0 ? Math.ceil(people / ppv) : 1;
+          var count = unit === "person" ? people : (unit === "vehicle" ? vehicles : 1);
+          var cur = option.getAttribute("data-currency");
+          var pp = parseFloat(option.getAttribute("data-dep-pp"));
+          var fixed = parseFloat(option.getAttribute("data-dep-fixed"));
+          var price = parseFloat(option.getAttribute("data-price"));
+          if (!isNaN(pp)) {
+            amount = formatMoney(pp * people, cur);  // the agency's commission per person
+          } else if (!isNaN(fixed)) {
+            amount = formatMoney(fixed * (unit === "vehicle" ? vehicles : 1), cur);
+          } else if (!isNaN(price) && count > 0) {
+            amount = formatMoney(Math.round(price * count * 10) / 100, cur);  // no commission set: 10%
           }
         }
       }
