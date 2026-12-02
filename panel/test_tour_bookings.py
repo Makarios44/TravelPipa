@@ -204,7 +204,7 @@ class CommissionRuleTests(ClientServicesTests):
         # R$ 350 per person, R$ 50 commission per person: R$ 100 for the agency, R$ 600 for the partner.
         self.assertEqual((extra.commission, extra.partner_amount), (Decimal("100"), Decimal("600")))
         page = self.client.get(reverse("panel:booking_detail", args=[extra.pk]))
-        self.assertContains(page, "R$ 50,00 de comissão por pessoa × 2 = R$ 100,00")
+        self.assertContains(page, "R$ 50,00 por pessoa × 2 = R$ 100,00 de comissão")
         # Typing the transfer's commission sets what the driver keeps.
         self.client.post(reverse("panel:client_amounts", args=[extra.pk]),
                          {"only": self.main.pk, f"total_{self.main.pk}": "460", f"commission_{self.main.pk}": "280",
@@ -262,3 +262,30 @@ class TransportPricesOnSiteTests(PanelTestCase):
             page = self.client.get(self.tour.get_absolute_url()).content.decode()
         self.assertIn("R$ 350 buscando no seu hotel", page)
         self.assertIn("R$ 325 sem transporte", page)
+
+
+class FixedCommissionTests(ClientServicesTests):
+    def test_fixed_commission_per_trip_vehicle_and_booking(self):
+        self.transfer.commission_fixed = Decimal("30")
+        self.transfer.save()
+        self.main.refresh_from_db()
+        # Round trip = 2 trips × R$ 30; the driver keeps the rest.
+        self.assertEqual((self.main.commission, self.main.partner_amount), (Decimal("60"), Decimal("400")))
+        page = self.client.get(reverse("panel:booking_detail", args=[self.main.pk]))
+        self.assertContains(page, "R$ 30,00 fixo × 2 viagens (ida e volta) = R$ 60,00 de comissão")
+        # Per-vehicle tour: R$ 40 per quad, 2 per quad → 3 people = 2 quads.
+        self.tour.price, self.tour.price_unit, self.tour.people_per_vehicle = Decimal("300"), "vehicle", 2
+        self.tour.commission_fixed = Decimal("40")
+        self.tour.save()
+        quad = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=timezone.localdate() + timezone.timedelta(days=4), people=3,
+            full_name="Quad", phone="+55 84 98888-5555", service_language="pt-br", status="confirmed",
+            total_price=Decimal("600"))
+        self.assertEqual(quad.commission, Decimal("80"))
+        # Per-person wins over fixed; a typed driver amount wins over both.
+        self.tour.commission_per_person = Decimal("10")
+        self.tour.save()
+        quad.refresh_from_db()
+        self.assertEqual(quad.commission, Decimal("30"))
+        quad.driver_amount = Decimal("500")
+        self.assertEqual(quad.commission, Decimal("100"))

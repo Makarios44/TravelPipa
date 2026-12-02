@@ -149,6 +149,10 @@ class Experience(TimeStampedModel):
         "sua comissão por pessoa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
         help_text="Ex.: 50 = a TravelPipa fica com R$ 50 por pessoa e o resto vai para o parceiro. "
                   "Vazio = você digita o valor do motorista/guia em cada reserva.")
+    commission_fixed = models.DecimalField(
+        "ou comissão fixa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
+        help_text="Transfers: por viagem (ida e volta conta 2). Preço por veículo: por veículo. Outros: por reserva. "
+                  "Usada quando a comissão por pessoa está vazia.")
     child_free_until_age = models.PositiveSmallIntegerField(
         "criança não paga até (idade)", null=True, blank=True,
         help_text="Para preço por pessoa. Ex.: 2 = até 2 anos não paga. Vazio = criança pequena paga.")

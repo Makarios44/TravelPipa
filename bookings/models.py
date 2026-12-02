@@ -201,19 +201,42 @@ class BookingRequest(TimeStampedModel):
             return self.paid_amount
         return self.deposit_received or Decimal("0")
 
+    def _rule(self):
+        """(commission, explanation) from the experience's rule, or (None, "")."""
+        exp = self.experience if self.experience_id else None
+        if exp is None:
+            return None, ""
+        brl = lambda v: f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")  # noqa: E731
+        if exp.commission_per_person is not None:
+            return (exp.commission_per_person * self.people,
+                    f"{brl(exp.commission_per_person)} por pessoa × {self.people}")
+        if exp.commission_fixed is None:
+            return None, ""
+        if exp.is_transfer:
+            units, word = (2, "viagens (ida e volta)") if self.round_trip else (1, "viagem")
+        elif exp.price_unit == exp.PriceUnit.VEHICLE:
+            units = exp.vehicles_for(self.people) or 1
+            word = "veículo" if units == 1 else "veículos"
+        else:
+            units, word = 1, "reserva"
+        return exp.commission_fixed * units, f"{brl(exp.commission_fixed)} fixo × {units} {word}"
+
     @property
     def commission_by_rule(self):
-        """Per-person commission of the experience × people (e.g. R$ 50 × 2 = R$ 100)."""
-        if self.experience_id and self.experience.commission_per_person is not None:
-            return self.experience.commission_per_person * self.people
-        return None
+        """The experience's commission for this booking (per person, per trip, per vehicle or per booking)."""
+        return self._rule()[0]
+
+    @property
+    def commission_rule_text(self):
+        return self._rule()[1]
 
     @property
     def commission_rule(self):
         """Commission per person set on the experience (e.g. R$ 50 × people), or None."""
-        if self.driver_amount is None and self.total_price is not None and self.experience_id \
-                and self.experience.commission_per_person is not None:
-            return min(self.experience.commission_per_person * self.people, self.total_price)
+        if self.driver_amount is None and self.total_price is not None:
+            rule = self.commission_by_rule
+            if rule is not None:
+                return min(rule, self.total_price)
         return None
 
     @property

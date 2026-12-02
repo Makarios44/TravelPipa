@@ -91,7 +91,7 @@ class ExperienceForm(PanelFormMixin, forms.ModelForm):
             ["category", "slug", "order"] + EXPERIENCE_STATUS
             + ["price", "currency", "price_unit", "people_per_vehicle", "price_is_starting",
                "child_free_until_age", "child_half_until_age", "commission_per_person",
-               "transport_extra_per_person"]
+               "transport_extra_per_person", "commission_fixed"]
             + [f"{b}_{s}" for b in EXPERIENCE_TEXT_BASES + EXPERIENCE_SEO_BASES for s in SUFFIXES]
             + [f"{b}_{s}" for b in ("origin", "destination") for s in SUFFIXES]
             + ["transfer_type", "max_passengers", "transfer_rates", "group_from", "video", "video_poster"]
