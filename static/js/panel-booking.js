@@ -87,7 +87,10 @@
     if (transportBox) {
       transportBox.hidden = !(p && p.transport);
       var lbl = transportBox.querySelector("label");
-      if (p && p.transport && lbl) lbl.textContent = "Com transporte (+ " + brl(parseFloat(p.transport)) + " por pessoa)";
+      if (p && p.transport && lbl && p.price !== null) {
+        var base = parseFloat(p.price);
+        lbl.textContent = "Buscando no hotel: " + brl(base + parseFloat(p.transport)) + " por pessoa (sem transporte: " + brl(base) + ")";
+      }
       if (!(p && p.transport) && transport) transport.checked = false;
     }
     if (placeHelp) placeHelp.textContent = transfer ? placeHelpText : "Ex.: Pousada Sol, Pipa — ou ponto de encontro do passeio";

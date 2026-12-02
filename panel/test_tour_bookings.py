@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.test import override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from bookings.models import BookingRequest
 from tours.models import Category, Experience
@@ -248,3 +248,17 @@ class TransportOptionTests(PanelTestCase):
             "pickup_time": "11:15", "pickup_place": "Pousada X", "total_price": ""})
         b = BookingRequest.objects.get(full_name="Lia Rocha")
         self.assertEqual((b.with_transport, b.total_price), (True, Decimal("875")))
+
+
+class TransportPricesOnSiteTests(PanelTestCase):
+    def test_site_shows_both_prices(self):
+        self.tour.price, self.tour.price_unit, self.tour.transport_extra_per_person = Decimal("325"), "person", Decimal("25")
+        self.tour.save()
+        with translation.override("en"):
+            page = self.client.get(self.tour.get_absolute_url()).content.decode()
+        self.assertIn("350 with pick-up at your hotel", page)
+        self.assertIn("325 without transport", page)
+        with translation.override("pt-br"):
+            page = self.client.get(self.tour.get_absolute_url()).content.decode()
+        self.assertIn("R$ 350 buscando no seu hotel", page)
+        self.assertIn("R$ 325 sem transporte", page)

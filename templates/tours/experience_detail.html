@@ -134,6 +134,12 @@
       <div class="booking-aside">
         <div class="booking-box" id="book">
           {% price_block experience %}
+          {% if experience.price_with_transport %}
+            <ul class="transport-prices">
+              <li><i class="bi bi-car-front" aria-hidden="true"></i> {% blocktrans with amount=experience.price_with_transport|floatformat:"-2" %}R$ {{ amount }} with pick-up at your hotel{% endblocktrans %}</li>
+              <li><i class="bi bi-geo-alt" aria-hidden="true"></i> {% blocktrans with amount=experience.price|floatformat:"-2" %}R$ {{ amount }} without transport{% endblocktrans %}</li>
+            </ul>
+          {% endif %}
           {% if experience.rates %}<div class="mt-3">{% include "includes/transfer_price_table.html" with t=experience %}</div>{% endif %}
           <hr>
           <div class="d-grid gap-2">

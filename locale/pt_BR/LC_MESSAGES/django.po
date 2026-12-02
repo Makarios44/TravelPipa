@@ -2648,3 +2648,11 @@ msgstr ""
 
 msgid "Price per car, for each leg."
 msgstr "Valor por carro, em cada trecho."
+
+#, python-format
+msgid "R$ %(amount)s with pick-up at your hotel"
+msgstr "R$ %(amount)s buscando no seu hotel"
+
+#, python-format
+msgid "R$ %(amount)s without transport"
+msgstr "R$ %(amount)s sem transporte"

@@ -144,7 +144,7 @@ class Experience(TimeStampedModel):
                   "precisa e cobra o sinal certo. Vazio = o sinal é definido pela equipe no painel.")
     transport_extra_per_person = models.DecimalField(
         "acréscimo com transporte, por pessoa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
-        help_text="Ex.: 25 = R$ 325 sem transporte, R$ 350 com transporte. Aparece como opção na nova reserva.")
+        help_text="Ex.: 25 = R$ 325 sem transporte e R$ 350 buscando no hotel. Aparece no site e na nova reserva.")
     commission_per_person = models.DecimalField(
         "sua comissão por pessoa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
         help_text="Ex.: 50 = a TravelPipa fica com R$ 50 por pessoa e o resto vai para o parceiro. "
@@ -311,6 +311,13 @@ class Experience(TimeStampedModel):
     @property
     def has_round_trip_discount(self):
         return any(rate.round_leg < rate.one_way for rate in self.rates)
+
+    @property
+    def price_with_transport(self):
+        """Per-person price with pick-up at the hotel (e.g. 325 + 25 = 350), or None."""
+        if self.price is None or not self.transport_extra_per_person:
+            return None
+        return self.price + self.transport_extra_per_person
 
     def vehicles_for(self, people):
         """Vehicles needed for a group, when the price is per vehicle and the capacity is known."""

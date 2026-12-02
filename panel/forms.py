@@ -290,7 +290,7 @@ class ManualBookingForm(PanelFormMixin, forms.ModelForm):
             total, detail = suggested_total(exp, booking.people, booking.children_list, is_round,
                                             booking.with_transport)
             if booking.with_transport and exp.transport_extra_per_person:
-                detail = f"com transporte: {detail}"
+                detail = f"buscando no hotel: {detail}"
             if total is not None:
                 booking.total_price = booking.quoted_total = total
                 q = quote(exp, booking.people, is_round) if exp.is_transfer else None

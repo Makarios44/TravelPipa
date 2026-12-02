@@ -148,7 +148,7 @@ class BookingRequest(TimeStampedModel):
     parent = models.ForeignKey("self", verbose_name="reserva principal do cliente", null=True, blank=True,
                                on_delete=models.SET_NULL, related_name="extras",
                                help_text="Outro serviço do mesmo cliente (ex.: passeio somado ao transfer).")
-    with_transport = models.BooleanField("com transporte", default=False,
+    with_transport = models.BooleanField("buscando no hotel", default=False,
                                          help_text="Passeios com acréscimo de transporte por pessoa.")
     children_ages = models.CharField("idades das crianças", max_length=60, blank=True,
                                      help_text="Separadas por vírgula, ex.: 4, 10. As crianças contam em “pessoas”.")
