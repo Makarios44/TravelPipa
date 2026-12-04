@@ -677,3 +677,56 @@ class ConcludeContactedTests(PanelTestCase):
         self.client.post(reverse("panel:trip_leg", args=[b.pk, "unica"]))
         b.refresh_from_db()
         self.assertEqual(b.status, "done")
+
+
+MAIL_ON = override_settings(EMAIL_ENABLED=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+
+
+@MAIL_ON
+class BookingEmailTests(PanelTestCase):
+    def setUp(self):
+        super().setUp()
+        self.booking = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=datetime.date(2026, 12, 20), people=2, full_name="Ana Souza",
+            email="ana@example.com", phone="+55 84 99999-9999", service_language="en", status="confirmed",
+            total_price=Decimal("300"), deposit_received=Decimal("40"))
+        self.url = reverse("panel:booking_email", args=[self.booking.pk])
+
+    def test_templates_in_the_customer_language(self):
+        page = self.client.get(self.url + "?modelo=confirm")
+        self.assertContains(page, "Booking confirmed — " + self.booking.reference)
+        self.assertContains(page, "Your booking is confirmed")
+        self.assertContains(page, "Balance, paid on the day: R$ 260")
+        detail = self.client.get(reverse("panel:booking_detail", args=[self.booking.pk]))
+        self.assertContains(detail, self.url)
+
+    def test_payment_link_template(self):
+        from bookings.models import PaymentLink
+        link = PaymentLink.objects.create(booking=self.booking, amount=Decimal("260"))
+        page = self.client.get(self.url + f"?modelo=pay-{link.pk}")
+        self.assertContains(page, f"/pagar/{link.token}/")
+
+    def test_send_and_history(self):
+        from django.core import mail
+        r = self.client.post(self.url, {"to": "ana@example.com", "subject": "Olá\nBcc: x@y.com", "body": "Tudo certo!"},
+                             follow=True)
+        self.assertContains(r, "E-mail enviado para ana@example.com")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Olá Bcc: x@y.com")  # no header injection
+        self.assertEqual(mail.outbox[0].to, ["ana@example.com"])
+        self.assertEqual(self.booking.emails.count(), 1)
+        self.assertContains(r, "Tudo certo!")
+
+    def test_invalid_and_not_configured(self):
+        from django.core import mail
+        r = self.client.post(self.url, {"to": "nope", "subject": "a", "body": "b"})
+        self.assertContains(r, "inválido")
+        with override_settings(EMAIL_ENABLED=False):
+            r = self.client.post(self.url, {"to": "ana@example.com", "subject": "a", "body": "b"})
+        self.assertContains(r, "não está configurado")
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(self.booking.emails.exists())
+
+    def test_staff_only(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)

@@ -502,3 +502,24 @@ class PaymentLink(models.Model):
     @property
     def external_reference(self):
         return f"pay:{self.token}"
+
+
+class SentEmail(models.Model):
+    """An e-mail the team wrote in the panel and sent to the customer from the site."""
+
+    booking = models.ForeignKey(BookingRequest, verbose_name="reserva", on_delete=models.CASCADE,
+                                related_name="emails")
+    to = models.EmailField("para")
+    subject = models.CharField("assunto", max_length=200)
+    body = models.TextField("mensagem")
+    ok = models.BooleanField("enviado", default=True)
+    sent_by = models.CharField("enviado por", max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "e-mail enviado"
+        verbose_name_plural = "e-mails enviados"
+
+    def __str__(self):
+        return f"{self.booking.reference} — {self.subject}"

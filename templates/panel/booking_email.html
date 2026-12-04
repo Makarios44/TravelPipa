@@ -1,0 +1,51 @@
+{% extends "panel/base.html" %}
+{% block title %}E-mail · {{ booking.reference }}{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <a class="small fw-semibold" href="{% url 'panel:booking_detail' booking.pk %}">← {{ booking.reference }}</a>
+  <h1 class="mt-1">Enviar e-mail</h1>
+  <p class="sub">{{ booking.full_name }} · {{ booking.service_title }} · {{ booking.preferred_date|date:"d/m/Y" }} · idioma: {{ booking.get_service_language_display }}</p>
+</div></div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <form method="post" class="card-p" novalidate>{% csrf_token %}
+      <p class="small fw-semibold mb-2">Modelo</p>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for t in templates %}
+          <a class="btn btn-sm {% if t.key == chosen %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?modelo={{ t.key }}">{{ t.label }}</a>
+        {% endfor %}
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="em-to">Para</label>
+        <input class="form-control" id="em-to" name="to" type="email" value="{{ data.to }}" placeholder="email@cliente.com" required>
+        {% if not booking.email %}<div class="form-text">Esta reserva não tem e-mail: digite o do cliente.</div>{% endif %}
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="em-subject">Assunto</label>
+        <input class="form-control" id="em-subject" name="subject" maxlength="200" value="{{ data.subject }}" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="em-body">Mensagem</label>
+        <textarea class="form-control" id="em-body" name="body" rows="14" required>{{ data.body }}</textarea>
+        <div class="form-text">Sai do e-mail do site; se o cliente responder, a resposta vai para o e-mail da agência.</div>
+      </div>
+      <button class="btn btn-primary" type="submit"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-send"></i> Enviar e-mail</button>
+      {% if not email_ready %}<p class="small text-danger mt-2 mb-0">O envio de e-mails não está configurado no servidor (RESEND_API_KEY no Railway).</p>{% endif %}
+    </form>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-p" id="historico">
+      <h2><i class="bi bi-clock-history"></i> Enviados</h2>
+      {% for e in history %}
+        <details class="mb-2">
+          <summary class="small"><strong>{{ e.subject }}</strong><br><span class="muted">{{ e.created_at|date:"d/m/Y H:i" }} · {{ e.to }}{% if not e.ok %} · <span class="text-danger">falhou</span>{% endif %}</span></summary>
+          <pre class="small mt-2 mb-0" style="white-space:pre-wrap">{{ e.body }}</pre>
+        </details>
+      {% empty %}
+        <p class="small muted mb-0">Nenhum e-mail enviado por aqui ainda.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

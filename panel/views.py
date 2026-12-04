@@ -1075,6 +1075,29 @@ def receipt_email(request, pk):
 
 
 @staff_required
+def booking_email(request, pk):
+    """Write an e-mail to the customer (blank or from a ready-made text) and send it from the site."""
+    from bookings import emails
+    from bookings.notifications import email_configured
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category")
+                                .prefetch_related("payment_links"), pk=pk)
+    templates = emails.templates_for(booking, request)
+    chosen = next((t for t in templates if t["key"] == request.GET.get("modelo")), templates[0])
+    data = {"to": booking.email, "subject": chosen["subject"], "body": chosen["body"]}
+    if request.method == "POST":
+        data = {k: request.POST.get(k, "") for k in ("to", "subject", "body")}
+        sent, error = emails.send(booking, data["to"], data["subject"], data["body"], request.user)
+        if error:
+            messages.error(request, error)
+        else:
+            messages.success(request, f"E-mail enviado para {sent.to}.")
+            return redirect(reverse("panel:booking_email", args=[pk]) + "#historico")
+    return panel_render(request, "panel/booking_email.html", {
+        "section": "bookings", "booking": booking, "templates": templates, "chosen": chosen["key"], "data": data,
+        "history": booking.emails.all()[:30], "email_ready": email_configured()})
+
+
+@staff_required
 @require_POST
 def payment_link_add(request, pk):
     """A payment link of any amount for this booking (the balance, an extra...), sent to the customer."""
