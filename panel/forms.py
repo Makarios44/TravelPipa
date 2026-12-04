@@ -485,14 +485,10 @@ class BookingLinkForm(PanelFormMixin, forms.ModelForm):
 
     class Meta:
         model = BookingLink
-        fields = ["experience", "experience_title", "service_language", "source", "preferred_date", "pickup_time",
-                  "round_trip", "return_date", "return_time", "people", "children_ages", "with_transport",
-                  "total_price", "deposit_amount", "full_name", "phone", "message", "expires_on"]
-        widgets = {"preferred_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-                   "return_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-                   "expires_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-                   "pickup_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
-                   "return_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
+        # The customer picks date, time, people, round trip and flight on the link page.
+        fields = ["experience", "experience_title", "total_price", "deposit_amount", "full_name", "phone",
+                  "service_language", "source", "message", "expires_on"]
+        widgets = {"expires_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -501,24 +497,14 @@ class BookingLinkForm(PanelFormMixin, forms.ModelForm):
         self.fields["experience"].empty_label = "— outro serviço —"
         self.fields["experience"].label_from_instance = lambda e: e.title_pt or e.title_en
         self.fields["experience"].required = False
-        self.fields["children_ages"].help_text = "Ex.: 4, 10. Só para mostrar ao cliente; o valor é o que você digitar."
-
-    def clean_children_ages(self):
-        from tours.pricing import parse_ages
-        try:
-            return ", ".join(str(a) for a in parse_ages(self.cleaned_data.get("children_ages")))
-        except ValueError:
-            raise forms.ValidationError("Use só as idades (0 a 17), separadas por vírgula. Ex.: 4, 10")
+        self.fields["deposit_amount"].help_text = (
+            "Vazio = sua comissão no serviço, calculada pelas pessoas que o cliente escolher (ou 10% se não tiver "
+            "comissão). 0 = sem pagamento online.")
 
     def clean(self):
         data = super().clean()
         if not data.get("experience") and not (data.get("experience_title") or "").strip():
             self.add_error("experience", "Escolha a experiência ou descreva o serviço.")
-        exp = data.get("experience")
-        if exp and not exp.is_transfer:
-            data["round_trip"] = False
-        if data.get("round_trip") and not data.get("return_date"):
-            self.add_error("return_date", "Informe a data da volta.")
         total, deposit = data.get("total_price"), data.get("deposit_amount")
         if total is not None and total <= 0:
             self.add_error("total_price", "Digite o valor combinado.")

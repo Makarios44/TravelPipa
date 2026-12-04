@@ -796,3 +796,7 @@ img { max-width: 100%; height: auto; }
 .link-summary .money .pay { color: #0d6e6e; font-size: 1.1rem; }
 .link-summary .money .pay dd { font-weight: 800; }
 .link-summary .money dd { white-space: nowrap; }
+.route-choice { display: grid; gap: .5rem; }
+.route-opt { display: flex; align-items: center; gap: .6rem; border: 1px solid #e6ddcc; border-radius: 12px; padding: .7rem .9rem; cursor: pointer; font-weight: 600; background: #fff; }
+.route-opt:has(input:checked) { border-color: #0d6e6e; box-shadow: 0 0 0 1px #0d6e6e inset; background: #f1f8f8; }
+.route-opt input { margin: 0; }

@@ -415,54 +415,113 @@ class ReceiptTests(ClientServicesTests):
 @override_settings(MERCADOPAGO_ACCESS_TOKEN="TEST-token", SITE_URL="https://travelpipa.com.br",
                    NOTIFY_EMAILS=[], TELEGRAM_BOT_TOKEN="")
 class BookingLinkTests(PanelTestCase):
-    def make_link(self, **extra):
+    def make_link(self, experience=None, **extra):
         self.tour.commission_per_person = Decimal("50")
         self.tour.save()
-        data = {"experience": self.tour.pk, "service_language": "en", "source": "whatsapp",
-                "preferred_date": (timezone.localdate() + timezone.timedelta(days=3)).isoformat(),
-                "pickup_time": "09:00", "people": "2", "total_price": "700", "full_name": "Ana Souza",
-                "phone": "(84) 98888-7777",
+        data = {"experience": (experience or self.tour).pk, "service_language": "en", "source": "whatsapp",
+                "total_price": "700", "full_name": "Ana Souza", "phone": "(84) 98888-7777",
                 "expires_on": (timezone.localdate() + timezone.timedelta(days=7)).isoformat(), **extra}
         response = self.client.post(reverse("panel:booking_links"), data, follow=True)
         from bookings.models import BookingLink
         return BookingLink.objects.order_by("pk").last(), response
 
-    def test_link_to_confirmed_booking_with_deposit(self):
+    def path(self, link):
+        from bookings import booking_link as links
+        return links.url(link).replace("https://travelpipa.com.br", "")
+
+    def test_customer_picks_date_and_people(self):
         from bookings import booking_link as links
         link, page = self.make_link()
-        self.assertEqual(link.deposit, Decimal("100"))  # commission R$ 50 × 2
         self.assertContains(page, "Link pronto")
         self.assertIn("wa.me/5584988887777", page.content.decode())
-        self.assertIn("deposit by Pix", links.message(link))
-        url = links.url(link)
-        self.assertTrue(url.startswith("https://travelpipa.com.br/en/"))
-        path = url.replace("https://travelpipa.com.br", "")
+        self.assertIn("pick the date", links.message(link))
+        path = self.path(link)
+        self.assertTrue(path.startswith("/en/"))
         customer = self.client.get(path)
         self.assertContains(customer, "Confirm your booking")
-        self.assertContains(customer, "700")
-        self.assertNotContains(customer, "Flight number")  # a tour, not a transfer
-        response = self.client.post(path, {"full_name": "Ana Souza", "phone": "+55 84 98888-7777",
-                                           "email": "ana@example.com", "pickup_place": "Pousada Sol",
-                                           "notes": "", "consent": "on"})
+        self.assertContains(customer, 'name="preferred_date"')
+        self.assertContains(customer, 'name="people"')
+        self.assertNotContains(customer, "Flight code")  # a tour, not a transfer
+        day = (timezone.localdate() + timezone.timedelta(days=3)).isoformat()
+        # A past date is refused.
+        past = self.client.post(path, {"preferred_date": "2020-01-01", "people": "3", "full_name": "Ana Souza",
+                                       "phone": "1", "hotel_name": "X", "consent": "on"})
+        self.assertContains(past, "Pick a date from today on")
+        response = self.client.post(path, {"preferred_date": day, "pickup_time": "09:00", "people": "3",
+                                           "full_name": "Ana Souza", "phone": "+55 84 98888-7777",
+                                           "email": "ana@example.com", "hotel_name": "Pousada Sol",
+                                           "hotel_address": "Rua do Céu, 10", "notes": "", "consent": "on"})
         b = BookingRequest.objects.get(full_name="Ana Souza")
         self.assertRedirects(response, reverse("bookings:deposit", args=[b.uuid]), fetch_redirect_response=False)
-        self.assertEqual((b.status, b.total_price, b.deposit_amount, b.source, b.people),
-                         ("confirmed", Decimal("700"), Decimal("100"), "whatsapp", 2))
+        # Deposit from the people the customer picked: R$ 50 × 3.
+        self.assertEqual((b.status, b.total_price, b.deposit_amount, b.people, b.preferred_date.isoformat()),
+                         ("confirmed", Decimal("700"), Decimal("150"), 3, day))
+        self.assertEqual(b.pickup_place, "Pousada Sol — Rua do Céu, 10")
         link.refresh_from_db()
         self.assertEqual(link.booking, b)
-        # Used once: a second submit does not create another booking.
-        self.client.post(path, {"full_name": "Outro", "phone": "1", "pickup_place": "X", "consent": "on"})
+        self.client.post(path, {"preferred_date": day, "people": "2", "full_name": "Outro", "phone": "1",
+                                "hotel_name": "X", "consent": "on"})
         self.assertEqual(BookingRequest.objects.filter(link__isnull=False).count(), 1)
         self.assertContains(self.client.get(path), "already been confirmed")
+
+    def test_airport_transfer_asks_route_hotel_and_flight(self):
+        transfers = Category.objects.create(name_en="Transfers", slug="transfers-l", is_transfer=True)
+        exp = Experience.objects.create(category=transfers, title_en="Transfer Natal Airport ↔ Pipa",
+                                        title_pt="Transfer Aeroporto de Natal ↔ Pipa", commission_fixed=Decimal("50"))
+        link, _ = self.make_link(experience=exp, total_price="460", service_language="pt-br")
+        path = self.path(link)
+        page = self.client.get(path)
+        for text in ("Aeroporto de Natal → Pipa", "Pipa → Aeroporto de Natal", "Nome do hotel ou pousada",
+                     "Endereço do hotel", "Código do voo (ex.: G3 1234)", "Código do voo da volta",
+                     "Horário de chegada do voo", "Quantas malas", "cadeirinha"):
+            self.assertContains(page, text)
+        day = timezone.localdate() + timezone.timedelta(days=3)
+        base = {"direction": "ab", "preferred_date": day.isoformat(), "people": "2", "full_name": "Rui",
+                "phone": "+55 84 9", "hotel_name": "Pousada Sol", "hotel_address": "Rua A, 1", "consent": "on"}
+        back = self.client.post(path, {**base, "round_trip": "on"})
+        self.assertContains(back, "Informe a data da volta")
+        missing = self.client.post(path, {**base, "hotel_address": ""})
+        self.assertEqual(missing.status_code, 200)  # the hotel address is required
+        self.client.post(path, {**base, "pickup_time": "14:35", "round_trip": "on",
+                                "return_date": (day + timezone.timedelta(days=5)).isoformat(),
+                                "flight_number": "G3 1234", "return_flight_number": "G3 1235",
+                                "luggage": "3", "child_seat": "on"})
+        b = BookingRequest.objects.get(full_name="Rui")
+        self.assertEqual((b.round_trip, b.flight_number, b.return_flight_number, b.deposit_amount),
+                         (True, "G3 1234", "G3 1235", Decimal("100")))  # R$ 50 × 2 trips
+        self.assertEqual((b.pickup_place, b.dropoff_place), ("Aeroporto de Natal", "Pousada Sol — Rua A, 1"))
+        self.assertIn("Malas: 3", b.notes)
+        self.assertIn("Cadeirinha", b.notes)
+
+    def test_transfer_to_the_airport_and_between_addresses(self):
+        transfers = Category.objects.create(name_en="Transfers", slug="transfers-m", is_transfer=True)
+        airport = Experience.objects.create(category=transfers, title_en="Transfer Natal Airport ↔ Pipa",
+                                            title_pt="Transfer Aeroporto de Natal ↔ Pipa")
+        link, _ = self.make_link(experience=airport, total_price="230", service_language="pt-br")
+        day = (timezone.localdate() + timezone.timedelta(days=3)).isoformat()
+        self.client.post(self.path(link), {"direction": "ba", "preferred_date": day, "people": "2",
+                                           "full_name": "Saida", "phone": "1", "hotel_name": "Hotel Mar",
+                                           "hotel_address": "Av. B, 2", "consent": "on"})
+        b = BookingRequest.objects.get(full_name="Saida")
+        self.assertEqual((b.pickup_place, b.dropoff_place), ("Hotel Mar — Av. B, 2", "Aeroporto de Natal"))
+        road = Experience.objects.create(category=transfers, title_en="Transfer Pipa ↔ Ponta Negra (Natal)",
+                                         title_pt="Transfer Pipa ↔ Ponta Negra (Natal)")
+        link, _ = self.make_link(experience=road, total_price="210", service_language="pt-br")
+        page = self.client.get(self.path(link))
+        self.assertContains(page, "Endereço de busca")
+        self.assertNotContains(page, "Código do voo")
+        self.client.post(self.path(link), {"direction": "ba", "preferred_date": day, "people": "2",
+                                           "full_name": "Estrada", "phone": "1", "pickup_place": "Hotel PN",
+                                           "dropoff_place": "Pousada Pipa", "consent": "on"})
+        b = BookingRequest.objects.get(full_name="Estrada")
+        self.assertEqual((b.pickup_place, b.dropoff_place), ("Hotel PN", "Pousada Pipa"))
 
     def test_expired_and_validation(self):
         link, page = self.make_link(deposit_amount="800")
         self.assertContains(page, "O sinal não pode ser maior")
         from bookings.models import BookingLink
-        self.assertEqual(BookingLink.objects.count(), 0)  # deposit bigger than total refused
+        self.assertEqual(BookingLink.objects.count(), 0)
         link, _ = self.make_link(deposit_amount="0")
         self.assertIsNone(link.deposit)  # 0 = nothing to pay online
         BookingLink.objects.filter(pk=link.pk).update(expires_on=timezone.localdate() - timezone.timedelta(days=1))
-        from bookings import booking_link as links
-        path = links.url(link).replace("https://travelpipa.com.br", "")
-        self.assertContains(self.client.get(path), "expired")
+        self.assertContains(self.client.get(self.path(link)), "expired")

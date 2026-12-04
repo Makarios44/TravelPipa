@@ -91,26 +91,33 @@ def booking_link(request, token):
     link = get_object_or_404(BookingLink.objects.select_related("experience__category", "booking"), token=token)
     t = links.texts(link)
     form = links.LinkDetailsForm(request.POST or None, link=link,
-                                 initial={"full_name": link.full_name, "phone": link.phone})
+                                 initial={"full_name": link.full_name, "phone": link.phone,
+                                          "preferred_date": link.preferred_date, "pickup_time": link.pickup_time,
+                                          "people": link.people or 2, "round_trip": link.round_trip,
+                                          "return_date": link.return_date, "return_time": link.return_time})
     if request.method == "POST" and not link.is_used and not link.is_expired:
         if rate_limited(request, "booking"):
             form.add_error(None, _("Too many requests from this connection. Please try again later or contact us on WhatsApp."))
         elif form.is_valid():
-            booking = links.create_booking(link, form.cleaned_data)
+            booking = links.create_booking(link, form)
             notify_new_booking(request, booking)
             if booking.deposit_amount:
                 return redirect("bookings:deposit", token=booking.uuid)
             request.session[SESSION_KEY] = booking.reference
             return redirect("bookings:thanks")
     lang = link.service_language
-    deposit = link.deposit if links.payments_on() else None
+    people = form["people"].value() if request.method == "POST" else (link.people or 2)
+    try:
+        people = max(1, min(int(people), 60))
+    except (TypeError, ValueError):
+        people = link.people or 2
+    deposit = link.deposit_for(people) if links.payments_on() else None
     site = SiteSettings.load()
     response = render(request, "bookings/booking_link.html", {
         "link": link, "t": t, "form": form, "title": links.title_for(link),
-        "date": links.date_text(link, link.preferred_date),
-        "return_date": links.date_text(link, link.return_date) if link.round_trip and link.return_date else "",
         "total": _brl(link.total_price, lang), "deposit": _brl(deposit, lang) if deposit else "",
-        "due": _brl(link.amount_due if deposit else link.total_price, lang),
+        "due": _brl(max(link.total_price - (deposit or 0), 0), lang),
+        "deposit_table": links.deposit_table(link),
         "deposit_page": reverse("bookings:deposit", args=[link.booking.uuid]) if link.is_used else "",
         "whatsapp_url": whatsapp_link(site, f"{t['title']}: {links.title_for(link)}"),
     })

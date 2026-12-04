@@ -370,12 +370,13 @@ class BookingLink(models.Model):
                                         choices=BookingRequest.Language.choices, default=BookingRequest.Language.PT)
     source = models.CharField("origem", max_length=12, choices=BookingRequest.Source.choices,
                               default=BookingRequest.Source.WHATSAPP)
-    preferred_date = models.DateField("data (ou da ida)")
+    preferred_date = models.DateField("data (ou da ida)", null=True, blank=True,
+                                      help_text="Vazio = o cliente escolhe a data no link.")
     pickup_time = models.TimeField("horário", null=True, blank=True)
     round_trip = models.BooleanField("ida e volta", default=False)
     return_date = models.DateField("data da volta", null=True, blank=True)
     return_time = models.TimeField("horário da volta", null=True, blank=True)
-    people = models.PositiveSmallIntegerField("pessoas (total, com crianças)", default=2,
+    people = models.PositiveSmallIntegerField("pessoas (total, com crianças)", null=True, blank=True,
                                               validators=[MinValueValidator(1), MaxValueValidator(60)])
     children_ages = models.CharField("idades das crianças", max_length=60, blank=True)
     with_transport = models.BooleanField("buscando no hotel", default=False)
@@ -398,7 +399,7 @@ class BookingLink(models.Model):
         verbose_name_plural = "links de reserva"
 
     def __str__(self):
-        return f"{self.title} {self.preferred_date:%d/%m/%Y}"
+        return f"{self.title} R$ {self.total_price}"
 
     @property
     def title(self):
@@ -421,17 +422,19 @@ class BookingLink(models.Model):
     def is_expired(self):
         return not self.is_used and timezone.localdate() > self.expires_on
 
-    @property
-    def deposit(self):
-        """What the customer pays now: the typed amount, else the commission rule, else 10%."""
+    def deposit_for(self, people=None, round_trip=None):
+        """What the customer pays now: the typed amount, else the commission rule (for the people and trip
+        the customer chose), else 10%."""
         if self.deposit_amount is not None:
             return self.deposit_amount or None
         from .mercadopago import deposit_for
-        return deposit_for(self.total_price, self.experience, self.people, self.round_trip)
+        people = people or self.people or 1
+        round_trip = self.round_trip if round_trip is None else round_trip
+        return deposit_for(self.total_price, self.experience, people, round_trip)
 
     @property
-    def amount_due(self):
-        return max(self.total_price - (self.deposit or 0), 0)
+    def deposit(self):
+        return self.deposit_for()
 
     @property
     def phone_digits(self):

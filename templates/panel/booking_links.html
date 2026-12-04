@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head"><div>
   <h1>Link de reserva</h1>
-  <p class="sub">Para quem combinou pelo WhatsApp e quer fechar. Você preenche o serviço, a data e o valor; o cliente abre o link, preenche os dados dele e paga o sinal por Pix. A reserva entra aqui já confirmada.</p>
+  <p class="sub">Para quem combinou pelo WhatsApp e quer fechar. Você escolhe o serviço e o valor; o cliente abre o link, escolhe a data, o horário e as pessoas (no transfer, ida e volta e o voo), preenche os dados e paga o sinal por Pix. A reserva entra aqui já confirmada.</p>
 </div><a class="btn btn-outline-secondary" href="{% url 'panel:bookings' %}">Voltar</a></div>
 
 {% if new %}
@@ -30,24 +30,6 @@
       {% include "panel/_field.html" with field=form.experience %}
       {% include "panel/_field.html" with field=form.experience_title %}
       <div class="row g-2">
-        <div class="col-sm-6">{% include "panel/_field.html" with field=form.preferred_date %}</div>
-        <div class="col-sm-6">{% include "panel/_field.html" with field=form.pickup_time %}</div>
-      </div>
-      <div class="row g-2">
-        <div class="col-sm-4">{% include "panel/_field.html" with field=form.people %}</div>
-        <div class="col-sm-8">{% include "panel/_field.html" with field=form.children_ages %}</div>
-      </div>
-      {% include "panel/_field.html" with field=form.with_transport %}
-      <details class="mb-3"><summary class="small fw-semibold">Transfer de ida e volta</summary>
-        <div class="pt-2">
-          {% include "panel/_field.html" with field=form.round_trip %}
-          <div class="row g-2">
-            <div class="col-sm-6">{% include "panel/_field.html" with field=form.return_date %}</div>
-            <div class="col-sm-6">{% include "panel/_field.html" with field=form.return_time %}</div>
-          </div>
-        </div>
-      </details>
-      <div class="row g-2">
         <div class="col-sm-6">{% include "panel/_field.html" with field=form.total_price %}</div>
         <div class="col-sm-6">{% include "panel/_field.html" with field=form.deposit_amount %}</div>
       </div>
@@ -70,7 +52,7 @@
       <h2><i class="bi bi-clock-history"></i> Links enviados</h2>
       {% for l in links %}
         <div class="sent-link">
-          <div><strong>{{ l.title }}</strong><small class="d-block muted">{{ l.preferred_date|date:"d/m/Y" }} · {{ l.people }} pessoa{{ l.people|pluralize }} · R$ {{ l.total_price|floatformat:"2g" }}{% if l.full_name %} · {{ l.full_name }}{% endif %}</small></div>
+          <div><strong>{{ l.title }}</strong><small class="d-block muted">R$ {{ l.total_price|floatformat:"2g" }}{% if l.full_name %} · {{ l.full_name }}{% endif %} · enviado {{ l.created_at|date:"d/m" }}{% if l.booking %} · viagem {{ l.booking.preferred_date|date:"d/m" }}{% endif %}</small></div>
           <div class="text-end">
             {% if l.is_used %}<a class="badge text-bg-success" href="{% url 'panel:booking_detail' l.booking.pk %}">virou {{ l.booking.reference }}</a>
             {% elif l.is_expired %}<span class="badge text-bg-secondary">expirou</span>

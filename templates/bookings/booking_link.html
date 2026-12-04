@@ -1,7 +1,20 @@
 {% extends "base.html" %}
-{% block title %}{{ t.title }} | TravelPipa{% endblock %}
-{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
-{% block alternates %}{% endblock %}
+{% load static %}
+{% block title %}{{ t.title }} | TravelPipa{% if not link.is_used and not link.is_expired %}
+{{ deposit_table|json_script:"linkDeposits" }}
+<script src="{% static 'js/booking-link.js' %}" defer></script>
+{% endif %}
+{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% if not link.is_used and not link.is_expired %}
+{{ deposit_table|json_script:"linkDeposits" }}
+<script src="{% static 'js/booking-link.js' %}" defer></script>
+{% endif %}
+{% endblock %}
+{% block alternates %}{% if not link.is_used and not link.is_expired %}
+{{ deposit_table|json_script:"linkDeposits" }}
+<script src="{% static 'js/booking-link.js' %}" defer></script>
+{% endif %}
+{% endblock %}
 
 {% block content %}
 <section class="section">
@@ -21,31 +34,65 @@
         <div class="link-summary mb-4">
           <dl>
             <div class="wide"><dt>{{ t.service }}</dt><dd>{{ title }}</dd></div>
-            <div><dt>{{ t.date }}</dt><dd>{{ date }}{% if link.pickup_time %} · {{ link.pickup_time|time:"H:i" }}{% endif %}</dd></div>
-            {% if return_date %}<div><dt>{{ t.return }}</dt><dd>{{ return_date }}{% if link.return_time %} · {{ link.return_time|time:"H:i" }}{% endif %}</dd></div>{% endif %}
-            <div><dt>{{ t.people }}</dt><dd>{{ link.people }}{% if link.children_ages %} ({{ t.children }}: {{ link.children_ages }}){% endif %}{% if link.with_transport %} · {{ t.with_transport }}{% endif %}</dd></div>
           </dl>
           <dl class="money">
             <div><dt>{{ t.total }}</dt><dd>{{ total }}</dd></div>
-            {% if deposit %}
-              <div class="pay"><dt>{{ t.deposit }}</dt><dd>{{ deposit }}</dd></div>
-              <div><dt>{{ t.due }}</dt><dd>{{ due }}</dd></div>
-            {% endif %}
+            <div class="pay" id="linkDepRow"{% if not deposit %} hidden{% endif %}><dt>{{ t.deposit }}</dt><dd id="linkDep">{{ deposit }}</dd></div>
+            <div id="linkDueRow"{% if not deposit %} hidden{% endif %}><dt>{{ t.due }}</dt><dd id="linkDue">{{ due }}</dd></div>
           </dl>
-          {% if not deposit %}<p class="small text-muted-tp mb-0">{{ t.no_deposit }}</p>{% endif %}
+          <p class="small text-muted-tp mb-0" id="linkNoDep"{% if deposit %} hidden{% endif %}>{{ t.no_deposit }}</p>
         </div>
 
-        <h2 class="h5">{{ t.your_details }}</h2>
-        <form method="post" novalidate>{% csrf_token %}
+        <form method="post" novalidate id="linkForm">{% csrf_token %}
           {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+          <h2 class="h5">{{ t.trip }}</h2>
+          {% if form.direction %}
+            <fieldset class="mb-3">
+              <legend class="form-label">{{ form.direction.label }} <span class="req" aria-hidden="true">*</span></legend>
+              <div class="route-choice">
+                {% for r in form.direction %}<label class="route-opt">{{ r.tag }}<span>{{ r.choice_label }}</span></label>{% endfor %}
+              </div>
+              {% if form.direction.errors %}<div class="invalid-feedback d-block">{{ form.direction.errors|join:" " }}</div>{% endif %}
+            </fieldset>
+          {% endif %}
+          <div class="row g-3 mb-3">
+            <div class="col-sm-5">{% include "includes/form_field.html" with field=form.preferred_date wrapper_class="mb-0" %}</div>
+            <div class="col-sm-4">{% include "includes/form_field.html" with field=form.pickup_time wrapper_class="mb-0" %}</div>
+            <div class="col-sm-3">{% include "includes/form_field.html" with field=form.people wrapper_class="mb-0" %}</div>
+          </div>
+          {% if form.flight_number %}{% include "includes/form_field.html" with field=form.flight_number %}{% endif %}
+          {% if form.round_trip %}
+            {% include "includes/form_field.html" with field=form.round_trip %}
+            <div data-return>
+              <div class="row g-3 mb-3">
+                <div class="col-sm-6">{% include "includes/form_field.html" with field=form.return_date wrapper_class="mb-0" %}</div>
+                <div class="col-sm-6">{% include "includes/form_field.html" with field=form.return_time wrapper_class="mb-0" %}</div>
+              </div>
+              {% if form.return_flight_number %}{% include "includes/form_field.html" with field=form.return_flight_number %}{% endif %}
+            </div>
+          {% endif %}
+
+          <h2 class="h5 mt-4">{{ t.stay }}</h2>
+          {% if form.hotel_name %}
+            {% include "includes/form_field.html" with field=form.hotel_name %}
+            {% include "includes/form_field.html" with field=form.hotel_address %}
+          {% else %}
+            {% include "includes/form_field.html" with field=form.pickup_place %}
+            {% include "includes/form_field.html" with field=form.dropoff_place %}
+          {% endif %}
+          {% if form.luggage %}
+            <div class="row g-3 mb-3 align-items-end">
+              <div class="col-sm-5">{% include "includes/form_field.html" with field=form.luggage wrapper_class="mb-0" %}</div>
+              <div class="col-sm-7">{% include "includes/form_field.html" with field=form.child_seat wrapper_class="mb-0" %}</div>
+            </div>
+          {% endif %}
+
+          <h2 class="h5 mt-4">{{ t.your_details }}</h2>
           {% include "includes/form_field.html" with field=form.full_name %}
           <div class="row g-3 mb-3">
             <div class="col-md-6">{% include "includes/form_field.html" with field=form.phone wrapper_class="mb-0" %}</div>
             <div class="col-md-6">{% include "includes/form_field.html" with field=form.email wrapper_class="mb-0" %}</div>
           </div>
-          {% include "includes/form_field.html" with field=form.pickup_place %}
-          {% if form.dropoff_place %}{% include "includes/form_field.html" with field=form.dropoff_place %}{% endif %}
-          {% if form.flight_number %}{% include "includes/form_field.html" with field=form.flight_number %}{% endif %}
           {% include "includes/form_field.html" with field=form.notes %}
           {% include "includes/consent_field.html" %}
           <button class="btn btn-primary btn-lg w-100" type="submit">{% if deposit %}{{ t.submit_pay }}{% else %}{{ t.submit }}{% endif %}</button>
@@ -55,4 +102,8 @@
     </div>
   </div>
 </section>
+{% if not link.is_used and not link.is_expired %}
+{{ deposit_table|json_script:"linkDeposits" }}
+<script src="{% static 'js/booking-link.js' %}" defer></script>
+{% endif %}
 {% endblock %}
