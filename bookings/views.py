@@ -93,7 +93,7 @@ def booking_link(request, token):
     form = links.LinkDetailsForm(request.POST or None, link=link,
                                  initial={"full_name": link.full_name, "phone": link.phone,
                                           "preferred_date": link.preferred_date, "pickup_time": link.pickup_time,
-                                          "people": link.people or 2, "round_trip": link.round_trip,
+                                          "people": link.people or 2, "round_trip": "round" if link.round_trip else "one",
                                           "return_date": link.return_date, "return_time": link.return_time})
     if request.method == "POST" and not link.is_used and not link.is_expired:
         if rate_limited(request, "booking"):

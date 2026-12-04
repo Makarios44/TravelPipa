@@ -14,6 +14,7 @@ from .voucher import _absolute, _brl
 
 TEXTS = {
     "pt-br": {
+        "trip_type": "Tipo de transfer", "one_way": "Só ida", "both_ways": "Ida e volta",
         "route": "Trajeto", "stay": "Onde você vai ficar", "hotel": "Nome do hotel ou pousada",
         "hotel_address": "Endereço do hotel", "hotel_tour": "Hotel, pousada ou ponto de encontro",
         "address_tour": "Endereço (opcional)", "from_place": "Endereço de busca (hotel ou casa)",
@@ -41,6 +42,7 @@ TEXTS = {
         "return_needed": "Informe a data da volta.", "return_before": "A volta precisa ser depois da ida.",
     },
     "en": {
+        "trip_type": "Transfer type", "one_way": "One way", "both_ways": "Round trip",
         "route": "Route", "stay": "Where you are staying", "hotel": "Hotel or guesthouse name",
         "hotel_address": "Hotel address", "hotel_tour": "Hotel, guesthouse or meeting point",
         "address_tour": "Address (optional)", "from_place": "Pick-up address (hotel or house)",
@@ -68,6 +70,7 @@ TEXTS = {
         "return_needed": "Please tell us the return date.", "return_before": "The return must be after the outbound trip.",
     },
     "es": {
+        "trip_type": "Tipo de traslado", "one_way": "Solo ida", "both_ways": "Ida y vuelta",
         "route": "Trayecto", "stay": "Dónde te alojas", "hotel": "Nombre del hotel o posada",
         "hotel_address": "Dirección del hotel", "hotel_tour": "Hotel, posada o punto de encuentro",
         "address_tour": "Dirección (opcional)", "from_place": "Dirección de recogida (hotel o casa)",
@@ -178,7 +181,7 @@ class LinkDetailsForm(StyledFormMixin, forms.Form):
     pickup_time = forms.TimeField(required=False, widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"))
     people = forms.IntegerField(min_value=1, max_value=60)
     flight_number = forms.CharField(max_length=20, required=False)
-    round_trip = forms.BooleanField(required=False)
+    round_trip = forms.ChoiceField(widget=forms.RadioSelect, initial="one", required=False)
     return_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     return_time = forms.TimeField(required=False, widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"))
     return_flight_number = forms.CharField(max_length=20, required=False)
@@ -201,13 +204,14 @@ class LinkDetailsForm(StyledFormMixin, forms.Form):
         self.route = route(link)
         labels = {"full_name": t["name"], "phone": t["phone"], "email": t["email"], "notes": t["notes"],
                   "preferred_date": t["when"], "people": t["people_q"], "flight_number": t["flight"],
-                  "round_trip": t["round_trip"], "return_date": t["return_date"], "return_time": t["return_time"],
+                  "round_trip": t["trip_type"], "return_date": t["return_date"], "return_time": t["return_time"],
                   "return_flight_number": t["return_flight"], "hotel_name": t["hotel"],
                   "hotel_address": t["hotel_address"], "pickup_place": t["from_place"], "dropoff_place": t["to_place"],
                   "luggage": t["luggage"], "child_seat": t["child_seat"], "direction": t["route"],
                   "pickup_time": t["time"]}
         for name, label in labels.items():
             self.fields[name].label = label
+        self.fields["round_trip"].choices = [("one", t["one_way"]), ("round", t["both_ways"])]
         drop = []
         if not link.is_transfer:
             # Tour: when, how many, where we meet.
@@ -253,6 +257,9 @@ class LinkDetailsForm(StyledFormMixin, forms.Form):
         if value < timezone.localdate():
             raise forms.ValidationError(self.t["past"])
         return value
+
+    def clean_round_trip(self):
+        return self.cleaned_data.get("round_trip") == "round"
 
     def clean(self):
         data = super().clean()

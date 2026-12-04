@@ -478,11 +478,11 @@ class BookingLinkTests(PanelTestCase):
         day = timezone.localdate() + timezone.timedelta(days=3)
         base = {"direction": "ab", "preferred_date": day.isoformat(), "people": "2", "full_name": "Rui",
                 "phone": "+55 84 9", "hotel_name": "Pousada Sol", "hotel_address": "Rua A, 1", "consent": "on"}
-        back = self.client.post(path, {**base, "round_trip": "on"})
+        back = self.client.post(path, {**base, "round_trip": "round"})
         self.assertContains(back, "Informe a data da volta")
         missing = self.client.post(path, {**base, "hotel_address": ""})
         self.assertEqual(missing.status_code, 200)  # the hotel address is required
-        self.client.post(path, {**base, "pickup_time": "14:35", "round_trip": "on",
+        self.client.post(path, {**base, "pickup_time": "14:35", "round_trip": "round",
                                 "return_date": (day + timezone.timedelta(days=5)).isoformat(),
                                 "flight_number": "G3 1234", "return_flight_number": "G3 1235",
                                 "luggage": "3", "child_seat": "on"})

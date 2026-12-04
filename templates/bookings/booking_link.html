@@ -55,6 +55,14 @@
               {% if form.direction.errors %}<div class="invalid-feedback d-block">{{ form.direction.errors|join:" " }}</div>{% endif %}
             </fieldset>
           {% endif %}
+          {% if form.round_trip %}
+            <fieldset class="mb-3">
+              <legend class="form-label">{{ form.round_trip.label }} <span class="req" aria-hidden="true">*</span></legend>
+              <div class="route-choice route-choice-2">
+                {% for r in form.round_trip %}<label class="route-opt">{{ r.tag }}<span>{{ r.choice_label }}</span></label>{% endfor %}
+              </div>
+            </fieldset>
+          {% endif %}
           <div class="row g-3 mb-3">
             <div class="col-sm-5">{% include "includes/form_field.html" with field=form.preferred_date wrapper_class="mb-0" %}</div>
             <div class="col-sm-4">{% include "includes/form_field.html" with field=form.pickup_time wrapper_class="mb-0" %}</div>
@@ -62,7 +70,6 @@
           </div>
           {% if form.flight_number %}{% include "includes/form_field.html" with field=form.flight_number %}{% endif %}
           {% if form.round_trip %}
-            {% include "includes/form_field.html" with field=form.round_trip %}
             <div data-return>
               <div class="row g-3 mb-3">
                 <div class="col-sm-6">{% include "includes/form_field.html" with field=form.return_date wrapper_class="mb-0" %}</div>

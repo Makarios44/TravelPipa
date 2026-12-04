@@ -6,19 +6,23 @@
   if (!data || !form) return;
   var table = JSON.parse(data.textContent || "{}");
   var people = form.querySelector('[name="people"]');
-  var round = form.querySelector('[name="round_trip"]');
+  function isRound() {
+    var picked = form.querySelector('[name="round_trip"]:checked');
+    return !!picked && picked.value === "round";
+  }
   var returnRow = form.querySelector("[data-return]");
   function show(id, on) { var el = document.getElementById(id); if (el) el.hidden = !on; }
   function update() {
-    if (returnRow) returnRow.hidden = !(round && round.checked);
+    if (returnRow) returnRow.hidden = !isRound();
     var n = Math.max(1, Math.min(parseInt(people.value, 10) || 1, 20));
-    var row = table[n + "-" + (round && round.checked ? 1 : 0)];
+    var row = table[n + "-" + (isRound() ? 1 : 0)];
     if (!row) return;
     document.getElementById("linkDep").textContent = row.dep;
     document.getElementById("linkDue").textContent = row.due;
     show("linkDepRow", !!row.dep); show("linkDueRow", !!row.dep); show("linkNoDep", !row.dep);
   }
-  [people, round].forEach(function (el) { if (el) { el.addEventListener("input", update); el.addEventListener("change", update); } });
+  people.addEventListener("input", update);
+  form.querySelectorAll('[name="round_trip"]').forEach(function (r) { r.addEventListener("change", update); });
   // Airport transfers: "flight arrival" when coming from the airport, "flight departure" when going there.
   var time = form.querySelector('[name="pickup_time"]');
   var timeLabel = time ? form.querySelector('label[for="' + time.id + '"]') : null;
