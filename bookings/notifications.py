@@ -189,3 +189,37 @@ def notify_deposit_paid(request, booking):
     except Exception:  # never break the payment flow because of e-mail
         logger.exception("Could not send deposit e-mail for %s", booking.reference)
         return False
+
+
+def notify_link_paid(request, link):
+    """Tells the team that a payment link was paid (checked with Mercado Pago itself)."""
+    booking = link.booking
+    panel_url = absolute(request, reverse("panel:booking_detail", args=[booking.pk]))
+    what = f" · {link.description}" if link.description else ""
+    telegram.send(f"💳 <b>Link de pagamento pago</b> {telegram.esc(booking.reference)}\n\n"
+                  f"👤 {telegram.esc(booking.full_name)} · {telegram.esc(booking.phone)}\n"
+                  f"R$ {telegram.esc(link.paid_amount)} pelo Mercado Pago{telegram.esc(what)}\n\n"
+                  f"<a href=\"{panel_url}\">Abrir no painel</a>")
+    recipients = notification_recipients()
+    if not email_configured() or not recipients:
+        return False
+    paid_at = timezone.localtime(link.paid_at) if link.paid_at else timezone.localtime()
+    body = "\n".join([
+        "Link de pagamento pago pelo Mercado Pago (confirmado direto com o Mercado Pago).",
+        "",
+        f"Código: {booking.reference}",
+        f"Serviço: {booking.experience_title}",
+        f"Cliente: {booking.full_name} — {booking.phone}",
+        f"Valor pago: R$ {link.paid_amount}" + (f" ({link.description})" if link.description else ""),
+        f"Pagamento Mercado Pago nº {link.mp_payment_id}",
+        f"Pago em: {paid_at:%d/%m/%Y %H:%M}",
+        "",
+        f"Abrir no painel: {panel_url}",
+    ])
+    try:
+        send(f"Pagamento recebido {booking.reference} — {booking.full_name}", body, recipients,
+             reply_to=booking.email)
+        return True
+    except Exception:  # never break the payment flow because of e-mail
+        logger.exception("Could not send payment-link e-mail for %s", booking.reference)
+        return False

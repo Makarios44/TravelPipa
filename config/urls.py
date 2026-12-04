@@ -30,6 +30,7 @@ urlpatterns = [
     path("pagamentos/mercadopago/", booking_views.mercadopago_webhook, name="mercadopago_webhook"),
     path("voucher/<uuid:token>/", booking_views.voucher, name="voucher"),
     path("recibo/<uuid:token>/", booking_views.receipt, name="receipt"),
+    path("pagar/<uuid:token>/", booking_views.payment, name="payment"),
     path("voucher/motorista/<uuid:token>/", booking_views.driver_voucher, name="driver_voucher"),
 ]
 

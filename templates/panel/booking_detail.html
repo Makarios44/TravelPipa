@@ -128,6 +128,7 @@
         <dl class="voucher-sum">
           <div><dt>Valor total</dt><dd>R$ {{ booking.total_price|floatformat:"2g" }}</dd></div>
           <div><dt>Sinal pago</dt><dd>R$ {{ booking.deposit_paid|floatformat:"2g" }}{% if booking.payment_status == "paid" %} <small class="muted">(Mercado Pago)</small>{% endif %}</dd></div>
+          {% if booking.links_paid %}<div><dt>Pago pelo link</dt><dd>R$ {{ booking.links_paid|floatformat:"2g" }}</dd></div>{% endif %}
           <div class="due"><dt>{{ booking.staff_word|capfirst }} cobra no dia</dt><dd>R$ {{ booking.amount_due|floatformat:"2g" }}</dd></div>
         </dl>
       {% endif %}

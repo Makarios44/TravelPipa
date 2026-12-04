@@ -570,10 +570,13 @@ def _group_context(booking, request=None):
     """The client's other services (a tour added to a transfer, etc.) and what is left to receive overall."""
     from bookings import receipt as receipts
     group = list(booking.client_group())
-    for s in group:  # deposit receipt links, per service
+    from bookings import payment_link as payments
+    for s in group:  # deposit receipt links and payment links, per service
         available = receipts.is_available(s)
         s.receipt_url = receipts.url(s, request) if available else ""
         s.receipt_whatsapp = receipts.whatsapp_url(s, request) if available else ""
+        s.pay_links = [{"obj": p, "url": payments.url(p, request), "whatsapp": payments.whatsapp_url(p, request)}
+                       for p in s.payment_links.all() if p.status != "cancelled"]
     active = [s for s in group if s.status not in (BookingRequest.Status.CANCELLED, BookingRequest.Status.REJECTED)]
     total = sum((s.total_price or 0) for s in active)
     deposit = sum((s.deposit_paid or 0) for s in active)
@@ -803,8 +806,8 @@ def booking_finance(request, pk):
             booking.commission_received_at = timezone.now()
         elif action == "confirm":
             received = _money_input(request.POST.get("received"), allow_negative=True)
-            if received is None:
-                received = booking.commission_to_complete
+            if received is None and booking.commission is not None:
+                received = booking.commission - booking.deposit_paid  # payment links are the driver's money
             if received is None:
                 messages.error(request, "Preencha o valor total e o valor do motorista para calcular a comissão.")
                 return redirect(back)
@@ -1069,6 +1072,49 @@ def receipt_email(request, pk):
     else:
         messages.success(request, f"Recibo de {booking.reference} enviado para {booking.email}.")
     return redirect(reverse("panel:booking_detail", args=[request.POST.get("back") or pk]) + f"#svc-{pk}")
+
+
+@staff_required
+@require_POST
+def payment_link_add(request, pk):
+    """A payment link of any amount for this booking (the balance, an extra...), sent to the customer."""
+    from bookings import mercadopago
+    from bookings.models import PaymentLink
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    back = reverse("panel:booking_detail", args=[request.POST.get("back") or pk]) + f"#svc-{pk}"
+    if not mercadopago.configured():
+        messages.error(request, "O pagamento online não está configurado (MERCADOPAGO_ACCESS_TOKEN no Railway).")
+        return redirect(back)
+    try:
+        amount = _money_input(request.POST.get("amount"))
+    except ValueError:
+        amount = None
+    if amount is None or amount < 1:
+        messages.error(request, "Digite o valor do link de pagamento (a partir de R$ 1). Ex.: 150 ou 150,50.")
+        return redirect(back)
+    description = " ".join((request.POST.get("description") or "").split())[:120]
+    PaymentLink.objects.create(booking=booking, amount=amount, description=description)
+    brl = f"R$ {amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    messages.success(request, f"Link de pagamento de {brl} criado para {booking.reference}. "
+                              "Envie pelo WhatsApp ou copie o link.")
+    return redirect(back)
+
+
+@staff_required
+@require_POST
+def payment_link_cancel(request, pk):
+    """Cancels an unpaid payment link (the customer sees that it was cancelled)."""
+    from bookings.models import PaymentLink
+    link = get_object_or_404(PaymentLink.objects.select_related("booking"), pk=pk)
+    back = reverse("panel:booking_detail", args=[request.POST.get("back") or link.booking_id]) \
+        + f"#svc-{link.booking_id}"
+    if link.is_paid:
+        messages.error(request, "Este link já foi pago e não pode ser cancelado. Se precisar, devolva pelo Mercado Pago.")
+    else:
+        link.status = PaymentLink.Status.CANCELLED
+        link.save(update_fields=["status"])
+        messages.success(request, f"Link de pagamento de {link.booking.reference} cancelado.")
+    return redirect(back)
 
 
 @staff_required

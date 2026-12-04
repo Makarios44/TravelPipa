@@ -262,11 +262,22 @@ class BookingRequest(TimeStampedModel):
         return None if commission is None else self.total_price - commission
 
     @property
+    def links_paid(self):
+        """Extra amounts the customer paid online through payment links (besides the deposit)."""
+        return sum((p.paid_amount or p.amount for p in self.payment_links.all() if p.status == "paid"),
+                   Decimal("0"))
+
+    @property
+    def client_paid(self):
+        """Everything the customer already paid to TravelPipa: the deposit plus the payment links."""
+        return self.deposit_paid + self.links_paid
+
+    @property
     def commission_to_complete(self):
-        """Commission still to come in after the deposit (negative = the agency owes the driver)."""
+        """Commission still to come in after what the customer paid us (negative = the agency owes the driver)."""
         if self.commission is None:
             return None
-        return self.commission - self.deposit_paid
+        return self.commission - self.client_paid
 
     @property
     def cash_in(self):
@@ -275,10 +286,10 @@ class BookingRequest(TimeStampedModel):
 
     @property
     def amount_due(self):
-        """What is still to be paid on the day (to the driver or guide)."""
+        """What is still to be paid on the day (to the driver or guide), after the deposit and payment links."""
         if self.total_price is None:
             return None
-        return max(self.total_price - self.deposit_paid, Decimal("0"))
+        return max(self.total_price - self.client_paid, Decimal("0"))
 
     @property
     def trip_title_pt(self):
@@ -308,7 +319,7 @@ class BookingRequest(TimeStampedModel):
         root = self.parent or self
         ids = [root.pk, *root.extras.values_list("pk", flat=True)]
         return (type(self).objects.filter(pk__in=ids).select_related("experience__category")
-                .order_by("preferred_date", "pickup_time", "pk"))
+                .prefetch_related("payment_links").order_by("preferred_date", "pickup_time", "pk"))
 
     @property
     def staff_word(self):
@@ -442,3 +453,52 @@ class BookingLink(models.Model):
         if len(digits) in (10, 11):
             digits = "55" + digits
         return digits
+
+
+class PaymentLink(models.Model):
+    """An extra amount the team asks the customer to pay online for a booking (the balance, an upgrade, a
+    second car...). The customer opens the link and pays by Pix on Mercado Pago; the site confirms it with
+    Mercado Pago itself."""
+
+    class Status(models.TextChoices):
+        WAITING = "waiting", "Aguardando pagamento"
+        IN_PROCESS = "in_process", "Pagamento em análise"
+        PAID = "paid", "Pago"
+        CANCELLED = "cancelled", "Cancelado"
+        REFUNDED = "refunded", "Devolvido"
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    booking = models.ForeignKey(BookingRequest, verbose_name="reserva", on_delete=models.CASCADE,
+                                related_name="payment_links")
+    amount = models.DecimalField("valor (R$)", max_digits=10, decimal_places=2,
+                                 validators=[MinValueValidator(Decimal("1.00"))])
+    description = models.CharField("referente a (opcional)", max_length=120, blank=True,
+                                   help_text="Aparece para o cliente. Ex.: restante do transfer, cadeirinha extra.")
+    status = models.CharField("situação", max_length=12, choices=Status.choices, default=Status.WAITING,
+                              db_index=True)
+    mp_preference_id = models.CharField(max_length=80, blank=True, editable=False)
+    mp_init_point = models.URLField(max_length=500, blank=True, editable=False)
+    mp_payment_id = models.CharField(max_length=40, blank=True, editable=False)
+    paid_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, editable=False)
+    paid_at = models.DateTimeField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        verbose_name = "link de pagamento"
+        verbose_name_plural = "links de pagamento"
+
+    def __str__(self):
+        return f"{self.booking.reference} — R$ {self.amount}"
+
+    @property
+    def is_paid(self):
+        return self.status == self.Status.PAID
+
+    @property
+    def is_open(self):
+        return self.status in (self.Status.WAITING, self.Status.IN_PROCESS)
+
+    @property
+    def external_reference(self):
+        return f"pay:{self.token}"

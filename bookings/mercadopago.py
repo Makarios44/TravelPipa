@@ -16,6 +16,7 @@ import urllib.request
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
@@ -163,10 +164,87 @@ def create_preference(booking, return_url, notification_url):
     return link
 
 
-def sync_payment(payment_id, expected_booking=None):
+def create_link_preference(link, return_url, notification_url):
+    """Checkout Pro preference (Pix only) for a payment link; stores the Mercado Pago link on it."""
+    booking = link.booking
+    title = booking.experience.title_pt if booking.experience else booking.experience_title
+    first_name = (booking.full_name.split() or [""])[0]
+    body = {
+        "items": [{
+            "id": f"{booking.reference}-{link.pk}",
+            "title": (link.description or f"Pagamento — {title}")[:250],
+            "description": f"Reserva {booking.reference} — TravelPipa",
+            "quantity": 1,
+            "currency_id": "BRL",
+            "unit_price": float(link.amount),
+        }],
+        "payer": {"email": booking.email, "name": first_name} if booking.email else {"name": first_name},
+        "external_reference": link.external_reference,
+        "back_urls": {"success": return_url, "failure": return_url, "pending": return_url},
+        "notification_url": notification_url,
+        "statement_descriptor": "TRAVELPIPA",
+        "metadata": {"booking": booking.reference, "payment_link": str(link.token)},
+        "payment_methods": {
+            "excluded_payment_types": [{"id": kind} for kind in PIX_ONLY_EXCLUDED_TYPES],
+            "installments": 1,
+        },
+    }
+    if return_url.startswith("https://"):
+        body["auto_return"] = "approved"
+    data = _call("POST", "/checkout/preferences", body, idempotency_key=f"{link.token}-{link.amount}")
+    test_mode = settings.MERCADOPAGO_ACCESS_TOKEN.startswith("TEST-")
+    url = (data.get("sandbox_init_point") if test_mode else None) or data.get("init_point") or ""
+    if not url:
+        raise MercadoPagoError("Mercado Pago did not return a payment link")
+    link.mp_preference_id = str(data.get("id") or "")[:80]
+    link.mp_init_point = url
+    link.save(update_fields=["mp_preference_id", "mp_init_point"])
+    return url
+
+
+def _sync_link(payment_id, data, token, expected_link=None):
+    """Updates a payment link from Mercado Pago's own data. Returns (link, newly_paid)."""
+    from .models import PaymentLink
+
+    with transaction.atomic():
+        try:
+            link = PaymentLink.objects.select_for_update().select_related("booking").filter(token=token).first()
+        except (ValueError, ValidationError):
+            link = None
+        if link is None:
+            logger.warning("Mercado Pago payment %s has no matching payment link (%r)", payment_id, token)
+            return None, False
+        if expected_link is not None and link.pk != expected_link.pk:
+            logger.warning("Payment %s belongs to another payment link; ignored", payment_id)
+            return None, False
+        status = STATUS_MAP.get(data.get("status"), "")
+        if status == "rejected" or status == "cancelled":
+            status = "waiting"  # the customer can try again; the team cancels links in the panel
+        amount = Decimal(str(data.get("transaction_amount") or "0"))
+        if status == "paid" and (data.get("currency_id") != "BRL" or amount < link.amount):
+            logger.error("Payment %s for link %s does not cover the amount (%s %s); not marked as paid",
+                         payment_id, link.pk, amount, data.get("currency_id"))
+            status = "in_process"
+        if not status:
+            return link, False
+        if link.status == "paid" and status not in ("paid", "refunded"):
+            return link, False
+        if link.status == "cancelled" and status != "paid":
+            return link, False
+        newly_paid = status == "paid" and link.status != "paid"
+        link.status = status
+        link.mp_payment_id = payment_id
+        if status == "paid":
+            link.paid_amount = amount
+            link.paid_at = link.paid_at or timezone.now()
+        link.save(update_fields=["status", "mp_payment_id", "paid_amount", "paid_at"])
+    return link, newly_paid
+
+
+def sync_payment(payment_id, expected_booking=None, expected_link=None):
     """
-    Asks Mercado Pago about this payment and updates the booking it belongs to.
-    Returns (booking, newly_paid). Raises MercadoPagoError if Mercado Pago can't be reached.
+    Asks Mercado Pago about this payment and updates the booking deposit (or the payment link) it belongs to.
+    Returns (booking or payment link, newly_paid). Raises MercadoPagoError if Mercado Pago can't be reached.
     """
     from .models import BookingRequest
 
@@ -175,8 +253,17 @@ def sync_payment(payment_id, expected_booking=None):
         return None, False
     data = _call("GET", f"/v1/payments/{payment_id}")
     reference = str(data.get("external_reference") or "")
+    if reference.startswith("pay:"):
+        if expected_booking is not None:
+            return None, False
+        return _sync_link(payment_id, data, reference[4:], expected_link)
+    if expected_link is not None:
+        return None, False
     with transaction.atomic():
-        booking = BookingRequest.objects.select_for_update().filter(uuid=reference).first() if reference else None
+        try:
+            booking = BookingRequest.objects.select_for_update().filter(uuid=reference).first() if reference else None
+        except (ValueError, ValidationError):
+            booking = None
         if booking is None:
             logger.warning("Mercado Pago payment %s has no matching booking (%r)", payment_id, reference)
             return None, False

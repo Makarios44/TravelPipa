@@ -1,0 +1,55 @@
+{% load static %}<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ t.title }} {{ booking.reference }} | TravelPipa</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/voucher.css' %}">
+</head>
+<body>
+<main class="voucher pay-page">
+  <header class="v-head">
+    <div class="v-brand">Travel<span>Pipa</span></div>
+    <div class="v-title"><h1>{{ t.title }}</h1><p>{{ t.booking }} <strong>{{ booking.reference }}</strong></p></div>
+  </header>
+
+  {% if link.is_paid %}
+    <section class="v-block pay-done">
+      <div class="pay-check" aria-hidden="true">✓</div>
+      <h2>{{ t.paid_title }}</h2>
+      <p>{{ paid_body }}</p>
+    </section>
+  {% endif %}
+
+  <section class="v-block">
+    <dl>
+      <div class="v-wide"><dt>{{ t.service }}</dt><dd>{{ title }}</dd></div>
+      {% if date %}<div><dt>{{ t.date }}</dt><dd>{{ date }}</dd></div>{% endif %}
+      {% if link.description %}<div><dt>{{ t.for }}</dt><dd>{{ link.description }}</dd></div>{% endif %}
+    </dl>
+  </section>
+
+  {% if not link.is_paid %}
+    <section class="v-block v-money">
+      <dl><div class="v-due"><dt>{{ t.amount }}</dt><dd>{{ amount }}</dd></div></dl>
+    </section>
+
+    {% if link.status == "cancelled" or link.status == "refunded" %}
+      <p class="pay-notice">{{ t.cancelled }}</p>
+    {% else %}
+      {% if processing %}<p class="pay-notice">{{ t.processing }}</p>
+      {% elif failed %}<p class="pay-notice pay-warn">{{ t.retry }}</p>{% endif %}
+      {% if pay_url %}
+        <p class="v-actions"><a class="pay-btn" href="{{ pay_url }}">{{ pay_label }} 🔒</a></p>
+        <p class="v-note">{{ t.secure }}</p>
+      {% elif error %}<p class="pay-notice pay-warn">{{ t.error }}</p>
+      {% elif not online %}<p class="pay-notice">{{ t.offline }}</p>{% endif %}
+    {% endif %}
+  {% endif %}
+
+  {% if help_url %}<p class="v-help"><a href="{{ help_url }}" target="_blank" rel="noopener">{{ t.help }}</a></p>{% endif %}
+</main>
+</body>
+</html>

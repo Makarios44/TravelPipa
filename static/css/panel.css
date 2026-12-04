@@ -247,3 +247,9 @@ a { text-underline-offset: .2em; }
 @media (max-width: 767px) { .expense-form { grid-template-columns: 1fr 1fr; } }
 .receipt-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-top: .6rem; border-top: 1px dashed #eee5d6; }
 .sent-link { display: flex; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-top: 1px solid #eee5d6; } .sent-link:first-of-type { border-top: 0; }
+.paylink-box { padding-top: .6rem; border-top: 1px dashed #eee5d6; }
+.paylink-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; padding: .4rem 0; border-bottom: 1px solid #f3ede3; }
+.paylink-amt { font-weight: 700; min-width: 5.5rem; }
+.paylink-desc { color: #5a6b75; flex: 1 1 8rem; }
+.paylink-actions { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.paylink-form { margin-top: .5rem; }

@@ -525,3 +525,144 @@ class BookingLinkTests(PanelTestCase):
         self.assertIsNone(link.deposit)  # 0 = nothing to pay online
         BookingLink.objects.filter(pk=link.pk).update(expires_on=timezone.localdate() - timezone.timedelta(days=1))
         self.assertContains(self.client.get(self.path(link)), "expired")
+
+
+MP_ON = override_settings(MERCADOPAGO_ACCESS_TOKEN="APP_USR-test-token", MERCADOPAGO_WEBHOOK_SECRET="")
+PREF = {"id": "pref-9", "init_point": "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=pref-9"}
+
+
+@MP_ON
+class PaymentLinkTests(PanelTestCase):
+    def setUp(self):
+        super().setUp()
+        self.as_transfer()
+        self.booking = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=timezone.localdate() + timezone.timedelta(days=5), people=2,
+            full_name="Ana Souza", phone="+55 84 99999-9999", service_language="pt-br", status="confirmed",
+            total_price=Decimal("460"), deposit_received=Decimal("50"))
+
+    def add(self, amount="200", description="restante do transfer"):
+        from bookings.models import PaymentLink
+        response = self.client.post(reverse("panel:payment_link_add", args=[self.booking.pk]),
+                                    {"amount": amount, "description": description}, follow=True)
+        return PaymentLink.objects.order_by("pk").last(), response
+
+    def mp_payment(self, link, status="approved", amount="200.00"):
+        return {"id": 555, "status": status, "transaction_amount": float(amount), "currency_id": "BRL",
+                "external_reference": link.external_reference}
+
+    def test_team_creates_a_link_and_sends_it(self):
+        from bookings import payment_link as payments
+        link, page = self.add("200,00")
+        self.assertEqual((link.amount, link.description, link.status), (Decimal("200"), "restante do transfer", "waiting"))
+        self.assertContains(page, "Link de pagamento de R$ 200,00 criado")
+        self.assertContains(page, "wa.me/5584999999999")
+        msg = payments.message(link)
+        self.assertIn("pagar R$ 200 (restante do transfer)", msg)
+        self.assertIn(f"/pagar/{link.token}/", msg)
+        # The amount field suggests what is still due (460 - 50).
+        self.assertContains(page, 'value="410,00"')
+
+    def test_invalid_amount_and_offline(self):
+        from bookings.models import PaymentLink
+        _, page = self.add("abc")
+        self.assertContains(page, "Digite o valor do link de pagamento")
+        with override_settings(MERCADOPAGO_ACCESS_TOKEN=""):
+            _, page = self.add("100")
+        self.assertContains(page, "não está configurado")
+        self.assertFalse(PaymentLink.objects.exists())
+
+    def test_customer_pays_and_the_balance_drops(self):
+        from unittest import mock
+
+        from bookings import mercadopago
+        link, _ = self.add()
+        page_url = reverse("payment", args=[link.token])
+        self.client.logout()
+        with mock.patch.object(mercadopago, "_call", return_value=PREF) as call:
+            page = self.client.get(page_url)
+            self.client.get(page_url)
+        self.assertEqual(call.call_count, 1)  # the Mercado Pago link is created once
+        body = call.call_args.args[2]
+        self.assertEqual(body["external_reference"], f"pay:{link.token}")
+        self.assertEqual(body["items"][0]["unit_price"], 200.0)
+        self.assertContains(page, "Pagar R$ 200 com Pix")
+        self.assertContains(page, PREF["init_point"])
+        # A smaller payment is not accepted as paid.
+        with mock.patch.object(mercadopago, "_call", return_value=self.mp_payment(link, amount="20")):
+            self.client.get(page_url + "?payment_id=555&status=approved")
+        link.refresh_from_db()
+        self.assertEqual(link.status, "in_process")
+        # Webhook: Mercado Pago confirms the payment.
+        with mock.patch.object(mercadopago, "_call", return_value=self.mp_payment(link)), \
+                mock.patch("core.telegram.send") as tg:
+            r = self.client.post(reverse("mercadopago_webhook"), data='{"type": "payment", "data": {"id": "555"}}',
+                                 content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Link de pagamento pago", tg.call_args.args[0])
+        link.refresh_from_db()
+        self.assertEqual((link.status, link.paid_amount), ("paid", Decimal("200")))
+        self.assertContains(self.client.get(page_url), "Pagamento recebido. Obrigado!")
+        # Deposit 50 + link 200: the driver collects 210 on the day; the deposit itself is unchanged.
+        b = BookingRequest.objects.get(pk=self.booking.pk)
+        self.assertEqual((b.deposit_paid, b.links_paid, b.client_paid, b.amount_due),
+                         (Decimal("50"), Decimal("200"), Decimal("250"), Decimal("210")))
+        # The booking deposit is untouched by a link payment.
+        self.assertEqual(b.payment_status, "")
+
+    def test_closing_counts_only_the_commission(self):
+        from bookings.models import PaymentLink
+        PaymentLink.objects.create(booking=self.booking, amount=Decimal("200"), status="paid",
+                                   paid_amount=Decimal("200"))
+        self.client.post(reverse("panel:booking_finance", args=[self.booking.pk]),
+                         {"action": "confirm", "earned": "100"})
+        b = BookingRequest.objects.get(pk=self.booking.pk)
+        # Commission 100 = what entered the till; the link money (200) belongs to the driver.
+        self.assertEqual((b.commission, b.cash_in, b.driver_amount), (Decimal("100"), Decimal("100"), Decimal("360")))
+
+    def test_link_payment_owed_to_driver(self):
+        from bookings.models import PaymentLink
+        self.tour.commission_fixed = Decimal("100")
+        self.tour.save()
+        PaymentLink.objects.create(booking=self.booking, amount=Decimal("410"), status="paid",
+                                   paid_amount=Decimal("410"))
+        b = BookingRequest.objects.get(pk=self.booking.pk)
+        # Customer paid everything to TravelPipa: nothing due on the day, the agency passes 360 to the driver.
+        self.assertEqual((b.amount_due, b.commission_to_complete), (Decimal("0"), Decimal("-360")))
+        page = self.client.get(reverse("panel:booking_detail", args=[b.pk]))
+        self.assertContains(page, "Você devolve ao motorista")
+        self.assertContains(page, "Pago pelo link")
+
+    def test_cancel_unpaid_only(self):
+        from bookings.models import PaymentLink
+        link, _ = self.add()
+        self.client.post(reverse("panel:payment_link_cancel", args=[link.pk]))
+        link.refresh_from_db()
+        self.assertEqual(link.status, "cancelled")
+        self.client.logout()
+        self.assertContains(self.client.get(reverse("payment", args=[link.token])), "foi cancelado")
+        paid = PaymentLink.objects.create(booking=self.booking, amount=Decimal("10"), status="paid")
+        self.client.force_login(self.staff)
+        self.client.post(reverse("panel:payment_link_cancel", args=[paid.pk]))
+        paid.refresh_from_db()
+        self.assertEqual(paid.status, "paid")
+
+    def test_unknown_or_foreign_references_are_ignored(self):
+        from unittest import mock
+
+        from bookings import mercadopago
+        link, _ = self.add()
+        bogus = {"id": 1, "status": "approved", "transaction_amount": 200.0, "currency_id": "BRL",
+                 "external_reference": "pay:not-a-uuid"}
+        with mock.patch.object(mercadopago, "_call", return_value=bogus):
+            self.assertEqual(mercadopago.sync_payment("1"), (None, False))
+        # A link payment never marks the booking deposit as paid on the deposit page.
+        with mock.patch.object(mercadopago, "_call", return_value=self.mp_payment(link)):
+            self.assertEqual(mercadopago.sync_payment("555", expected_booking=self.booking), (None, False))
+
+    def test_panel_requires_staff(self):
+        self.client.logout()
+        r = self.client.post(reverse("panel:payment_link_add", args=[self.booking.pk]), {"amount": "10"})
+        self.assertEqual(r.status_code, 302)
+        from bookings.models import PaymentLink
+        self.assertFalse(PaymentLink.objects.exists())

@@ -40,7 +40,7 @@ CLIENT = {
         "return": "Volta", "time": "Horário", "from": "Embarque", "to": "Destino", "flight": "Voo",
         "people": "Pessoas", "name": "Nome", "driver": "Motorista", "car": "Carro", "plate": "Placa",
         "driver_soon": "Você recebe o nome do motorista, a placa e as fotos até 12 horas antes da viagem.",
-        "total": "Valor total", "deposit": "Sinal pago", "due": "Restante a pagar no dia",
+        "total": "Valor total", "deposit": "Sinal pago", "paid_link": "Pago pelo link", "due": "Restante a pagar no dia",
         "due_how": "Pago direto ao motorista ou guia, por Pix ou dinheiro.",
         "paid_full": "Tudo pago.", "help": "Dúvidas ou imprevistos? Fale com a gente",
         "print": "Imprimir / salvar em PDF", "datefmt": "%d/%m/%Y", "round": "ida e volta",
@@ -55,7 +55,7 @@ CLIENT = {
         "return": "Return", "time": "Time", "from": "Pick-up", "to": "Destination", "flight": "Flight",
         "people": "People", "name": "Name", "driver": "Driver", "car": "Car", "plate": "Plate",
         "driver_soon": "You will receive the driver's name, the plate and photos up to 12 hours before the trip.",
-        "total": "Total price", "deposit": "Deposit paid", "due": "Left to pay on the day",
+        "total": "Total price", "deposit": "Deposit paid", "paid_link": "Paid online", "due": "Left to pay on the day",
         "due_how": "Paid directly to the driver or guide, by Pix or in cash.",
         "paid_full": "Fully paid.", "help": "Questions or last-minute changes? Talk to us",
         "print": "Print / save as PDF", "datefmt": "%m/%d/%Y", "round": "round trip",
@@ -70,7 +70,7 @@ CLIENT = {
         "return": "Vuelta", "time": "Hora", "from": "Recogida", "to": "Destino", "flight": "Vuelo",
         "people": "Personas", "name": "Nombre", "driver": "Conductor", "car": "Coche", "plate": "Matrícula",
         "driver_soon": "Recibirás el nombre del conductor, la matrícula y las fotos hasta 12 horas antes del viaje.",
-        "total": "Precio total", "deposit": "Seña pagada", "due": "Resta pagar el día del viaje",
+        "total": "Precio total", "deposit": "Seña pagada", "paid_link": "Pagado por el enlace", "due": "Resta pagar el día del viaje",
         "due_how": "Se paga directamente al conductor o guía, con Pix o en efectivo.",
         "paid_full": "Todo pagado.", "help": "¿Dudas o imprevistos? Escríbenos",
         "print": "Imprimir / guardar en PDF", "datefmt": "%d/%m/%Y", "round": "ida y vuelta",
@@ -184,6 +184,8 @@ def _money_rows(booking, leg, lang, t, driver=False):
         return rows
     rows += [(t["total"], _brl(booking.total_price, lang), False),
              ("Sinal já pago" if driver else t["deposit"], "− " + _brl(booking.deposit_paid, lang), False)]
+    if booking.links_paid:
+        rows.append(("Pago pelo link" if driver else t["paid_link"], "− " + _brl(booking.links_paid, lang), False))
     if leg.kind == "ida" and booking.return_collect:
         rows.append(("Cobrar do cliente na ida" if driver else t["due_outbound"], _brl(leg.collect, lang), True))
         if not driver:

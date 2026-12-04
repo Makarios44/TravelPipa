@@ -37,10 +37,11 @@
       <dl class="voucher-sum mt-3 mb-2">
         <div><dt>Venda</dt><dd>R$ {{ s.total_price|floatformat:"2g" }}</dd></div>
         <div><dt>Sinal já recebido</dt><dd>− R$ {{ s.deposit_paid|floatformat:"2g" }}</dd></div>
+        {% if s.links_paid %}<div><dt>Pago pelo link</dt><dd>− R$ {{ s.links_paid|floatformat:"2g" }}</dd></div>{% endif %}
         <div class="due"><dt>{{ s.staff_word|capfirst }} cobra do cliente no dia</dt><dd>R$ {{ s.amount_due|floatformat:"2g" }}</dd></div>
         {% if s.commission is not None %}
           <div class="mt-2"><dt>Sua comissão</dt><dd>R$ {{ s.commission|floatformat:"2g" }}</dd></div>
-          <div><dt>Já ficou com você (sinal)</dt><dd>R$ {{ s.deposit_paid|floatformat:"2g" }}</dd></div>
+          <div><dt>Já ficou com você ({% if s.links_paid %}sinal + links{% else %}sinal{% endif %})</dt><dd>R$ {{ s.client_paid|floatformat:"2g" }}</dd></div>
           {% if s.commission_received_at %}
             <div class="due"><dt>Recebido do {{ s.staff_word }}</dt><dd>R$ {{ s.commission_received|floatformat:"2g" }}</dd></div>
           {% elif s.commission_to_complete < 0 %}
@@ -70,6 +71,38 @@
         </form>
       {% endif %}
     {% endif %}
+    <div class="paylink-box mt-3">
+      <span class="small fw-semibold"><i class="bi bi-link-45deg"></i> Links de pagamento</span>
+      {% for p in s.pay_links %}
+        <div class="paylink-row">
+          <span class="paylink-amt">R$ {{ p.obj.amount|floatformat:"2g" }}</span>
+          <span class="small paylink-desc">{{ p.obj.description|default:"—" }}</span>
+          {% if p.obj.is_paid %}<span class="badge text-bg-success"><i class="bi bi-check2"></i> pago {{ p.obj.paid_at|date:"d/m" }}</span>
+          {% elif p.obj.status == "in_process" %}<span class="badge text-bg-warning">em análise</span>
+          {% elif p.obj.status == "refunded" %}<span class="badge text-bg-secondary">devolvido</span>
+          {% else %}<span class="badge text-bg-light border">aguardando</span>{% endif %}
+          <span class="paylink-actions">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ p.url }}" target="_blank" rel="noopener">Abrir</a>
+            <input class="visually-hidden" id="paylink-{{ p.obj.pk }}" value="{{ p.url }}" readonly tabindex="-1" aria-hidden="true">
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-copy="#paylink-{{ p.obj.pk }}"><i class="bi bi-clipboard"></i> Copiar</button>
+            {% if not p.obj.is_paid %}
+              <a class="btn btn-sm btn-outline-success" href="{{ p.whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+              <form method="post" action="{% url 'panel:payment_link_cancel' p.obj.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="back" value="{{ booking.pk }}"><button class="btn btn-sm btn-link text-danger" type="submit">Cancelar</button></form>
+            {% endif %}
+          </span>
+        </div>
+      {% endfor %}
+      <form method="post" action="{% url 'panel:payment_link_add' s.pk %}" class="paylink-form">{% csrf_token %}
+        <input type="hidden" name="back" value="{{ booking.pk }}">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text">R$</span>
+          <input class="form-control" name="amount" inputmode="decimal" placeholder="Valor" required style="max-width:7rem"{% if s.amount_due %} value="{{ s.amount_due|floatformat:'2' }}"{% endif %}>
+          <input class="form-control" name="description" maxlength="120" placeholder="Referente a (opcional) — ex.: restante do transfer">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Gerar link</button>
+        </div>
+        <div class="form-text">O cliente paga por Pix no Mercado Pago. Quando for pago, aparece aqui e desconta do valor cobrado no dia.</div>
+      </form>
+    </div>
     <div class="receipt-row mt-3">
       <span class="small fw-semibold"><i class="bi bi-receipt"></i> Recibo do sinal</span>
       {% if s.receipt_url %}

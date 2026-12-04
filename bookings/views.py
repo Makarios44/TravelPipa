@@ -23,9 +23,10 @@ from tours.models import Experience
 
 from . import mercadopago, voucher as vouchers
 from .forms import BookingRequestForm
-from .models import BookingRequest
+from .models import BookingRequest, PaymentLink
 from .voucher import _brl
-from .notifications import absolute, notify_deposit_paid, notify_new_booking, notify_new_review
+from .notifications import (absolute, notify_deposit_paid, notify_link_paid, notify_new_booking,
+                            notify_new_review)
 
 SESSION_KEY = "last_booking_reference"
 
@@ -252,12 +253,56 @@ def mercadopago_webhook(request):
     if not mercadopago.valid_signature(request, request.GET.get("data.id") or data_id):
         return HttpResponse(status=401)
     try:
-        booking, newly_paid = mercadopago.sync_payment(data_id)
+        paid_for, newly_paid = mercadopago.sync_payment(data_id)
     except mercadopago.MercadoPagoError:
         return HttpResponse(status=502)  # Mercado Pago tries again later
     if newly_paid:
-        notify_deposit_paid(request, booking)
+        if isinstance(paid_for, PaymentLink):
+            notify_link_paid(request, paid_for)
+        else:
+            notify_deposit_paid(request, paid_for)
     return HttpResponse(status=200)
+
+
+@never_cache
+def payment(request, token):
+    """A payment link sent by the team: the customer pays the amount by Pix on Mercado Pago."""
+    from . import payment_link as payments
+    link = get_object_or_404(PaymentLink.objects.select_related("booking__experience__category"), token=token)
+    payment_id = request.GET.get("payment_id") or request.GET.get("collection_id")
+    if payment_id and mercadopago.configured() and not link.is_paid:
+        try:
+            newly_paid = mercadopago.sync_payment(payment_id, expected_link=link)[1]
+        except mercadopago.MercadoPagoError:
+            newly_paid = False
+        link.refresh_from_db()
+        if newly_paid:
+            notify_link_paid(request, link)
+
+    pay_url, error = "", False
+    if link.is_open and mercadopago.configured():
+        pay_url = link.mp_init_point
+        if not pay_url:
+            try:
+                pay_url = mercadopago.create_link_preference(
+                    link, absolute(request, reverse("payment", args=[link.token])),
+                    absolute(request, reverse("mercadopago_webhook")))
+            except mercadopago.MercadoPagoError:
+                error = True
+    ctx = payments.context(link)
+    t = ctx["t"]
+    returned = request.GET.get("status") or request.GET.get("collection_status") or ""
+    ctx.update({
+        "pay_url": pay_url, "error": error, "online": mercadopago.configured(),
+        "processing": link.status == PaymentLink.Status.IN_PROCESS or returned in ("pending", "in_process"),
+        "failed": returned in ("rejected", "failure", "null") and link.is_open,
+        "help_url": whatsapp_link(SiteSettings.load(), t["help_msg"].format(ref=link.booking.reference)),
+    })
+    response = render(request, "bookings/payment.html", ctx)
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Cache-Control"] = "private, no-store"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def _voucher_response(request, booking, context):
