@@ -288,7 +288,11 @@ def sync_payment(payment_id, expected_booking=None, expected_link=None):
         if status == "paid":
             booking.paid_amount = amount
             booking.paid_at = booking.paid_at or timezone.now()
-        booking.save(update_fields=["payment_status", "mp_payment_id", "paid_amount", "paid_at", "updated_at"])
+        fields = ["payment_status", "mp_payment_id", "paid_amount", "paid_at", "updated_at"]
+        if newly_paid and booking.status in (BookingRequest.Status.PENDING, BookingRequest.Status.CONTACTED):
+            booking.status = BookingRequest.Status.CONFIRMED  # deposit paid = the date is secured
+            fields.append("status")
+        booking.save(update_fields=fields)
     return booking, newly_paid
 
 

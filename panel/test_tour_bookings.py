@@ -666,3 +666,14 @@ class PaymentLinkTests(PanelTestCase):
         self.assertEqual(r.status_code, 302)
         from bookings.models import PaymentLink
         self.assertFalse(PaymentLink.objects.exists())
+
+
+class ConcludeContactedTests(PanelTestCase):
+    def test_a_contacted_booking_can_be_concluded(self):
+        b = BookingRequest.objects.create(experience=self.tour, preferred_date=timezone.localdate(), people=2,
+                                          full_name="Matheus", phone="1", status="contacted")
+        page = self.client.get(reverse("panel:booking_detail", args=[b.pk]))
+        self.assertContains(page, reverse("panel:trip_leg", args=[b.pk, "unica"]))
+        self.client.post(reverse("panel:trip_leg", args=[b.pk, "unica"]))
+        b.refresh_from_db()
+        self.assertEqual(b.status, "done")

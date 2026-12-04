@@ -119,6 +119,7 @@ class DepositTests(BaseTestCase):
         booking.refresh_from_db()
         self.assertEqual((booking.payment_status, booking.paid_amount, booking.mp_payment_id),
                          ("paid", Decimal("46.00"), "987654321"))
+        self.assertEqual(booking.status, "confirmed")  # deposit paid: the booking is confirmed
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Sinal pago", mail.outbox[0].subject)
         # Same notification again: no second e-mail.

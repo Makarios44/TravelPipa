@@ -88,7 +88,7 @@
       <button class="btn btn-primary w-100" type="submit"><i class="bi bi-check-lg"></i> Salvar atendimento</button>
     </form>
 
-    {% if booking.status == "confirmed" or booking.status == "done" %}
+    {% if booking.status != "cancelled" and booking.status != "rejected" %}
       <div class="card-p mt-3" id="trechos">
         <h2><i class="bi bi-signpost-split"></i> {% if legs|length > 1 %}Ida e volta{% else %}Viagem{% endif %}</h2>
         {% for leg in legs %}
