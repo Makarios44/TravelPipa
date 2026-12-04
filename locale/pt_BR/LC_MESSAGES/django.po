@@ -2854,3 +2854,6 @@ msgid ""
 msgstr ""
 "O restante é pago no dia, direto ao motorista ou guia, por Pix ou em "
 "dinheiro."
+
+msgid "book/link/<uuid:token>/"
+msgstr "reservar/link/<uuid:token>/"

@@ -2860,3 +2860,6 @@ msgid ""
 msgstr ""
 "El resto se paga el día del viaje, directamente al conductor o guía, con Pix"
 " o en efectivo."
+
+msgid "book/link/<uuid:token>/"
+msgstr "reservar/enlace/<uuid:token>/"

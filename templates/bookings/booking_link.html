@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ t.title }} | TravelPipa{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block alternates %}{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:720px">
+    <div class="form-card">
+      <h1 class="h2 mb-2">{{ t.title }}</h1>
+      {% if link.is_used %}
+        <div class="notice mb-3"><i class="bi bi-check2-circle" aria-hidden="true"></i><div>{{ t.used }} <strong>{{ link.booking.reference }}</strong></div></div>
+        {% if link.booking.deposit_amount %}<a class="btn btn-primary" href="{{ deposit_page }}">{{ t.see_deposit }}</a>{% endif %}
+      {% elif link.is_expired %}
+        <div class="notice mb-3"><i class="bi bi-clock-history" aria-hidden="true"></i><div>{{ t.expired }}</div></div>
+        <a class="btn btn-primary" href="{{ whatsapp_url }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+      {% else %}
+        <p class="text-muted-tp">{{ t.intro }}</p>
+        {% if link.message %}<div class="notice mb-3"><i class="bi bi-chat-dots" aria-hidden="true"></i><div>{{ link.message }}</div></div>{% endif %}
+
+        <div class="link-summary mb-4">
+          <dl>
+            <div class="wide"><dt>{{ t.service }}</dt><dd>{{ title }}</dd></div>
+            <div><dt>{{ t.date }}</dt><dd>{{ date }}{% if link.pickup_time %} · {{ link.pickup_time|time:"H:i" }}{% endif %}</dd></div>
+            {% if return_date %}<div><dt>{{ t.return }}</dt><dd>{{ return_date }}{% if link.return_time %} · {{ link.return_time|time:"H:i" }}{% endif %}</dd></div>{% endif %}
+            <div><dt>{{ t.people }}</dt><dd>{{ link.people }}{% if link.children_ages %} ({{ t.children }}: {{ link.children_ages }}){% endif %}{% if link.with_transport %} · {{ t.with_transport }}{% endif %}</dd></div>
+          </dl>
+          <dl class="money">
+            <div><dt>{{ t.total }}</dt><dd>{{ total }}</dd></div>
+            {% if deposit %}
+              <div class="pay"><dt>{{ t.deposit }}</dt><dd>{{ deposit }}</dd></div>
+              <div><dt>{{ t.due }}</dt><dd>{{ due }}</dd></div>
+            {% endif %}
+          </dl>
+          {% if not deposit %}<p class="small text-muted-tp mb-0">{{ t.no_deposit }}</p>{% endif %}
+        </div>
+
+        <h2 class="h5">{{ t.your_details }}</h2>
+        <form method="post" novalidate>{% csrf_token %}
+          {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+          {% include "includes/form_field.html" with field=form.full_name %}
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">{% include "includes/form_field.html" with field=form.phone wrapper_class="mb-0" %}</div>
+            <div class="col-md-6">{% include "includes/form_field.html" with field=form.email wrapper_class="mb-0" %}</div>
+          </div>
+          {% include "includes/form_field.html" with field=form.pickup_place %}
+          {% if form.dropoff_place %}{% include "includes/form_field.html" with field=form.dropoff_place %}{% endif %}
+          {% if form.flight_number %}{% include "includes/form_field.html" with field=form.flight_number %}{% endif %}
+          {% include "includes/form_field.html" with field=form.notes %}
+          {% include "includes/consent_field.html" %}
+          <button class="btn btn-primary btn-lg w-100" type="submit">{% if deposit %}{{ t.submit_pay }}{% else %}{{ t.submit }}{% endif %}</button>
+          {% if deposit %}<p class="small text-muted-tp text-center mt-2 mb-0">{{ t.after }}</p>{% endif %}
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

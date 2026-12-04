@@ -1070,3 +1070,38 @@ def receipt_email(request, pk):
         messages.success(request, f"Recibo de {booking.reference} enviado para {booking.email}.")
     return redirect(reverse("panel:booking_detail", args=[request.POST.get("back") or pk]) + f"#svc-{pk}")
 
+
+@staff_required
+def booking_links(request):
+    """Links for bookings agreed on WhatsApp: the customer fills in their details and pays the deposit."""
+    from bookings import booking_link as links
+    from bookings.models import BookingLink
+    from .forms import BookingLinkForm
+    form = BookingLinkForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        link = form.save()
+        messages.success(request, "Link criado. Envie pelo WhatsApp ou copie.")
+        return redirect(reverse("panel:booking_links") + f"?novo={link.pk}#link-{link.pk}")
+    recent = list(BookingLink.objects.select_related("experience__category", "booking")[:30])
+    for link in recent:
+        link.url = links.url(link, request)
+        link.whatsapp = links.whatsapp_url(link, request)
+        link.message_text = links.message(link, request)
+    new_pk = request.GET.get("novo", "")
+    return panel_render(request, "panel/booking_links.html", {
+        "section": "bookings", "form": form, "links": recent,
+        "new": next((l for l in recent if str(l.pk) == new_pk), None)})
+
+
+@staff_required
+@require_POST
+def booking_link_delete(request, pk):
+    from bookings.models import BookingLink
+    link = get_object_or_404(BookingLink, pk=pk)
+    if link.is_used:
+        messages.error(request, "Este link já virou reserva: cancele a reserva, se for o caso.")
+    else:
+        link.delete()
+        messages.success(request, "Link apagado: ele não abre mais.")
+    return redirect("panel:booking_links")
+

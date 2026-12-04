@@ -352,3 +352,90 @@ class Expense(models.Model):
     def __str__(self):
         return f"{self.get_category_display()} {self.amount} ({self.date:%d/%m/%Y})"
 
+
+
+def _link_expiry():
+    return timezone.localdate() + timezone.timedelta(days=7)
+
+
+class BookingLink(models.Model):
+    """A booking already agreed on WhatsApp: the team sets service, date and price, sends the link, and the
+    customer fills in their details and pays the deposit. Used once; it becomes a confirmed booking."""
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    experience = models.ForeignKey("tours.Experience", verbose_name="experiência", null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name="booking_links")
+    experience_title = models.CharField("ou descreva o serviço", max_length=200, blank=True)
+    service_language = models.CharField("idioma do cliente", max_length=8,
+                                        choices=BookingRequest.Language.choices, default=BookingRequest.Language.PT)
+    source = models.CharField("origem", max_length=12, choices=BookingRequest.Source.choices,
+                              default=BookingRequest.Source.WHATSAPP)
+    preferred_date = models.DateField("data (ou da ida)")
+    pickup_time = models.TimeField("horário", null=True, blank=True)
+    round_trip = models.BooleanField("ida e volta", default=False)
+    return_date = models.DateField("data da volta", null=True, blank=True)
+    return_time = models.TimeField("horário da volta", null=True, blank=True)
+    people = models.PositiveSmallIntegerField("pessoas (total, com crianças)", default=2,
+                                              validators=[MinValueValidator(1), MaxValueValidator(60)])
+    children_ages = models.CharField("idades das crianças", max_length=60, blank=True)
+    with_transport = models.BooleanField("buscando no hotel", default=False)
+    total_price = models.DecimalField("valor total combinado (R$)", max_digits=10, decimal_places=2)
+    deposit_amount = models.DecimalField(
+        "sinal a pagar agora (R$)", max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Vazio = sua comissão no serviço (ou 10% se não tiver comissão). 0 = sem pagamento online.")
+    full_name = models.CharField("nome do cliente (opcional)", max_length=120, blank=True)
+    phone = models.CharField("WhatsApp do cliente (opcional)", max_length=40, blank=True,
+                             help_text="Para abrir a conversa com o link já escrito.")
+    message = models.CharField("recado para o cliente (opcional)", max_length=300, blank=True)
+    expires_on = models.DateField("válido até", default=_link_expiry)
+    booking = models.OneToOneField(BookingRequest, verbose_name="reserva criada", null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name="link")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "link de reserva"
+        verbose_name_plural = "links de reserva"
+
+    def __str__(self):
+        return f"{self.title} {self.preferred_date:%d/%m/%Y}"
+
+    @property
+    def title(self):
+        if self.experience_id:
+            return self.experience.title_pt or self.experience.title_en
+        return self.experience_title
+
+    @property
+    def is_transfer(self):
+        if self.experience_id:
+            return self.experience.is_transfer
+        title = self.experience_title.lower()
+        return self.round_trip or "transfer" in title or "traslado" in title
+
+    @property
+    def is_used(self):
+        return self.booking_id is not None
+
+    @property
+    def is_expired(self):
+        return not self.is_used and timezone.localdate() > self.expires_on
+
+    @property
+    def deposit(self):
+        """What the customer pays now: the typed amount, else the commission rule, else 10%."""
+        if self.deposit_amount is not None:
+            return self.deposit_amount or None
+        from .mercadopago import deposit_for
+        return deposit_for(self.total_price, self.experience, self.people, self.round_trip)
+
+    @property
+    def amount_due(self):
+        return max(self.total_price - (self.deposit or 0), 0)
+
+    @property
+    def phone_digits(self):
+        digits = "".join(ch for ch in self.phone if ch.isdigit())
+        if len(digits) in (10, 11):
+            digits = "55" + digits
+        return digits

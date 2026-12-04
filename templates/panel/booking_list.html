@@ -2,6 +2,7 @@
 {% block title %}Reservas{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Reservas</h1><p class="sub">Pedidos do site e reservas cadastradas pela equipe (WhatsApp, Instagram, indicação).</p></div>
+  <a class="btn btn-outline-primary me-1" href="{% url 'panel:booking_links' %}"><i class="bi bi-link-45deg"></i> Link de reserva</a>
   <a class="btn btn-primary" href="{% url 'panel:booking_create' %}"><i class="bi bi-plus-lg"></i> Nova reserva</a></div>
 <form class="search-row" method="get">
   <input type="hidden" name="status" value="{{ status }}"><input type="hidden" name="tipo" value="{{ kind }}">

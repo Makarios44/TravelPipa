@@ -2,7 +2,7 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 
-from bookings.models import BookingRequest
+from bookings.models import BookingLink, BookingRequest
 from core.i18n import SUFFIXES
 from core.images import ALLOWED_EXTENSIONS, MAX_UPLOAD_MB, optimize_image_field
 from core.models import SiteSettings, Testimonial
@@ -478,3 +478,50 @@ class SiteSettingsForm(PanelFormMixin, forms.ModelForm):
     def text_tabs(self):
         return [{"code": code, "label": label, "fields": self.lang_fields(SETTINGS_TEXT_BASES, code),
                  "legal": self.lang_fields(SETTINGS_LEGAL_BASES, code)} for code, label in LANG_TABS]
+
+
+class BookingLinkForm(PanelFormMixin, forms.ModelForm):
+    """A booking agreed on WhatsApp: service, date and price; the customer fills in the rest from the link."""
+
+    class Meta:
+        model = BookingLink
+        fields = ["experience", "experience_title", "service_language", "source", "preferred_date", "pickup_time",
+                  "round_trip", "return_date", "return_time", "people", "children_ages", "with_transport",
+                  "total_price", "deposit_amount", "full_name", "phone", "message", "expires_on"]
+        widgets = {"preferred_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "return_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "expires_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "pickup_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+                   "return_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["experience"].queryset = Experience.objects.select_related("category").order_by(
+            "category__order", "order")
+        self.fields["experience"].empty_label = "— outro serviço —"
+        self.fields["experience"].label_from_instance = lambda e: e.title_pt or e.title_en
+        self.fields["experience"].required = False
+        self.fields["children_ages"].help_text = "Ex.: 4, 10. Só para mostrar ao cliente; o valor é o que você digitar."
+
+    def clean_children_ages(self):
+        from tours.pricing import parse_ages
+        try:
+            return ", ".join(str(a) for a in parse_ages(self.cleaned_data.get("children_ages")))
+        except ValueError:
+            raise forms.ValidationError("Use só as idades (0 a 17), separadas por vírgula. Ex.: 4, 10")
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("experience") and not (data.get("experience_title") or "").strip():
+            self.add_error("experience", "Escolha a experiência ou descreva o serviço.")
+        exp = data.get("experience")
+        if exp and not exp.is_transfer:
+            data["round_trip"] = False
+        if data.get("round_trip") and not data.get("return_date"):
+            self.add_error("return_date", "Informe a data da volta.")
+        total, deposit = data.get("total_price"), data.get("deposit_amount")
+        if total is not None and total <= 0:
+            self.add_error("total_price", "Digite o valor combinado.")
+        if total is not None and deposit is not None and deposit > total:
+            self.add_error("deposit_amount", "O sinal não pode ser maior que o valor total.")
+        return data

@@ -246,3 +246,4 @@ a { text-underline-offset: .2em; }
 .expense-form { display: grid; grid-template-columns: 1.2fr 1fr 2fr 1fr auto; gap: .4rem; }
 @media (max-width: 767px) { .expense-form { grid-template-columns: 1fr 1fr; } }
 .receipt-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-top: .6rem; border-top: 1px dashed #eee5d6; }
+.sent-link { display: flex; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-top: 1px solid #eee5d6; } .sent-link:first-of-type { border-top: 0; }

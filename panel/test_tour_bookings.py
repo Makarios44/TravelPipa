@@ -410,3 +410,59 @@ class ReceiptTests(ClientServicesTests):
         self.assertEqual(self.client.get(reverse("receipt", args=[self.main.uuid])).status_code, 404)
         self.assertContains(self.client.get(reverse("panel:booking_detail", args=[self.main.pk])),
                             "configure RECEIPT_NAME")
+
+
+@override_settings(MERCADOPAGO_ACCESS_TOKEN="TEST-token", SITE_URL="https://travelpipa.com.br",
+                   NOTIFY_EMAILS=[], TELEGRAM_BOT_TOKEN="")
+class BookingLinkTests(PanelTestCase):
+    def make_link(self, **extra):
+        self.tour.commission_per_person = Decimal("50")
+        self.tour.save()
+        data = {"experience": self.tour.pk, "service_language": "en", "source": "whatsapp",
+                "preferred_date": (timezone.localdate() + timezone.timedelta(days=3)).isoformat(),
+                "pickup_time": "09:00", "people": "2", "total_price": "700", "full_name": "Ana Souza",
+                "phone": "(84) 98888-7777",
+                "expires_on": (timezone.localdate() + timezone.timedelta(days=7)).isoformat(), **extra}
+        response = self.client.post(reverse("panel:booking_links"), data, follow=True)
+        from bookings.models import BookingLink
+        return BookingLink.objects.order_by("pk").last(), response
+
+    def test_link_to_confirmed_booking_with_deposit(self):
+        from bookings import booking_link as links
+        link, page = self.make_link()
+        self.assertEqual(link.deposit, Decimal("100"))  # commission R$ 50 × 2
+        self.assertContains(page, "Link pronto")
+        self.assertIn("wa.me/5584988887777", page.content.decode())
+        self.assertIn("deposit by Pix", links.message(link))
+        url = links.url(link)
+        self.assertTrue(url.startswith("https://travelpipa.com.br/en/"))
+        path = url.replace("https://travelpipa.com.br", "")
+        customer = self.client.get(path)
+        self.assertContains(customer, "Confirm your booking")
+        self.assertContains(customer, "700")
+        self.assertNotContains(customer, "Flight number")  # a tour, not a transfer
+        response = self.client.post(path, {"full_name": "Ana Souza", "phone": "+55 84 98888-7777",
+                                           "email": "ana@example.com", "pickup_place": "Pousada Sol",
+                                           "notes": "", "consent": "on"})
+        b = BookingRequest.objects.get(full_name="Ana Souza")
+        self.assertRedirects(response, reverse("bookings:deposit", args=[b.uuid]), fetch_redirect_response=False)
+        self.assertEqual((b.status, b.total_price, b.deposit_amount, b.source, b.people),
+                         ("confirmed", Decimal("700"), Decimal("100"), "whatsapp", 2))
+        link.refresh_from_db()
+        self.assertEqual(link.booking, b)
+        # Used once: a second submit does not create another booking.
+        self.client.post(path, {"full_name": "Outro", "phone": "1", "pickup_place": "X", "consent": "on"})
+        self.assertEqual(BookingRequest.objects.filter(link__isnull=False).count(), 1)
+        self.assertContains(self.client.get(path), "already been confirmed")
+
+    def test_expired_and_validation(self):
+        link, page = self.make_link(deposit_amount="800")
+        self.assertContains(page, "O sinal não pode ser maior")
+        from bookings.models import BookingLink
+        self.assertEqual(BookingLink.objects.count(), 0)  # deposit bigger than total refused
+        link, _ = self.make_link(deposit_amount="0")
+        self.assertIsNone(link.deposit)  # 0 = nothing to pay online
+        BookingLink.objects.filter(pk=link.pk).update(expires_on=timezone.localdate() - timezone.timedelta(days=1))
+        from bookings import booking_link as links
+        path = links.url(link).replace("https://travelpipa.com.br", "")
+        self.assertContains(self.client.get(path), "expired")
