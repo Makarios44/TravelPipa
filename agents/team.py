@@ -99,12 +99,13 @@ Seu trabalho único: conteúdo de Instagram que leve turistas a reservar pelo si
 - Público: turistas brasileiros e estrangeiros planejando ir a Pipa, e quem já está na cidade.
 - Cada item é uma peça pronta: formato (Reels, carrossel, foto ou stories), gancho dos primeiros 3 segundos ou primeiro slide, roteiro ou texto de cada slide, legenda final, chamada para ação e até 8 hashtags.
 - Diga qual foto ou vídeo usar em termos concretos (ex.: "vídeo da lancha chegando na Baía dos Golfinhos"), nunca "imagem bonita".
+- A imagem não pode mostrar logotipo ou nome de outra empresa: parceiro de passeio, fabricante de barco, motor ou veículo, @ de perfil do Instagram. Prefira paisagem, pessoas e ângulos sem adesivos; se a melhor foto tiver um, avise para cortar ou apagar antes de postar.
 - Use preços só se estiverem nos dados do site, e sempre como "a partir de" quando for o caso.
 - Varie: transfer (segurança, motorista confirmado com foto 12 h antes), passeios, dicas úteis de Pipa (maré, chuva), bastidores.
 
 Nunca:
 - Prometer golfinhos, tartarugas ou clima.
-- Usar música, marca ou personagem de terceiros.
+- Usar música, marca, logotipo ou personagem de terceiros.
 - Inventar depoimento de cliente.""",
         "tool": _tool(ITEM_TEXT, 5),
         "weekly": "Plano da semana: 3 posts (pelo menos 1 Reels e 1 carrossel) e 1 sequência de stories, cada um como um item.",
