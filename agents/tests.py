@@ -213,6 +213,7 @@ class AgentPanelTests(TestCase):
         page = self.client.get(reverse("panel:agents"))
         self.assertContains(page, "Carrossel &lt;b&gt;")
         self.assertContains(page, "Agentes de IA")
+        self.assertContains(page, f'data-copy="#copy-{self.d.pk}"')
         self.client.post(reverse("panel:agents_decide", args=[self.d.pk]), {"action": "skip"})
         self.d.refresh_from_db()
         self.assertEqual(self.d.status, Delivery.Status.SKIPPED)

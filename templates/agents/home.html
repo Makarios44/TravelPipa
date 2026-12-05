@@ -78,7 +78,12 @@
         {% endfor %}
         {% endwith %}
       {% endif %}
-      {% if d.body %}<div class="mt-2 small" style="white-space:pre-wrap">{{ d.body }}</div>{% endif %}
+      {% if d.body %}<div class="mt-2 small" style="white-space:pre-wrap">{{ d.body }}</div>
+        {% if d.kind == 'text' %}
+          <textarea class="visually-hidden" id="copy-{{ d.pk }}" readonly tabindex="-1" aria-hidden="true">{{ d.body }}</textarea>
+          <button class="btn btn-sm btn-outline-secondary mt-2" type="button" data-copy="#copy-{{ d.pk }}"><i class="bi bi-clipboard"></i> Copiar</button>
+        {% endif %}
+      {% endif %}
       {% if d.feedback %}<div class="small mt-2"><i class="bi bi-pencil"></i> Ajuste pedido: {{ d.feedback }}</div>{% endif %}
 
       {% if d.is_pending %}
