@@ -18,6 +18,17 @@ if [ "${TELEGRAM_LOOP:-1}" != "0" ]; then
     done
   ) &
 fi
+# AI agents: weekly round (AGENTS_WEEKDAY at AGENTS_HOUR) and any queued request, every 10 minutes.
+# Each week runs once per agent (saved in the database). AGENTS_LOOP=0 turns it off.
+if [ "${AGENTS_LOOP:-1}" != "0" ] && [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+  (
+    sleep 90
+    while true; do
+      python manage.py agents_run || echo "AVISO: agents_run falhou (veja o erro acima)."
+      sleep "${AGENTS_LOOP_SECONDS:-600}"
+    done
+  ) &
+fi
 exec gunicorn config.wsgi:application \
   --bind "0.0.0.0:${PORT:-8000}" \
   --workers "${WEB_CONCURRENCY:-3}" \

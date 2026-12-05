@@ -25,6 +25,7 @@
       <a href="{{ u_book }}" class="{% if section == 'bookings' %}active{% endif %}"><i class="bi bi-calendar-check"></i>Reservas{% if nav_counts.bookings %}<span class="count">{{ nav_counts.bookings }}</span>{% endif %}</a>
       <a href="{{ u_trips }}" class="{% if section == 'trips' %}active{% endif %}"><i class="bi bi-car-front"></i>Viagens confirmadas{% if nav_counts.reminders %}<span class="count" title="Pendências dos próximos dias">{{ nav_counts.reminders }}</span>{% endif %}</a>
       <a href="{{ u_sales }}" class="{% if section == 'sales' %}active{% endif %}"><i class="bi bi-graph-up"></i>Vendas do mês</a>
+      <a href="{% url 'panel:agents' %}" class="{% if section == 'agents' %}active{% endif %}"><i class="bi bi-robot"></i>Agentes de IA{% if nav_counts.agents %}<span class="count" title="Entregas esperando sua decisão">{{ nav_counts.agents }}</span>{% endif %}</a>
       <a href="{{ u_exp }}" class="{% if section == 'experiences' %}active{% endif %}"><i class="bi bi-compass"></i>Passeios</a>
       <a href="{{ u_cat }}" class="{% if section == 'categories' %}active{% endif %}"><i class="bi bi-tags"></i>Categorias</a>
       <a href="{{ u_msg }}" class="{% if section == 'messages' %}active{% endif %}"><i class="bi bi-envelope"></i>Mensagens{% if nav_counts.messages %}<span class="count">{{ nav_counts.messages }}</span>{% endif %}</a>

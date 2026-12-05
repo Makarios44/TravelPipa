@@ -58,6 +58,11 @@ def staff_required(view):
     return wrapper
 
 
+def _agent_deliveries_waiting():
+    from agents.models import Delivery
+    return Delivery.objects.filter(status=Delivery.Status.PENDING).count()
+
+
 def panel_render(request, template, context=None, status=200):
     context = context or {}
     context.setdefault("site", SiteSettings.load())
@@ -66,6 +71,7 @@ def panel_render(request, template, context=None, status=200):
         "reminders": len(trips.reminders()),
         "messages": ContactMessage.objects.filter(handled=False).count(),
         "reviews": Testimonial.objects.awaiting_approval().count(),
+        "agents": _agent_deliveries_waiting(),
     }
     context["section"] = context.get("section", "")
     return render(request, template, context, status=status)

@@ -1,5 +1,7 @@
 from django.urls import path
 
+from agents import views as agent_views
+
 from . import views
 
 app_name = "panel"
@@ -53,4 +55,8 @@ urlpatterns = [
     path("depoimentos/<int:pk>/publicar/", views.testimonial_toggle, name="testimonial_toggle"),
 
     path("configuracoes/", views.site_settings, name="settings"),
+
+    path("agentes/", agent_views.agents_home, name="agents"),
+    path("agentes/pedir/", agent_views.agents_request, name="agents_request"),
+    path("agentes/<int:pk>/decidir/", agent_views.agents_decide, name="agents_decide"),
 ]

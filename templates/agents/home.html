@@ -1,0 +1,103 @@
+{% extends "panel/base.html" %}
+{% block title %}Agentes de IA{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Agentes de IA</h1>
+  <p class="sub">Eles trabalham, você decide: aprovar, pedir ajuste ou passar. Nada vai ao ar sem você.</p></div></div>
+
+{% if not configured %}
+  <div class="alert alert-warning small"><i class="bi bi-key"></i> Os agentes estão desligados: falta a variável <code>ANTHROPIC_API_KEY</code> no Railway.</div>
+{% endif %}
+
+<div class="sales-cards mb-3">
+  <div class="card-p sales-card"><div class="l">Esperando você</div><div class="v">{{ pending_count }}</div><small>entrega{{ pending_count|pluralize }} para decidir</small></div>
+  <div class="card-p sales-card"><div class="l">Gasto da IA no mês</div><div class="v">US$ {{ spent|floatformat:3 }}</div><small>teto US$ {{ limit|floatformat:2 }} · modelo {{ model }}</small></div>
+  <div class="card-p sales-card"><div class="l">Telegram</div><div class="v" style="font-size:1rem">{% if telegram_on and buttons_on %}com botões{% elif telegram_on %}só avisos{% else %}desligado{% endif %}</div>
+    <small>{% if telegram_on and not buttons_on %}configure TELEGRAM_WEBHOOK_SECRET para aprovar pelo celular{% elif not telegram_on %}TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID{% else %}aprove direto pelo celular{% endif %}</small></div>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for value, a in team %}
+    <div class="col-md-4">
+      <form class="card-p h-100 mb-0 d-flex flex-column gap-2" method="post" action="{% url 'panel:agents_request' %}">{% csrf_token %}
+        <input type="hidden" name="agent" value="{{ value }}">
+        <div class="fw-semibold"><i class="bi {{ a.icon }}"></i> {{ a.name }}</div>
+        <div class="muted small">{{ a.job }}</div>
+        <textarea class="form-control form-control-sm" name="request" rows="3" maxlength="3000" placeholder="Pedido (vazio = trabalho da semana)"></textarea>
+        <button class="btn btn-sm btn-primary mt-auto" type="submit" {% if not configured %}disabled{% endif %}><i class="bi bi-send"></i> Pedir</button>
+      </form>
+    </div>
+  {% endfor %}
+</div>
+
+{% if working %}
+  <div class="alert alert-info small"><span class="spinner-border spinner-border-sm"></span>
+    Trabalhando: {% for t in working %}{{ t.get_agent_display }}{% if t.revision_of %} (ajuste){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.
+    <a href="{{ request.get_full_path }}">Atualizar</a></div>
+{% endif %}
+{% for t in failed %}
+  <div class="alert alert-danger small"><i class="bi bi-exclamation-triangle"></i> {{ t.get_agent_display }} ({{ t.finished_at|date:"d/m H:i" }}): {{ t.error }}</div>
+{% endfor %}
+
+<div class="filters">
+  <a class="pill {% if show == 'pending' %}active{% endif %}" href="?show=pending">Esperando decisão</a>
+  {% for value, a in team %}<a class="pill {% if show == value %}active{% endif %}" href="?show={{ value }}">{{ a.name }}</a>{% endfor %}
+  <a class="pill {% if show == 'all' %}active{% endif %}" href="?show=all">Todas</a>
+</div>
+
+{% if page.object_list %}
+  <div class="row-list">
+  {% for d in page.object_list %}
+    <div class="card-p mb-0{% if not d.is_pending %} opacity-75{% endif %}" id="d{{ d.pk }}">
+      <div class="d-flex flex-wrap justify-content-between gap-2">
+        <div><span class="badge text-bg-light">{{ d.get_agent_display }}</span>
+          <strong class="ms-1">{{ d.title }}</strong>
+          <span class="muted small">· {{ d.created_at|date:"d/m H:i" }}{% if d.task.weekly %} · rodada semanal{% endif %}{% if d.task.revision_of_id %} · versão ajustada{% endif %}</span></div>
+        <span class="small {% if d.is_pending %}fw-semibold{% else %}muted{% endif %}">{{ d.get_status_display }}{% if d.decided_by %} · {{ d.decided_by }}{% endif %}{% if d.applied_at %} · aplicada no site{% endif %}</span>
+      </div>
+      {% if d.summary %}<div class="muted small mt-1">{{ d.summary }}</div>{% endif %}
+
+      {% if d.kind == 'seo_experience' %}
+        {% with exp=d.experience %}
+        <div class="small mt-2">Passeio: {% if exp %}<a href="{% url 'panel:experience_edit' exp.pk %}">{{ exp.title_pt|default:exp.title_en }}</a> · <a href="{{ exp.get_absolute_url }}" target="_blank" rel="noopener">ver no site</a>{% else %}(apagado){% endif %}</div>
+        {% endwith %}
+        <div class="table-responsive mt-2"><table class="table table-sm small mb-2">
+          <thead><tr><th>Campo</th><th>Antes</th><th>Depois</th></tr></thead>
+          <tbody>{% for label, old, new in d.seo_changes %}<tr><td class="text-nowrap">{{ label }}</td><td class="muted">{{ old|default:"(vazio)" }}</td><td>{{ new }} <span class="muted">({{ new|length }})</span></td></tr>{% endfor %}</tbody>
+        </table></div>
+      {% endif %}
+      {% if d.body %}<div class="mt-2 small" style="white-space:pre-wrap">{{ d.body }}</div>{% endif %}
+      {% if d.feedback %}<div class="small mt-2"><i class="bi bi-pencil"></i> Ajuste pedido: {{ d.feedback }}</div>{% endif %}
+
+      {% if d.is_pending %}
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-start">
+          <form method="post" action="{% url 'panel:agents_decide' d.pk %}" class="d-flex gap-2">{% csrf_token %}
+            <input type="hidden" name="back" value="{{ request.get_full_path }}">
+            <button class="btn btn-sm btn-success" name="action" value="approve" type="submit"><i class="bi bi-check2"></i> Aprovar{% if d.kind == 'seo_experience' %} e aplicar no site{% endif %}</button>
+            <button class="btn btn-sm btn-outline-secondary" name="action" value="skip" type="submit"><i class="bi bi-skip-forward"></i> Passar</button>
+          </form>
+          <form method="post" action="{% url 'panel:agents_decide' d.pk %}" class="input-group input-group-sm flex-grow-1" style="max-width:520px">{% csrf_token %}
+            <input type="hidden" name="back" value="{{ request.get_full_path }}">
+            <input type="hidden" name="action" value="changes">
+            <input class="form-control" name="feedback" maxlength="2000" required placeholder="O que mudar?" aria-label="O que mudar?">
+            <button class="btn btn-outline-primary" type="submit"><i class="bi bi-pencil"></i> Pedir ajuste</button>
+          </form>
+        </div>
+      {% elif d.status == 'approved' and d.kind == 'seo_experience' %}
+        <form class="mt-2" method="post" action="{% url 'panel:agents_decide' d.pk %}">{% csrf_token %}
+          <input type="hidden" name="back" value="{{ request.get_full_path }}">
+          <button class="btn btn-sm btn-outline-danger" name="action" value="undo" type="submit"><i class="bi bi-arrow-counterclockwise"></i> Desfazer no site</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  {% if page.has_other_pages %}
+    <nav class="mt-3 d-flex gap-2">
+      {% if page.has_previous %}<a class="btn btn-sm btn-outline-primary" href="?show={{ show }}&p={{ page.previous_page_number }}">Anteriores</a>{% endif %}
+      {% if page.has_next %}<a class="btn btn-sm btn-outline-primary" href="?show={{ show }}&p={{ page.next_page_number }}">Mais antigas</a>{% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="empty"><i class="bi bi-robot"></i>{% if show == 'pending' %}Nada esperando sua decisão.{% else %}Nenhuma entrega ainda.{% endif %}</div>
+{% endif %}
+{% endblock %}

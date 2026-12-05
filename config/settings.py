@@ -70,6 +70,18 @@ MERCADOPAGO_WEBHOOK_SECRET = os.environ.get("MERCADOPAGO_WEBHOOK_SECRET", "").st
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 # Deposit receipt issued by a person (no CNPJ yet): name and CPF only in the environment, never in the code.
+# Secret of the Telegram webhook (buttons of the AI agents). Empty = buttons off, alerts keep working.
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+
+# AI agents (agents/): Claude API. Empty key = agents off.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+AGENTS_MODEL = os.environ.get("AGENTS_MODEL", "claude-haiku-5-5").strip()
+# Hard monthly limit in US$: no call starts if it could pass it.
+AGENTS_MONTHLY_LIMIT_USD = os.environ.get("AGENTS_MONTHLY_LIMIT_USD", "5").strip()
+# Weekly round: every agent delivers once on this weekday (0 = Monday) from this hour on. 0 = off.
+AGENTS_WEEKLY = env_bool("AGENTS_WEEKLY", True)
+AGENTS_WEEKDAY = int(os.environ.get("AGENTS_WEEKDAY", "0"))
+AGENTS_HOUR = int(os.environ.get("AGENTS_HOUR", "8"))
 RECEIPT_NAME = os.environ.get("RECEIPT_NAME", "").strip()
 RECEIPT_CPF = os.environ.get("RECEIPT_CPF", "").strip()
 RECEIPT_CITY = os.environ.get("RECEIPT_CITY", "Natal/RN").strip()  # optional extra check
@@ -118,6 +130,7 @@ INSTALLED_APPS = [
     "tours.apps.ToursConfig",
     "bookings.apps.BookingsConfig",
     "panel.apps.PanelConfig",
+    "agents.apps.AgentsConfig",
 ]
 
 MIDDLEWARE = [

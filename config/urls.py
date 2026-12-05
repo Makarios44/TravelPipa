@@ -6,6 +6,7 @@ from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path, re_path
 from django.views.generic import RedirectView
 
+from agents import views as agent_views
 from bookings import views as booking_views
 from core import views as core_views
 from core.media_views import serve_media
@@ -28,6 +29,8 @@ urlpatterns = [
     path("healthz/", core_views.healthz, name="healthz"),
     # Mercado Pago payment notifications (no language prefix, no CSRF: Mercado Pago calls it).
     path("pagamentos/mercadopago/", booking_views.mercadopago_webhook, name="mercadopago_webhook"),
+    # Telegram buttons of the AI agents (checked by the secret header, no CSRF: Telegram calls it).
+    path("telegram/agentes/", agent_views.telegram_webhook, name="telegram_agents_webhook"),
     path("voucher/<uuid:token>/", booking_views.voucher, name="voucher"),
     path("recibo/<uuid:token>/", booking_views.receipt, name="receipt"),
     path("pagar/<uuid:token>/", booking_views.payment, name="payment"),
