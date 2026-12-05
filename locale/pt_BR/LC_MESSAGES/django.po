@@ -2857,3 +2857,41 @@ msgstr ""
 
 msgid "book/link/<uuid:token>/"
 msgstr "reservar/link/<uuid:token>/"
+
+msgid "Pipa travel guide: tips, tides and how to get there"
+msgstr "Guia de Pipa: dicas, marés e como chegar"
+
+msgid ""
+"Practical guides to Praia da Pipa written by a local agency: how to get from"
+" Natal airport, tides, beaches, tours and tips for your trip."
+msgstr ""
+"Guias práticos da Praia da Pipa feitos por uma agência local: como ir do "
+"aeroporto de Natal, marés, praias, passeios e dicas para a sua viagem."
+
+msgid "Pipa travel guide"
+msgstr "Guia de Pipa"
+
+msgid "Practical tips from our local team to plan your days in Pipa."
+msgstr "Dicas práticas da nossa equipe local para planejar seus dias em Pipa."
+
+msgid "Read the guide"
+msgstr "Ler o guia"
+
+msgid "Our first guides are coming soon."
+msgstr "Nossos primeiros guias chegam em breve."
+
+msgid "Updated on"
+msgstr "Atualizado em"
+
+msgid "Planning your trip to Pipa?"
+msgstr "Planejando sua viagem a Pipa?"
+
+msgid "Book your transfer or tour online, or talk to our team."
+msgstr ""
+"Reserve seu transfer ou passeio pelo site, ou fale com a nossa equipe."
+
+msgid "Experiences mentioned in this guide"
+msgstr "Passeios citados neste guia"
+
+msgid "More guides"
+msgstr "Mais guias"

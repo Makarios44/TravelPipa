@@ -63,6 +63,13 @@ def experiences(full=True):
     return "\n\n".join(out) or "(nenhum passeio publicado)"
 
 
+def articles():
+    from blog.models import Article
+    rows = [f"- {a.title_pt or a.title_en} ({'publicado' if a.published else 'fora do ar'}) — /blog/{a.slug}/"
+            for a in Article.objects.order_by("-created_at")[:60]]
+    return "\n".join(rows) or "(nenhum artigo ainda)"
+
+
 def google_profile():
     """Rating and the latest reviews, read live from Google (never stored by the site)."""
     from core.google_reviews import fetch_google_reviews

@@ -131,6 +131,7 @@ INSTALLED_APPS = [
     "bookings.apps.BookingsConfig",
     "panel.apps.PanelConfig",
     "agents.apps.AgentsConfig",
+    "blog.apps.BlogConfig",
 ]
 
 MIDDLEWARE = [

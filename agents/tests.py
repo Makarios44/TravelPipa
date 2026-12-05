@@ -116,9 +116,9 @@ class AgentRunTests(TestCase):
         monday = timezone.make_aware(datetime.datetime(2026, 12, 7, 9, 0))
         early = timezone.make_aware(datetime.datetime(2026, 12, 7, 7, 0))
         self.assertEqual(runner.weekly_round(early), [])
-        self.assertEqual(len(runner.weekly_round(monday)), 4)
+        self.assertEqual(len(runner.weekly_round(monday)), 5)
         self.assertEqual(runner.weekly_round(monday + datetime.timedelta(days=2)), [])
-        self.assertEqual(WeeklyRound.objects.count(), 4)
+        self.assertEqual(WeeklyRound.objects.count(), 5)
 
     def test_ads_agent_recounts_ad_copy(self):
         body = "Títulos:\n- Transfer Natal Pipa (19)\n- Transfer do Aeroporto de Natal até Pipa (30)\n" \
@@ -142,6 +142,50 @@ class AgentRunTests(TestCase):
         self.assertIn("Gasto lançado em Despesas > Google Ads: R$ 100,00", text)
         self.assertIn("Pedidos vindos do anúncio: 1 · vendidos: 1", text)
         self.assertNotIn("X Y", text)
+
+    def article(self, **over):
+        art = {f"{b}_{l}": f"{b} {l}" for b in ("title", "summary", "meta_title", "meta_description") for l in ("pt", "en", "es")}
+        art.update({f"body_{l}": f"## Como chegar\n\nTexto {l} com **dica**.\n\n- item um\n- item dois" for l in ("pt", "en", "es")})
+        art["title_en"] = "How to get from Natal airport to Pipa"
+        art["experience_ids"] = [self.exp.pk, 9999]
+        art.update(over)
+        return {"title": "Como chegar", "why": "busca alta", "body": "palavra-chave: transfer natal pipa", "article": art}
+
+    def test_blog_article_publishes_on_approval_and_can_be_unpublished(self):
+        from blog.models import Article
+        task, post = self.run_agent(Agent.BLOG, [self.article()])
+        self.assertEqual(post.call_args.args[0]["max_tokens"], 16000)
+        d = task.deliveries.get()
+        self.assertEqual(d.kind, Delivery.Kind.BLOG_ARTICLE)
+        self.assertEqual(d.data["experience_ids"], [self.exp.pk])
+        self.assertFalse(Article.objects.exists())  # nothing public before approval
+        decide.approve(d, "Makarios")
+        art = Article.objects.get()
+        self.assertTrue(art.published and art.by_agent)
+        self.assertEqual(art.slug, "how-to-get-from-natal-airport-to-pipa")
+        page = self.client.get("/pt-br/blog/" + art.slug + "/")
+        self.assertContains(page, "<h2>Como chegar</h2>", html=False)
+        self.assertContains(page, "<strong>dica</strong>", html=False)
+        self.assertContains(page, "Baía dos Golfinhos")  # related experience card
+        self.assertContains(self.client.get("/pt-br/blog/"), "title pt")
+        self.assertIn(art.slug, self.client.get("/sitemap.xml").content.decode())
+        decide.undo(d, "Makarios")
+        art.refresh_from_db()
+        self.assertFalse(art.published)
+        self.assertEqual(self.client.get("/pt-br/blog/" + art.slug + "/").status_code, 404)
+
+    def test_incomplete_article_is_not_publishable(self):
+        task, _ = self.run_agent(Agent.BLOG, [self.article(body_es="")])
+        d = task.deliveries.get()
+        self.assertEqual(d.kind, Delivery.Kind.TEXT)
+        self.assertIn("body_es", d.body)
+
+    def test_article_text_is_escaped(self):
+        from blog.templatetags.blog_text import render_article
+        html = render_article("## Olá <script>\n\nTexto <b>x</b> e **forte**")
+        self.assertNotIn("<script>", html)
+        self.assertIn("<h2>Olá &lt;script&gt;</h2>", html)
+        self.assertIn("<strong>forte</strong>", html)
 
     def test_api_error_fails_the_task(self):
         with mock.patch("agents.ai._post", side_effect=OSError("offline")):

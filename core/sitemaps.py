@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
+from blog.models import Article
 from tours.models import Experience
 
 
@@ -50,4 +51,28 @@ class ExperienceSitemap(I18nSitemap):
         return obj.updated_at
 
 
-SITEMAPS = {"pages": StaticPagesSitemap, "experiences": ExperienceSitemap}
+class ArticleSitemap(I18nSitemap):
+    changefreq = "monthly"
+    priority = 0.6
+
+    def items(self):
+        return Article.objects.published().order_by("pk")
+
+    def lastmod(self, obj):
+        return obj.updated_at
+
+
+class BlogIndexSitemap(I18nSitemap):
+    """The guide index only once there is something in it."""
+    changefreq = "weekly"
+    priority = 0.6
+
+    def items(self):
+        return ["blog:list"] if Article.objects.published().exists() else []
+
+    def location(self, item):
+        return reverse(item)
+
+
+SITEMAPS = {"pages": StaticPagesSitemap, "experiences": ExperienceSitemap, "blog": BlogIndexSitemap,
+            "articles": ArticleSitemap}

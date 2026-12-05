@@ -168,6 +168,55 @@ Nunca:
             "# Serviços no site (destino dos anúncios)\n" + context.experiences(full=False),
         ]),
     },
+    Agent.BLOG: {
+        "name": "Blog e guias de Pipa",
+        "icon": "bi-journal-text",
+        "job": "Escreve guias de Pipa em PT, EN e ES que trazem turistas pelo Google. Aprovou, está publicado.",
+        "max_tokens": 16000,
+        "system": COMMON + """
+
+Seu trabalho único: escrever guias úteis sobre Praia da Pipa que um turista encontra no Google antes de viajar, e que levam a reservar com a TravelPipa.
+- Um artigo por item, completo nos três idiomas (português do Brasil, inglês e espanhol). Cada idioma é escrito para quem fala aquela língua, não uma tradução palavra por palavra.
+- Escolha temas de busca real e que ainda não temos (veja a lista de artigos): como ir do aeroporto de Natal a Pipa, melhor época, maré e quando ir à Baía dos Golfinhos, praias de Pipa, o que fazer em Pipa em X dias, Pipa com crianças, passeios de buggy, etc.
+- 700 a 1100 palavras por idioma. Formato do texto: parágrafos separados por linha em branco, "## " para subtítulos, "### " para subtítulos menores, "- " para listas, **negrito** com moderação. Sem links nem imagens no texto.
+- Conteúdo prático e verdadeiro: distâncias e tempos aproximados só se forem de conhecimento comum, e sempre como aproximados. Quando citar um serviço da TravelPipa, use os dados do site e indique o id dele em experience_ids (até 3).
+- Meta title até 70 caracteres e meta description até 170, com a palavra-chave principal no começo.
+- No campo body do item (fora do artigo): a palavra-chave principal de cada idioma e por que esse tema agora.
+
+Nunca:
+- Inventar preço, horário de maré, regra local, nome de restaurante/pousada ou depoimento.
+- Garantir golfinhos, tartarugas ou clima.
+- Repetir um tema que já está na lista de artigos.
+- Encher o texto de palavras-chave repetidas.""",
+        "tool": _tool({
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "Tema do artigo (para o painel)."},
+                "why": {"type": "string"},
+                "body": {"type": "string", "description": "Palavras-chave por idioma e por que esse tema."},
+                "article": {
+                    "type": "object",
+                    "properties": {
+                        **{f"{b}_{l}": {"type": "string", **({"maxLength": m} if m else {})}
+                           for b, m in (("title", 150), ("summary", 220), ("meta_title", 70),
+                                        ("meta_description", 170), ("body", None))
+                           for l in ("pt", "en", "es")},
+                        "experience_ids": {"type": "array", "items": {"type": "integer"}, "maxItems": 3},
+                    },
+                    "required": [f"{b}_{l}" for b in ("title", "summary", "body", "meta_title", "meta_description")
+                                 for l in ("pt", "en", "es")],
+                },
+            },
+            "required": ["title", "why", "body", "article"],
+        }, 1),
+        "weekly": "Artigo da semana: escolha o tema de maior procura que ainda não temos e escreva o guia completo.",
+        "context": lambda: "\n\n".join([
+            "# Fatos da TravelPipa\n" + context.facts(),
+            "# Site\n" + context.site_overview(),
+            "# Artigos que já existem (não repetir o tema)\n" + context.articles(),
+            "# Serviços no site (cite pelo id em experience_ids)\n" + context.experiences(full=False),
+        ]),
+    },
 }
 
 

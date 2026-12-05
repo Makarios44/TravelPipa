@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Pipa travel guide: tips, tides and how to get there" %}{% endblock %}
+{% block meta_description %}{% trans "Practical guides to Praia da Pipa written by a local agency: how to get from Natal airport, tides, beaches, tours and tips for your trip." %}{% endblock %}
+{% block robots %}{% if not articles %}<meta name="robots" content="noindex, follow">{% else %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <nav aria-label="{% trans 'Breadcrumb' %}"><ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'core:home' %}">{% trans "Home" %}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% trans "Pipa travel guide" %}</li>
+    </ol></nav>
+    <p class="eyebrow">Blog</p>
+    <h1>{% trans "Pipa travel guide" %}</h1>
+    <p class="lead">{% trans "Practical tips from our local team to plan your days in Pipa." %}</p>
+  </div>
+</section>
+
+<section class="pb-5">
+  <div class="container" style="max-width:860px">
+    {% for a in articles %}
+      <article class="blog-item">
+        <p class="muted small mb-1">{{ a.published_at|date:"d/m/Y" }}</p>
+        <h2 class="h4"><a href="{{ a.get_absolute_url }}">{{ a.title }}</a></h2>
+        {% if a.summary %}<p class="mb-1">{{ a.summary }}</p>{% endif %}
+        <a class="link-arrow" href="{{ a.get_absolute_url }}">{% trans "Read the guide" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </article>
+    {% empty %}
+      <div class="empty-state"><i class="bi bi-journal-text" aria-hidden="true"></i><p>{% trans "Our first guides are coming soon." %}</p></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -41,6 +41,7 @@ urlpatterns += i18n_patterns(
     path("", include("core.urls")),
     path("", include("tours.urls")),
     path("", include("bookings.urls")),
+    path("", include("blog.urls")),
     prefix_default_language=True,
 )
 

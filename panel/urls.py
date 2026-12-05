@@ -1,6 +1,7 @@
 from django.urls import path
 
 from agents import views as agent_views
+from blog import panel_views as blog_views
 
 from . import views
 
@@ -59,4 +60,7 @@ urlpatterns = [
     path("agentes/", agent_views.agents_home, name="agents"),
     path("agentes/pedir/", agent_views.agents_request, name="agents_request"),
     path("agentes/<int:pk>/decidir/", agent_views.agents_decide, name="agents_decide"),
+
+    path("blog/", blog_views.article_list, name="blog"),
+    path("blog/<int:pk>/publicar/", blog_views.article_toggle, name="blog_toggle"),
 ]

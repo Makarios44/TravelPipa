@@ -41,7 +41,8 @@ def agents_home(request):
         "failed": failed, "configured": ai.configured(), "spent": ai.spent_this_month(),
         "limit": ai.monthly_limit(), "model": settings.AGENTS_MODEL,
         "pending_count": Delivery.objects.filter(status=Delivery.Status.PENDING).count(),
-        "telegram_on": telegram.configured(), "buttons_on": notify.buttons_on()})
+        "telegram_on": telegram.configured(), "buttons_on": notify.buttons_on(),
+        "blog_langs": [("pt", "português"), ("en", "inglês"), ("es", "espanhol")]})
 
 
 @staff_required
@@ -67,7 +68,8 @@ def agents_decide(request, pk):
     try:
         if action == "approve":
             decide.approve(delivery, _who(request))
-            messages.success(request, "Aprovada" + (" e aplicada no site." if delivery.kind == Delivery.Kind.SEO_EXPERIENCE else "."))
+            done = {Delivery.Kind.SEO_EXPERIENCE: " e aplicada no site.", Delivery.Kind.BLOG_ARTICLE: " e publicada no blog."}
+            messages.success(request, "Aprovada" + done.get(delivery.kind, "."))
         elif action == "skip":
             decide.skip(delivery, _who(request))
             messages.info(request, "Entrega passada.")
@@ -76,7 +78,8 @@ def agents_decide(request, pk):
             messages.success(request, "Ajuste pedido. A nova versão chega em um ou dois minutos.")
         elif action == "undo":
             decide.undo(delivery, _who(request))
-            messages.success(request, "Textos anteriores do passeio restaurados.")
+            messages.success(request, "Artigo tirado do ar." if delivery.kind == Delivery.Kind.BLOG_ARTICLE
+                             else "Textos anteriores do passeio restaurados.")
         else:
             messages.error(request, "Ação desconhecida.")
     except decide.DecisionError as exc:

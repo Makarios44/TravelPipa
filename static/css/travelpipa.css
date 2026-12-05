@@ -801,3 +801,14 @@ img { max-width: 100%; height: auto; }
 .route-opt:has(input:checked) { border-color: #0d6e6e; box-shadow: 0 0 0 1px #0d6e6e inset; background: #f1f8f8; }
 .route-opt input { margin: 0; }
 .route-choice-2 { grid-template-columns: 1fr 1fr; }
+
+/* Blog / Pipa travel guide */
+.blog-item { padding: 1.25rem 0; border-bottom: 1px solid rgba(0, 0, 0, .08); }
+.blog-item h2 a { color: inherit; text-decoration: none; }
+.blog-item h2 a:hover { text-decoration: underline; }
+.blog-article h1 { margin-bottom: .5rem; }
+.blog-body { font-size: 1.05rem; line-height: 1.75; }
+.blog-body h2 { font-size: 1.45rem; margin: 2rem 0 .75rem; }
+.blog-body h3 { font-size: 1.2rem; margin: 1.5rem 0 .5rem; }
+.blog-body ul { padding-left: 1.25rem; margin-bottom: 1rem; }
+.blog-body li { margin-bottom: .35rem; }

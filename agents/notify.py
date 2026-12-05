@@ -65,6 +65,13 @@ def text_for(delivery):
         lines.append(f"Passeio: {t(exp.title_pt or exp.title_en) if exp else '?'} (aplicado no site se aprovar)")
         for label, old, new in delivery.seo_changes():
             lines.append(f"\n<b>{t(label)}</b>\nAntes: {t(old or '(vazio)')}\nDepois: {t(new)}")
+    if delivery.kind == delivery.Kind.BLOG_ARTICLE:
+        art = delivery.article_fields
+        lines.append("📝 Artigo para o blog (publicado no site se aprovar)")
+        lines.append(f"PT: {t(art.get('title_pt'))}\nEN: {t(art.get('title_en'))}\nES: {t(art.get('title_es'))}")
+        if art.get("summary_pt"):
+            lines.append(f"\n<i>{t(art['summary_pt'])}</i>")
+        lines.append("\n" + t((art.get("body_pt") or "")[:1200]) + "…\n")
     body = delivery.body or ""
     if body:
         clipped = body if len(body) <= BODY_LIMIT else body[:BODY_LIMIT] + "…\n(continua no painel)"
@@ -99,7 +106,8 @@ def decided(delivery):
         return
     label = STATUS_ICON.get(delivery.status, delivery.get_status_display())
     who = f" por {delivery.decided_by}" if delivery.decided_by else ""
-    applied = " · aplicada no site" if delivery.applied_at else ""
+    applied = (" · publicada no blog" if delivery.kind == delivery.Kind.BLOG_ARTICLE else " · aplicada no site") \
+        if delivery.applied_at else ""
     for chat_id, message_id in delivery.telegram_messages or []:
         _safe("editMessageReplyMarkup", {"chat_id": chat_id, "message_id": message_id,
                                          "reply_markup": {"inline_keyboard": []}})

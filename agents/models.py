@@ -16,6 +16,7 @@ class Agent(models.TextChoices):
     SOCIAL = "social", "Redes sociais"
     NUMBERS = "numbers", "Estratégia e números"
     ADS = "ads", "Anúncios (Google Ads)"
+    BLOG = "blog", "Blog e guias de Pipa"
 
 
 class Task(models.Model):
@@ -60,6 +61,7 @@ class Delivery(models.Model):
     class Kind(models.TextChoices):
         TEXT = "text", "Texto"
         SEO_EXPERIENCE = "seo_experience", "Textos de SEO de um passeio"
+        BLOG_ARTICLE = "blog_article", "Artigo do blog"
 
     task = models.ForeignKey(Task, verbose_name="pedido", on_delete=models.CASCADE, related_name="deliveries")
     agent = models.CharField("agente", max_length=10, choices=Agent.choices, db_index=True)
@@ -110,6 +112,17 @@ class Delivery(models.Model):
             old = before.get(field, getattr(exp, field, "") if exp else "")
             rows.append((LABELS.get(field, field), old or "", new))
         return rows
+
+
+    @property
+    def article_fields(self):
+        return (self.data or {}).get("article") or {}
+
+    @property
+    def article(self):
+        from blog.models import Article
+        pk = (self.data or {}).get("article_id")
+        return Article.objects.filter(pk=pk).first() if pk else None
 
 
 class Usage(models.Model):

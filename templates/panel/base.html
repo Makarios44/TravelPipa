@@ -27,6 +27,7 @@
       <a href="{{ u_sales }}" class="{% if section == 'sales' %}active{% endif %}"><i class="bi bi-graph-up"></i>Vendas do mês</a>
       <a href="{% url 'panel:agents' %}" class="{% if section == 'agents' %}active{% endif %}"><i class="bi bi-robot"></i>Agentes de IA{% if nav_counts.agents %}<span class="count" title="Entregas esperando sua decisão">{{ nav_counts.agents }}</span>{% endif %}</a>
       <a href="{{ u_exp }}" class="{% if section == 'experiences' %}active{% endif %}"><i class="bi bi-compass"></i>Passeios</a>
+      <a href="{% url 'panel:blog' %}" class="{% if section == 'blog' %}active{% endif %}"><i class="bi bi-journal-text"></i>Blog</a>
       <a href="{{ u_cat }}" class="{% if section == 'categories' %}active{% endif %}"><i class="bi bi-tags"></i>Categorias</a>
       <a href="{{ u_msg }}" class="{% if section == 'messages' %}active{% endif %}"><i class="bi bi-envelope"></i>Mensagens{% if nav_counts.messages %}<span class="count">{{ nav_counts.messages }}</span>{% endif %}</a>
       <a href="{{ u_test }}" class="{% if section == 'testimonials' %}active{% endif %}"><i class="bi bi-star"></i>Avaliações{% if nav_counts.reviews %}<span class="count">{{ nav_counts.reviews }}</span>{% endif %}</a>

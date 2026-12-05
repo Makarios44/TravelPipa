@@ -1,5 +1,6 @@
 """Runs tasks (in a background thread or from the agents_run command) and turns answers into deliveries."""
 import datetime
+import json
 import logging
 import re
 import threading
@@ -45,6 +46,8 @@ def _prompt(task, info):
             "# Ajuste pedido pelo dono\n"
             f"Você entregou antes:\nTítulo: {original.title}\n{original.body}\n"
             + (f"Campos propostos: {original.data.get('fields')}\n" if original.data.get("fields") else "")
+            + (f"Artigo entregue (JSON): {json.dumps(original.article_fields, ensure_ascii=False)[:30000]}\n"
+               if original.article_fields else "")
             + f"\nO dono pediu este ajuste: {original.feedback}\n\n"
             "Entregue UM item só, já ajustado." + (
                 f" Mantenha kind seo_experience e experience_id {original.data.get('experience_id')}."
@@ -93,6 +96,34 @@ def check_ad_lengths(body):
     return "\n".join(out) + note
 
 
+ARTICLE_LIMITS = {"title": 150, "summary": 220, "meta_title": 70, "meta_description": 170, "body": 20000}
+
+
+def _blog_item(item):
+    """Validate a blog article. Returns (kind, data, note)."""
+    from tours.models import Experience
+    raw = item.get("article") if isinstance(item.get("article"), dict) else {}
+    fields, problems = {}, []
+    for base, limit in ARTICLE_LIMITS.items():
+        for lang in ("en", "pt", "es"):
+            name = f"{base}_{lang}"
+            value = str(raw.get(name) or "").strip()
+            if base != "body":
+                value = " ".join(value.split())
+            if len(value) > limit:
+                problems.append(f"{name} passou de {limit} caracteres")
+                value = "" if base.startswith("meta") else value[:limit]
+            if value:
+                fields[name] = value
+    missing = [f"{b}_{lang}" for b in ("title", "body") for lang in ("en", "pt", "es") if f"{b}_{lang}" not in fields]
+    note = ("\n\nAjustado: " + "; ".join(problems) + ".") if problems else ""
+    if missing:
+        return Delivery.Kind.TEXT, {}, note + "\n\n(Artigo incompleto, faltou: " + ", ".join(missing) + ". Peça ajuste.)"
+    ids = [i for i in raw.get("experience_ids") or [] if isinstance(i, int)]
+    ids = list(Experience.objects.filter(pk__in=ids, active=True, is_demo=False).values_list("pk", flat=True))[:3]
+    return Delivery.Kind.BLOG_ARTICLE, {"article": fields, "experience_ids": ids}, note
+
+
 def run(pk):
     """Run one queued task. Safe to call twice: only one caller gets the task."""
     claimed = Task.objects.filter(pk=pk, status=Task.Status.QUEUED).update(
@@ -102,7 +133,8 @@ def run(pk):
     task = Task.objects.select_related("revision_of").get(pk=pk)
     info = team.info(task.agent)
     try:
-        answer = ai.call(task.agent, info["system"], _prompt(task, info), info["tool"])
+        answer = ai.call(task.agent, info["system"], _prompt(task, info), info["tool"],
+                         max_tokens=info.get("max_tokens", 4000))
         items = [i for i in answer.get("items") or [] if isinstance(i, dict) and i.get("title")]
         if not items:
             raise ai.AgentError("A IA não entregou nenhum item.")
@@ -113,6 +145,8 @@ def run(pk):
             kind, data, note = Delivery.Kind.TEXT, {}, ""
             if task.agent == Agent.SEO and item.get("kind") == "seo_experience":
                 kind, data, note = _seo_item(item)
+            if task.agent == Agent.BLOG:
+                kind, data, note = _blog_item(item)
             body = str(item.get("body") or "")
             if task.agent == Agent.ADS:
                 body = check_ad_lengths(body)

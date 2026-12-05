@@ -19,6 +19,12 @@ def whatsapp_link(site, message=""):
     return url
 
 
+def _has_blog():
+    """Footer link to the guides only once one is published (evaluated only where the template asks)."""
+    from blog.models import Article
+    return Article.objects.published().exists()
+
+
 def site_context(request):
     # The admin does not need any of this.
     if request.path.startswith("/" + settings.ADMIN_URL):
@@ -55,5 +61,6 @@ def site_context(request):
         "x_default_url": absolute_url(request, default_path),
         "whatsapp_general_url": whatsapp_link(site, _("Hello! I'd like some information about TravelPipa experiences.")),
         "is_staging": settings.STAGING,
+        "has_blog": _has_blog,
         "og_locale": {"en": "en_US", "pt-br": "pt_BR", "es": "es_ES"}.get(lang, "en_US"),
     }

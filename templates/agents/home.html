@@ -1,4 +1,4 @@
-{% extends "panel/base.html" %}
+{% extends "panel/base.html" %}{% load blog_text %}
 {% block title %}Agentes de IA{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Agentes de IA</h1>
@@ -65,6 +65,19 @@
           <tbody>{% for label, old, new in d.seo_changes %}<tr><td class="text-nowrap">{{ label }}</td><td class="muted">{{ old|default:"(vazio)" }}</td><td>{{ new }} <span class="muted">({{ new|length }})</span></td></tr>{% endfor %}</tbody>
         </table></div>
       {% endif %}
+      {% if d.kind == 'blog_article' %}
+        {% with art=d.article_fields %}
+        <div class="small mt-2"><strong>PT:</strong> {{ art.title_pt }}<br><strong>EN:</strong> {{ art.title_en }}<br><strong>ES:</strong> {{ art.title_es }}</div>
+        {% if art.summary_pt %}<div class="small mt-1 muted">{{ art.summary_pt }}</div>{% endif %}
+        {% if d.article %}<div class="small mt-1">{% if d.article.published %}<a href="{{ d.article.get_absolute_url }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ver no site</a>{% else %}Fora do ar{% endif %} · <a href="{% url 'admin:blog_article_change' d.article.pk %}">editar</a></div>{% endif %}
+        {% for lang, label in blog_langs %}
+          <details class="mt-2"><summary class="small">Ler o artigo em {{ label }}</summary>
+            <div class="blog-body small mt-2 border-start ps-3">{% if lang == 'pt' %}{{ art.body_pt|article_body }}{% elif lang == 'en' %}{{ art.body_en|article_body }}{% else %}{{ art.body_es|article_body }}{% endif %}</div>
+            <div class="muted small mt-1">Meta: {% if lang == 'pt' %}{{ art.meta_title_pt }} — {{ art.meta_description_pt }}{% elif lang == 'en' %}{{ art.meta_title_en }} — {{ art.meta_description_en }}{% else %}{{ art.meta_title_es }} — {{ art.meta_description_es }}{% endif %}</div>
+          </details>
+        {% endfor %}
+        {% endwith %}
+      {% endif %}
       {% if d.body %}<div class="mt-2 small" style="white-space:pre-wrap">{{ d.body }}</div>{% endif %}
       {% if d.feedback %}<div class="small mt-2"><i class="bi bi-pencil"></i> Ajuste pedido: {{ d.feedback }}</div>{% endif %}
 
@@ -72,7 +85,7 @@
         <div class="d-flex flex-wrap gap-2 mt-3 align-items-start">
           <form method="post" action="{% url 'panel:agents_decide' d.pk %}" class="d-flex gap-2">{% csrf_token %}
             <input type="hidden" name="back" value="{{ request.get_full_path }}">
-            <button class="btn btn-sm btn-success" name="action" value="approve" type="submit"><i class="bi bi-check2"></i> Aprovar{% if d.kind == 'seo_experience' %} e aplicar no site{% endif %}</button>
+            <button class="btn btn-sm btn-success" name="action" value="approve" type="submit"><i class="bi bi-check2"></i> Aprovar{% if d.kind == 'seo_experience' %} e aplicar no site{% elif d.kind == 'blog_article' %} e publicar{% endif %}</button>
             <button class="btn btn-sm btn-outline-secondary" name="action" value="skip" type="submit"><i class="bi bi-skip-forward"></i> Passar</button>
           </form>
           <form method="post" action="{% url 'panel:agents_decide' d.pk %}" class="input-group input-group-sm flex-grow-1" style="max-width:520px">{% csrf_token %}
@@ -82,6 +95,11 @@
             <button class="btn btn-outline-primary" type="submit"><i class="bi bi-pencil"></i> Pedir ajuste</button>
           </form>
         </div>
+      {% elif d.status == 'approved' and d.kind == 'blog_article' and d.article.published %}
+        <form class="mt-2" method="post" action="{% url 'panel:agents_decide' d.pk %}">{% csrf_token %}
+          <input type="hidden" name="back" value="{{ request.get_full_path }}">
+          <button class="btn btn-sm btn-outline-danger" name="action" value="undo" type="submit"><i class="bi bi-eye-slash"></i> Tirar do ar</button>
+        </form>
       {% elif d.status == 'approved' and d.kind == 'seo_experience' %}
         <form class="mt-2" method="post" action="{% url 'panel:agents_decide' d.pk %}">{% csrf_token %}
           <input type="hidden" name="back" value="{{ request.get_full_path }}">

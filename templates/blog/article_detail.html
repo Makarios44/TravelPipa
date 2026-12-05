@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load i18n blog_text %}
+
+{% block title %}{{ article.meta_title|default:article.title }}{% endblock %}
+{% block meta_description %}{{ article.meta_description|default:article.summary|truncatechars:160 }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ article.title }}{% endblock %}
+{% block og_description %}{{ article.summary|truncatechars:200 }}{% endblock %}
+{% block schema %}{{ schema }}{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:780px">
+    <nav aria-label="{% trans 'Breadcrumb' %}"><ol class="breadcrumb">
+      {% for name, url in breadcrumbs %}
+        {% if forloop.last %}<li class="breadcrumb-item active" aria-current="page">{{ name }}</li>
+        {% else %}<li class="breadcrumb-item"><a href="{{ url }}">{{ name }}</a></li>{% endif %}
+      {% endfor %}
+    </ol></nav>
+    <article class="blog-article">
+      <h1>{{ article.title }}</h1>
+      <p class="muted small">{% trans "Updated on" %} {{ article.updated_at|date:"d/m/Y" }} · TravelPipa</p>
+      {% if article.summary %}<p class="lead">{{ article.summary }}</p>{% endif %}
+      <div class="blog-body">{{ article.body|article_body }}</div>
+    </article>
+
+    <div class="notice mt-5">
+      <i class="bi bi-chat-dots" aria-hidden="true"></i>
+      <div><strong>{% trans "Planning your trip to Pipa?" %}</strong> {% trans "Book your transfer or tour online, or talk to our team." %}
+        <a class="link-arrow" href="{% url 'bookings:request' %}">{% trans "Book Now" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+    </div>
+  </div>
+</section>
+
+{% if related %}
+<section class="section-tight bg-sand-2">
+  <div class="container">
+    <h2 class="h3 mb-4">{% trans "Experiences mentioned in this guide" %}</h2>
+    <div class="row g-4">
+      {% for exp in related %}<div class="col-sm-6 col-lg-4">{% include "includes/experience_card.html" with exp=exp %}</div>{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if more %}
+<section class="section-tight">
+  <div class="container" style="max-width:780px">
+    <h2 class="h4 mb-3">{% trans "More guides" %}</h2>
+    <ul class="list-unstyled mb-0">
+      {% for a in more %}<li class="mb-2"><a href="{{ a.get_absolute_url }}">{{ a.title }}</a></li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

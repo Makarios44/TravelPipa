@@ -253,3 +253,7 @@ a { text-underline-offset: .2em; }
 .paylink-desc { color: #5a6b75; flex: 1 1 8rem; }
 .paylink-actions { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
 .paylink-form { margin-top: .5rem; }
+
+/* Agents: article preview */
+.blog-body h2 { font-size: 1.05rem; margin: 1rem 0 .4rem; }
+.blog-body h3 { font-size: .95rem; margin: .8rem 0 .3rem; }
