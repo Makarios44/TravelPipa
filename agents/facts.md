@@ -35,6 +35,15 @@ Edite este arquivo quando algo mudar: os agentes leem ele a cada trabalho.
 - Tartarugas marinhas desovam nas praias da região, monitoradas pelo Projeto Tamar.
 - A Lagoa de Guaraíras se abre para o mar em Tibau do Sul.
 
+## História do turismo em Pipa (conferida em fontes públicas; sem datas além destas)
+- Até os anos 1970, Pipa era uma vila de pescadores: a vida girava em torno da pesca e da agricultura, sem água encanada nem rede de energia.
+- Na década de 1970, surfistas (e mochileiros/hippies) descobriram as ondas e as praias de Tibau do Sul, e Pipa entrou na rota de viajantes brasileiros e estrangeiros.
+- Depois vieram as primeiras pousadas e restaurantes, e a vila virou um destino internacional, com cozinha de vários países.
+- Os passeios clássicos da região incluem buggy, pau de arara pelo litoral e barco; hoje há também quadriciclo, lancha até a Baía dos Golfinhos e experiências gastronômicas na Lagoa de Guaraíras.
+- Em 2018, Tibau do Sul chegou à categoria A do Mapa do Turismo Brasileiro, a mais alta do Ministério do Turismo.
+- Em 2024: Baía dos Golfinhos em 3º lugar na América do Sul (Travellers' Choice) e Santuário Ecológico como a primeira RPPN do RN.
+- Histórias e fotos antigas de guias, motoristas e moradores parceiros só entram se o dono enviar.
+
 ## Nunca afirmar
 - Preços que não estejam nos dados do site; promoções, prêmios, números de clientes ou avaliações inventados.
 - Que um motorista ou carro específico vai buscar o cliente.

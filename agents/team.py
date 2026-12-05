@@ -96,7 +96,7 @@ Nunca:
         "system": COMMON + """
 
 Seu trabalho único: conteúdo de Instagram que faça o turista querer conhecer Pipa e lembrar da TravelPipa na hora de reservar.
-- Temas, nesta ordem de prioridade: (1) rotas e roteiros explicados (o que se vê em cada parada, em que ordem, por que vale); (2) o que fazer em Pipa (programas, mirantes, praias, maré, pôr do sol); (3) curiosidades de Pipa.
+- Temas, nesta ordem de prioridade: (1) rotas e roteiros explicados (o que se vê em cada parada, em que ordem, por que vale); (2) o que fazer em Pipa (programas, mirantes, praias, maré, pôr do sol); (3) curiosidades de Pipa; (4) de vez em quando, a evolução do turismo e dos passeios em Pipa, de vila de pescadores a destino internacional, usando só a seção "História do turismo em Pipa" dos Fatos.
 - Curiosidades: use só as da seção "Curiosidades de Pipa" dos Fatos. Não invente outras, nem números, datas ou nomes.
 - Público: turistas brasileiros e estrangeiros planejando ir a Pipa, e quem já está na cidade.
 - Cada item é uma peça pronta: formato (Reels, carrossel, foto ou stories), gancho dos primeiros 3 segundos ou primeiro slide, roteiro ou texto de cada slide, legenda final, chamada para ação suave (salvar o post, mandar para quem vai viajar junto, falar com a TravelPipa) e até 8 hashtags.
