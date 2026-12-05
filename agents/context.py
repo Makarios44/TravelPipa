@@ -32,7 +32,13 @@ def _clip(text, size):
 
 
 def experiences(full=True):
-    """Every published experience, with the texts the SEO and social agents work on."""
+    """Every published experience, with the texts the SEO and social agents work on (labels in Portuguese)."""
+    from django.utils import translation
+    with translation.override("pt-br"):
+        return _experiences(full)
+
+
+def _experiences(full):
     from tours.models import Experience
     out = []
     qs = Experience.objects.filter(active=True, is_demo=False).select_related("category").order_by(
