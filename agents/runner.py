@@ -1,6 +1,7 @@
 """Runs tasks (in a background thread or from the agents_run command) and turns answers into deliveries."""
 import datetime
 import logging
+import re
 import threading
 
 from django.conf import settings
@@ -58,13 +59,38 @@ def _seo_item(item):
     from tours.models import Experience
     exp = Experience.objects.filter(pk=item.get("experience_id"), is_demo=False).first()
     if not exp:
-        return Delivery.Kind.TEXT, {}, "\n\n_(A IA indicou um passeio que não existe; nada será aplicado no site.)_"
+        return Delivery.Kind.TEXT, {}, "\n\n(A IA indicou um passeio que não existe; nada será aplicado no site.)"
     fields, problems = clean_fields(item.get("fields"))
     fields = {k: v for k, v in fields.items() if v != (getattr(exp, k) or "")}
-    note = ("\n\n_Ignorado: " + "; ".join(problems) + "._") if problems else ""
+    note = ("\n\nIgnorado: " + "; ".join(problems) + ".") if problems else ""
     if not fields:
-        return Delivery.Kind.TEXT, {"experience_id": exp.pk}, note + "\n\n_(Nenhum campo válido para aplicar.)_"
+        return Delivery.Kind.TEXT, {"experience_id": exp.pk}, note + "\n\n(Nenhum campo válido para aplicar.)"
     return Delivery.Kind.SEO_EXPERIENCE, {"experience_id": exp.pk, "fields": fields}, note
+
+
+AD_LINE = re.compile(r"^(\s*(?:[-*•]|\d+[.)])?\s*)(.+?)\s*\((\d+)\)\s*$")
+
+
+def check_ad_lengths(body):
+    """Recount 'text (NN)' lines of ad copy; mark headlines over 30 and descriptions over 90 characters."""
+    out, limit, problems = [], None, 0
+    for line in body.splitlines():
+        low = line.lower()
+        if "título" in low or "titulo" in low or "headline" in low:
+            limit = 30
+        elif "descri" in low:
+            limit = 90
+        match = AD_LINE.match(line)
+        if match and limit:
+            prefix, text, _stated = match.groups()
+            real = len(text.strip().strip('"“”'))
+            flag = ""
+            if real > limit:
+                flag, problems = f" ⚠️ passa de {limit}", problems + 1
+            line = f"{prefix}{text} ({real}){flag}"
+        out.append(line)
+    note = f"\n\n⚠️ {problems} linha(s) passam do limite do Google Ads: encurte antes de usar." if problems else ""
+    return "\n".join(out) + note
 
 
 def run(pk):
@@ -87,10 +113,13 @@ def run(pk):
             kind, data, note = Delivery.Kind.TEXT, {}, ""
             if task.agent == Agent.SEO and item.get("kind") == "seo_experience":
                 kind, data, note = _seo_item(item)
+            body = str(item.get("body") or "")
+            if task.agent == Agent.ADS:
+                body = check_ad_lengths(body)
             created.append(Delivery.objects.create(
                 task=task, agent=task.agent, kind=kind, data=data,
                 title=str(item.get("title"))[:200], summary=str(item.get("why") or "")[:400],
-                body=(str(item.get("body") or "") + note).strip()))
+                body=(body + note).strip()))
         task.status, task.finished_at = Task.Status.DONE, timezone.now()
         task.save(update_fields=["status", "finished_at"])
     except ai.AgentError as exc:

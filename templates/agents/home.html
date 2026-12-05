@@ -17,12 +17,12 @@
 
 <div class="row g-3 mb-4">
   {% for value, a in team %}
-    <div class="col-md-4">
+    <div class="col-md-6 col-xl-3">
       <form class="card-p h-100 mb-0 d-flex flex-column gap-2" method="post" action="{% url 'panel:agents_request' %}">{% csrf_token %}
         <input type="hidden" name="agent" value="{{ value }}">
         <div class="fw-semibold"><i class="bi {{ a.icon }}"></i> {{ a.name }}</div>
         <div class="muted small">{{ a.job }}</div>
-        <textarea class="form-control form-control-sm" name="request" rows="3" maxlength="3000" placeholder="Pedido (vazio = trabalho da semana)"></textarea>
+        <textarea class="form-control form-control-sm" name="request" rows="3" maxlength="12000" placeholder="{{ a.placeholder|default:'Pedido (vazio = trabalho da semana)' }}"></textarea>
         <button class="btn btn-sm btn-primary mt-auto" type="submit" {% if not configured %}disabled{% endif %}><i class="bi bi-send"></i> Pedir</button>
       </form>
     </div>

@@ -138,6 +138,55 @@ def month_numbers(first):
     return "\n".join(lines)
 
 
+def ads_month(first):
+    """Google Ads results of one month from the site's own data (spend typed in Despesas). No personal data."""
+    from bookings.models import BookingRequest, Expense
+    from panel import trips
+    nxt = (first + datetime.timedelta(days=32)).replace(day=1)
+    zero = Decimal("0")
+    S, Src = BookingRequest.Status, BookingRequest.Source
+    month = BookingRequest.objects.select_related("experience__category").filter(
+        preferred_date__gte=first, preferred_date__lt=nxt)
+    from_ads = list(month.filter(source=Src.GOOGLE_ADS))
+    sold = [b for b in from_ads if b.status in trips.SOLD_STATUSES]
+    all_sold = month.filter(status__in=trips.SOLD_STATUSES).count()
+    spend = sum((e.amount for e in Expense.objects.filter(
+        date__gte=first, date__lt=nxt, category=Expense.Category.GOOGLE_ADS)), zero)
+    commission = sum((b.commission or zero for b in sold), zero)
+    cash = sum((b.cash_in for b in sold), zero)
+    lost = sum(1 for b in from_ads if b.status in (S.REJECTED, S.CANCELLED))
+    lines = [
+        f"## {first:%m/%Y}" + (" (mês em andamento)" if first == timezone.localdate().replace(day=1) else ""),
+        f"- Gasto lançado em Despesas > Google Ads: {_money(spend)}",
+        f"- Pedidos vindos do anúncio: {len(from_ads)} · vendidos: {len(sold)} · recusados/cancelados: {lost}"
+        f" · vendas totais do mês (todas as origens): {all_sold}",
+        f"- Comissão das vendas do anúncio: {_money(commission)} · entrou no caixa: {_money(cash)}",
+        f"- Custo por venda: {_money(spend / len(sold)) if sold else 'sem vendas do anúncio'}"
+        f" · resultado (comissão − gasto): {_money(commission - spend)}",
+    ]
+    per = {}
+    for b in from_ads:
+        row = per.setdefault(b.trip_title_pt, [0, 0])
+        row[0] += 1
+        row[1] += b.status in trips.SOLD_STATUSES
+    if per:
+        lines.append("- Por serviço (pedidos do anúncio, vendidos): " + "; ".join(
+            f"{title}: {n}, {s}" for title, (n, s) in sorted(per.items(), key=lambda kv: -kv[1][0])))
+    return "\n".join(lines)
+
+
+def ads():
+    this_month = timezone.localdate().replace(day=1)
+    months, first = [], this_month
+    for _ in range(3):
+        months.append(ads_month(first))
+        first = (first - datetime.timedelta(days=1)).replace(day=1)
+    note = ("Observação: o site marca como 'Google Ads' quem chegou por clique no anúncio (gclid ou utm cpc) "
+            "nos 30 dias antes de reservar. Quem clicou no anúncio e chamou direto no WhatsApp pode aparecer como "
+            "WhatsApp. O gasto só existe se o dono lançou em Despesas.")
+    return "\n\n".join([f"Hoje: {timezone.localdate():%d/%m/%Y}.", note] + months)
+
+
 def numbers():
     today = timezone.localdate()
     this_month = today.replace(day=1)

@@ -15,6 +15,7 @@ class Agent(models.TextChoices):
     SEO = "seo", "SEO e Google Maps"
     SOCIAL = "social", "Redes sociais"
     NUMBERS = "numbers", "Estratégia e números"
+    ADS = "ads", "Anúncios (Google Ads)"
 
 
 class Task(models.Model):

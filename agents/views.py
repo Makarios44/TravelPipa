@@ -53,7 +53,7 @@ def agents_request(request):
     elif not ai.configured():
         messages.error(request, "Falta a chave da API do Claude (ANTHROPIC_API_KEY) no Railway.")
     else:
-        runner.request_work(agent, request.POST.get("request", "")[:3000], user=_who(request))
+        runner.request_work(agent, request.POST.get("request", "")[:12000], user=_who(request))
         messages.success(request, f"Pedido enviado para {team.info(agent)['name']}. A entrega aparece aqui em "
                                   "um ou dois minutos (atualize a página).")
     return redirect("panel:agents")

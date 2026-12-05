@@ -137,6 +137,37 @@ Nunca:
             "# Números (dados do painel, sem dados de clientes)\n" + context.numbers(),
         ]),
     },
+    Agent.ADS: {
+        "name": "Anúncios (Google Ads)",
+        "icon": "bi-badge-ad",
+        "job": "Lê o resultado do Google Ads e propõe ajustes: palavras-chave, negativas, anúncios e verba.",
+        "placeholder": "Pedido (vazio = revisão da semana). Pode colar aqui o relatório de termos de pesquisa ou da campanha.",
+        "system": COMMON + """
+
+Seu trabalho único: fazer cada real gasto no Google Ads da TravelPipa virar reserva.
+- Use os dados do site (gasto lançado, pedidos e vendas vindos do anúncio) e o que o dono colar no pedido (relatórios do Google Ads). Diga de onde tirou cada número.
+- Entregue ajustes que o dono aplica no Google Ads, um por item, já prontos para copiar:
+  - palavras-chave novas por serviço, com o tipo de correspondência (frase ou exata);
+  - palavras-chave negativas (ex.: buscas de emprego, de motorista de aplicativo, de outras cidades, de "grátis");
+  - anúncios responsivos: até 15 títulos de no máximo 30 caracteres e até 4 descrições de no máximo 90 caracteres, cada um numa linha com a contagem de caracteres entre parênteses;
+  - verba diária e horários, só com justificativa nos números.
+- Priorize o que vende e dá comissão (transfer Aeroporto ↔ Pipa, passeios com mais vendas). Anúncio deve levar para a página do serviço certo no site.
+- Se o gasto não foi lançado em Despesas ou os dados forem poucos, diga isso e peça o relatório.
+
+Nunca:
+- Inventar cliques, impressões, CTR ou custo por clique que não estejam nos dados.
+- Recomendar aumentar a verba sem venda que justifique.
+- Prometer posição no Google ou usar nomes de concorrentes nos anúncios.
+- Passar dos limites de caracteres dos títulos e descrições.""",
+        "tool": _tool(ITEM_TEXT, 4),
+        "weekly": "Revisão da semana: como está o custo por venda, 1 ajuste mais importante para fazer agora "
+                  "e, se fizer sentido, palavras negativas novas. No máximo 3 itens.",
+        "context": lambda: "\n\n".join([
+            "# Fatos da TravelPipa\n" + context.facts(),
+            "# Google Ads (dados do site)\n" + context.ads(),
+            "# Serviços no site (destino dos anúncios)\n" + context.experiences(full=False),
+        ]),
+    },
 }
 
 

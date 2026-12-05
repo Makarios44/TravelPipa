@@ -116,9 +116,32 @@ class AgentRunTests(TestCase):
         monday = timezone.make_aware(datetime.datetime(2026, 12, 7, 9, 0))
         early = timezone.make_aware(datetime.datetime(2026, 12, 7, 7, 0))
         self.assertEqual(runner.weekly_round(early), [])
-        self.assertEqual(len(runner.weekly_round(monday)), 3)
+        self.assertEqual(len(runner.weekly_round(monday)), 4)
         self.assertEqual(runner.weekly_round(monday + datetime.timedelta(days=2)), [])
-        self.assertEqual(WeeklyRound.objects.count(), 3)
+        self.assertEqual(WeeklyRound.objects.count(), 4)
+
+    def test_ads_agent_recounts_ad_copy(self):
+        body = "Títulos:\n- Transfer Natal Pipa (19)\n- Transfer do Aeroporto de Natal até Pipa (30)\n" \
+               "Descrições:\n1. Motorista confirmado com foto 12 h antes. (40)"
+        task, post = self.run_agent(Agent.ADS, [{"title": "Anúncio transfer", "why": "", "body": body}])
+        d = task.deliveries.get()
+        self.assertIn("Transfer Natal Pipa (19)\n", d.body)
+        self.assertIn("Transfer do Aeroporto de Natal até Pipa (39) ⚠️ passa de 30", d.body)
+        self.assertIn("Motorista confirmado com foto 12 h antes. (41)", d.body)
+        self.assertIn("1 linha(s) passam do limite", d.body)
+        self.assertIn("Google Ads (dados do site)", post.call_args.args[0]["messages"][0]["content"])
+
+    def test_ads_context(self):
+        from bookings.models import Expense
+        today = timezone.localdate()
+        Expense.objects.create(date=today, category=Expense.Category.GOOGLE_ADS, amount=Decimal("100"))
+        BookingRequest.objects.create(experience=self.exp, preferred_date=today, people=2, full_name="X Y",
+                                      phone="1", source=BookingRequest.Source.GOOGLE_ADS,
+                                      status=BookingRequest.Status.CONFIRMED, total_price=Decimal("300"))
+        text = context.ads()
+        self.assertIn("Gasto lançado em Despesas > Google Ads: R$ 100,00", text)
+        self.assertIn("Pedidos vindos do anúncio: 1 · vendidos: 1", text)
+        self.assertNotIn("X Y", text)
 
     def test_api_error_fails_the_task(self):
         with mock.patch("agents.ai._post", side_effect=OSError("offline")):
