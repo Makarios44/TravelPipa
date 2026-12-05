@@ -21,6 +21,20 @@ Edite este arquivo quando algo mudar: os agentes leem ele a cada trabalho.
 - Instagram da TravelPipa (criado em nov/2026), Perfil da Empresa no Google, campanha no Google Ads.
 - O site ainda não tem página do passeio de buggy, embora a agência venda buggy.
 
+## Curiosidades de Pipa (conferidas em fontes públicas; os agentes só usam estas)
+- O nome vem do português "pipa", barril de vinho: navegadores portugueses viam do mar uma pedra com esse formato (muitos dizem que é a Pedra do Moleque) e a usavam como referência.
+- Antes de "Pipa", o lugar já foi chamado de Itacoatiara ("pedra pintada", pelas falésias coloridas) e de Ponta Verde.
+- Pipa é um distrito de Tibau do Sul; o nome Tibau do Sul é associado a "entre duas águas", porque a região fica entre a Lagoa de Guaraíras e o mar.
+- A Praia do Amor tem esse nome porque, vista do alto, a enseada forma um coração. O melhor lugar para ver é o Chapadão.
+- O Chapadão é um mirante natural no alto da falésia entre a Praia do Amor e a Praia das Minas.
+- Os "golfinhos" da Baía dos Golfinhos são botos-cinza (Sotalia guianensis), estudados pelo Projeto Botos de Pipa, da UFRN.
+- Pela areia, só se chega à Baía dos Golfinhos com a maré baixa.
+- O nome oficial da Baía dos Golfinhos é Praia do Curral.
+- Em 2024 a Baía dos Golfinhos ficou em 3º lugar entre as melhores praias da América do Sul no Travellers' Choice do Tripadvisor.
+- O Santuário Ecológico de Pipa, no alto da falésia da Baía dos Golfinhos, protege Mata Atlântica com trilhas e mirantes, tem exposição do Projeto Tamar e, em 2024, virou a primeira RPPN (Reserva Particular do Patrimônio Natural) do Rio Grande do Norte. De lá desce uma escadaria até a Praia do Madeiro.
+- Tartarugas marinhas desovam nas praias da região, monitoradas pelo Projeto Tamar.
+- A Lagoa de Guaraíras se abre para o mar em Tibau do Sul.
+
 ## Nunca afirmar
 - Preços que não estejam nos dados do site; promoções, prêmios, números de clientes ou avaliações inventados.
 - Que um motorista ou carro específico vai buscar o cliente.
