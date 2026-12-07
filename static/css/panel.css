@@ -253,3 +253,12 @@ a { text-underline-offset: .2em; }
 .paylink-desc { color: #5a6b75; flex: 1 1 8rem; }
 .paylink-actions { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
 .paylink-form { margin-top: .5rem; }
+.extra-svc { border-left: 4px solid var(--bs-primary, #0d6e6e); }
+.extra-add { text-align: center; border: 2px dashed #e4dccd; background: transparent; }
+.expense-types { display: flex; flex-wrap: wrap; gap: .4rem; }
+.expense-type input { position: absolute; opacity: 0; pointer-events: none; }
+.expense-type span { display: inline-block; padding: .35rem .8rem; border: 1px solid #d9d0c0; border-radius: 99px; font-size: .85rem; cursor: pointer; background: #fff; }
+.expense-type input:checked + span { background: #0d6e6e; border-color: #0d6e6e; color: #fff; }
+.expense-type input:focus-visible + span { outline: 2px solid #E27D3E; outline-offset: 2px; }
+.expense-form { grid-template-columns: 1fr 2fr 1fr auto; }
+@media (max-width: 767px) { .expense-form { grid-template-columns: 1fr 1fr; } }

@@ -25,7 +25,7 @@
         </div>
       </div>
       <div class="card-p mt-3">
-        <h2><i class="bi bi-map"></i> Viagem</h2>
+        <h2><i class="bi bi-map"></i> {% if extras %}Serviço 1{% else %}Viagem{% endif %}</h2>
         {% include "panel/_field.html" with field=form.experience %}
         {% include "panel/_field.html" with field=form.experience_title %}
         <div id="transportBox" hidden>{% include "panel/_field.html" with field=form.with_transport %}</div>
@@ -58,6 +58,18 @@
         </div>
         {% include "panel/_field.html" with field=form.notes %}
       </div>
+      {% if extras %}
+        {{ extras.management_form }}
+        {% if extras.non_form_errors %}<div class="alert alert-danger mt-3">{{ extras.non_form_errors }}</div>{% endif %}
+        <div id="extraList">
+          {% for f in extras %}{% include "panel/_extra_service.html" with f=f num=forloop.counter|add:1 %}{% endfor %}
+        </div>
+        <div class="card-p mt-3 extra-add">
+          <button type="button" class="btn btn-outline-primary" id="extraAdd"><i class="bi bi-plus-lg"></i> Adicionar outro serviço nesta reserva</button>
+          <p class="small muted mb-0 mt-2">Para vendas com vários passeios e transfers do mesmo cliente: cada serviço tem data, horário, pessoas e valor próprios, e ficam todos juntos na página da reserva, cada um com seu financeiro, parceiro e voucher.</p>
+        </div>
+        <template id="extraTpl">{% include "panel/_extra_service.html" with f=extras.empty_form num="__num__" %}</template>
+      {% endif %}
     </div>
     <div class="col-lg-5">
       <div class="card-p">
@@ -81,11 +93,12 @@
         {% include "panel/_field.html" with field=form.internal_notes %}
       </div>
       <div class="d-grid mt-3">
-        <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-check-lg"></i> {% if booking %}Salvar alterações{% else %}Cadastrar reserva{% endif %}</button>
+        <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-check-lg"></i> {% if booking %}Salvar alterações{% else %}Cadastrar <span id="extraCount"></span>{% endif %}</button>
       </div>
     </div>
   </div>
 </form>
 {{ form.pricing_data|json_script:"pricingData" }}
 <script src="{% static 'js/panel-booking.js' %}" defer></script>
+{% if extras %}<script src="{% static 'js/panel-extras.js' %}" defer></script>{% endif %}
 {% endblock %}

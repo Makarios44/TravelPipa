@@ -115,13 +115,20 @@
 
 <h2 class="h5 mt-4" id="despesas">Despesas de {{ month_name }}</h2>
 <div class="card-p">
-  <form method="post" action="{% url 'panel:expense_add' %}" class="expense-form" novalidate>{% csrf_token %}
+  <form method="post" action="{% url 'panel:expense_add' %}" novalidate>{% csrf_token %}
     <input type="hidden" name="mes" value="{{ month_param }}">
-    <select class="form-select form-select-sm" name="category" aria-label="Tipo">{% for value, label in expense_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+    <p class="small fw-semibold mb-1">Tipo da despesa</p>
+    <div class="expense-types mb-2" role="radiogroup" aria-label="Tipo da despesa">
+      {% for value, label in expense_categories %}
+        <label class="expense-type"><input type="radio" name="category" value="{{ value }}"{% if value == expense_type %} checked{% endif %}><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="expense-form">
     <input class="form-control form-control-sm" type="date" name="date" value="{{ default_expense_date }}" aria-label="Data">
     <input class="form-control form-control-sm" name="description" placeholder="Descrição (opcional)" aria-label="Descrição">
     <input class="form-control form-control-sm" name="amount" inputmode="decimal" placeholder="R$" aria-label="Valor">
     <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Lançar</button>
+    </div>
   </form>
   <p class="small muted mt-2 mb-2">Ex.: o gasto do Google Ads no mês (veja em Faturamento no Google Ads) e as taxas do Mercado Pago (no extrato). Entram no lucro líquido e no custo por cliente.</p>
   {% if expenses %}
@@ -135,6 +142,10 @@
         {% endfor %}
       </tbody>
     </table>
-  {% else %}<p class="small muted mb-0">Nenhuma despesa lançada neste mês.</p>{% endif %}
+  {% else %}<p class="small muted mb-0">Nenhuma despesa lançada em {{ month_name }}.</p>{% endif %}
+  {% if other_expense_months %}
+    <p class="small muted mt-2 mb-0"><i class="bi bi-calendar3"></i> Despesas de outros meses (cada despesa aparece no mês da data dela):
+      {% for m in other_expense_months %}<a href="?mes={{ m.param }}#despesas">{{ m.label }}</a> ({{ m.n }} · R$ {{ m.total|floatformat:"2g" }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  {% endif %}
 </div>
 {% endblock %}

@@ -150,7 +150,7 @@ class BookingRequest(TimeStampedModel):
     driver_token = models.UUIDField("código do voucher do motorista", null=True, blank=True, editable=False,
                                     db_index=True)
     people = models.PositiveSmallIntegerField("quantidade de pessoas",
-                                              validators=[MinValueValidator(1), MaxValueValidator(60)])
+                                              validators=[MinValueValidator(1), MaxValueValidator(200)])
     parent = models.ForeignKey("self", verbose_name="reserva principal do cliente", null=True, blank=True,
                                on_delete=models.SET_NULL, related_name="extras",
                                help_text="Outro serviço do mesmo cliente (ex.: passeio somado ao transfer).")
@@ -347,7 +347,9 @@ class Expense(models.Model):
 
     class Category(models.TextChoices):
         GOOGLE_ADS = "google_ads", "Google Ads"
+        SOCIAL_ADS = "social_ads", "Instagram / Facebook Ads"
         MERCADO_PAGO = "mercado_pago", "Taxas do Mercado Pago"
+        SOFTWARE = "software", "Site e sistemas"
         OTHER = "other", "Outros"
 
     date = models.DateField("data")
@@ -388,7 +390,7 @@ class BookingLink(models.Model):
     return_date = models.DateField("data da volta", null=True, blank=True)
     return_time = models.TimeField("horário da volta", null=True, blank=True)
     people = models.PositiveSmallIntegerField("pessoas (total, com crianças)", null=True, blank=True,
-                                              validators=[MinValueValidator(1), MaxValueValidator(60)])
+                                              validators=[MinValueValidator(1), MaxValueValidator(200)])
     children_ages = models.CharField("idades das crianças", max_length=60, blank=True)
     with_transport = models.BooleanField("buscando no hotel", default=False)
     total_price = models.DecimalField("valor total combinado (R$)", max_digits=10, decimal_places=2)

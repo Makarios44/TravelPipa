@@ -6,6 +6,7 @@ technical Django admin.
 Access: logged-in staff users only (is_staff). Every change is a POST with CSRF.
 """
 import datetime
+import re
 import hashlib
 import json
 from functools import wraps
@@ -33,7 +34,7 @@ from core.antispam import client_ip_hash
 from core.models import ContactMessage, SiteSettings, Testimonial
 from tours.models import Category, Experience, ExperienceImage
 
-from .forms import (BookingUpdateForm, DriverForm, ManualBookingForm, ReturnLegForm, VoucherForm, CategoryForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
+from .forms import (BookingUpdateForm, DriverForm, ExtraServiceFormSet, ManualBookingForm, ReturnLegForm, VoucherForm, CategoryForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
                     PhotoAltForm, PhotoUploadForm, SiteSettingsForm, TestimonialForm)
 
 ACTIVE_STATUSES = [BookingRequest.Status.PENDING, BookingRequest.Status.CONTACTED, BookingRequest.Status.CONFIRMED]
@@ -663,17 +664,32 @@ def booking_create(request):
                    "people": max(main.people - len(main.children_list), 1), "children_ages": main.children_ages,
                    "status": BookingRequest.Status.CONFIRMED, "preferred_date": main.preferred_date}
     form = ManualBookingForm(request.POST or None, initial=initial)
-    if request.method == "POST" and form.is_valid():
-        booking = form.save(commit=False) if main else form.save()
-        if main:
-            booking.parent = main
+    extras = ExtraServiceFormSet(request.POST if "extra-TOTAL_FORMS" in request.POST else None, prefix="extra")
+    extras_ok = not extras.is_bound or extras.is_valid()
+    if request.method == "POST" and form.is_valid() and extras_ok:
+        with transaction.atomic():
+            booking = form.save(commit=False)
+            if main:
+                booking.parent = main
             booking.save()
-            messages.success(request, f"{booking.service_label} {booking.reference} adicionado aos serviços de {booking.full_name}.")
+            added = []
+            for extra in (extras if extras.is_bound else []):
+                if extra.cleaned_data and not extra.cleaned_data.get("DELETE"):
+                    service = extra.build(booking)
+                    service.save()
+                    added.append(service)
+        n = len(added) + 1
+        if main:
+            messages.success(request, f"{n} serviço{'s' if n > 1 else ''} adicionado{'s' if n > 1 else ''} "
+                                      f"para {booking.full_name}.")
+        elif added:
+            messages.success(request, f"Reserva de {booking.full_name} cadastrada com {n} serviços "
+                                      f"({booking.reference} e mais {len(added)}).")
         else:
             messages.success(request, f"Reserva {booking.reference} de {booking.full_name} cadastrada.")
         return redirect("panel:booking_detail", pk=booking.pk)
     return panel_render(request, "panel/booking_manual.html",
-                        {"section": "bookings", "form": form, "booking": None, "main": main})
+                        {"section": "bookings", "form": form, "extras": extras, "booking": None, "main": main})
 
 
 @staff_required
@@ -767,6 +783,8 @@ def _money_input(value, allow_negative=False):
         return None
     if "," in value:  # Brazilian format: 1.234,56
         value = value.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", value):  # 1.500 = mil e quinhentos, not 1,50
+        value = value.replace(".", "")
     try:
         amount = Decimal(value).quantize(Decimal("0.01"))
     except InvalidOperation:
@@ -854,6 +872,10 @@ def _month(value):
         return today.replace(day=1)
 
 
+MONTHS_PT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
+             "outubro", "novembro", "dezembro"]
+
+
 @staff_required
 def sales(request):
     """Month overview: what was sold, what came in, what is still to come, every trip of the month."""
@@ -879,6 +901,13 @@ def sales(request):
     from bookings.models import Expense
     expenses = list(Expense.objects.filter(date__gte=first, date__lt=nxt))
     E = Expense.Category
+    from django.db.models import Count, Sum
+    from django.db.models.functions import TruncMonth
+    other_months = [
+        {"param": row["m"].strftime("%Y-%m"), "label": f"{MONTHS_PT[row['m'].month - 1]} de {row['m'].year}",
+         "n": row["n"], "total": row["t"]}
+        for row in Expense.objects.exclude(date__gte=first, date__lt=nxt).annotate(m=TruncMonth("date"))
+        .values("m").annotate(n=Count("pk"), t=Sum("amount")).order_by("-m")[:6]]
     spent = {c: sum((e.amount for e in expenses if e.category == c), zero) for c in E.values}
     expenses_total = sum(spent.values(), zero)
     cash_in_total = deposits + received
@@ -905,10 +934,10 @@ def sales(request):
         row["commission"] += b.commission or zero
     month_legs = [leg for leg in trips.legs(base.exclude(status__in=(S.CANCELLED, S.REJECTED)))
                   if first <= leg.date < nxt]
-    months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
-              "outubro", "novembro", "dezembro"]
     return panel_render(request, "panel/sales.html", {
-        "section": "sales", "month_name": f"{months[first.month - 1]} de {first.year}",
+        "section": "sales", "month_name": f"{MONTHS_PT[first.month - 1]} de {first.year}",
+        "other_expense_months": other_months,
+        "expense_type": request.GET.get("tipo") if request.GET.get("tipo") in E.values else E.GOOGLE_ADS,
         "prev": prev.strftime("%Y-%m"), "next": nxt.strftime("%Y-%m"),
         "is_current": first == timezone.localdate().replace(day=1),
         "sold_count": len(sold), "total": total, "cash_in": cash_in_total, "deposits": deposits,
@@ -1032,21 +1061,24 @@ def site_settings(request):
 def expense_add(request):
     """A month's cost (Google Ads, Mercado Pago fees, others) for the net profit in Sales."""
     from bookings.models import Expense
-    back = reverse("panel:sales") + f"?mes={request.POST.get('mes', '')}#despesas"
+    category = request.POST.get("category", "")
+    tipo = f"&tipo={category}" if category in Expense.Category.values else ""
+    back = reverse("panel:sales") + f"?mes={request.POST.get('mes', '')}{tipo}#despesas"
     try:
         amount = _money_input(request.POST.get("amount"))
         date = datetime.date.fromisoformat(request.POST.get("date", ""))
     except ValueError:
-        messages.error(request, "Despesa não salva: confira a data e o valor (ex.: 210 ou 210,50).")
+        messages.error(request, "Despesa não salva: confira a data e o valor (ex.: 210, 1.500 ou 210,50).")
         return redirect(back)
-    category = request.POST.get("category", "")
     if not amount or category not in Expense.Category.values:
         messages.error(request, "Despesa não salva: escolha o tipo e digite um valor maior que zero.")
         return redirect(back)
-    Expense.objects.create(date=date, category=category, amount=amount,
-                           description=request.POST.get("description", "").strip()[:120])
-    messages.success(request, "Despesa lançada.")
-    return redirect(back)
+    expense = Expense.objects.create(date=date, category=category, amount=amount,
+                                     description=request.POST.get("description", "").strip()[:120])
+    brl = f"R$ {amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    messages.success(request, f"Despesa lançada: {expense.get_category_display()} {brl} em {date:%d/%m/%Y}.")
+    # Show the month of the expense (an expense dated last month lives in last month's page).
+    return redirect(reverse("panel:sales") + f"?mes={date:%Y-%m}{tipo}#despesas")
 
 
 @staff_required

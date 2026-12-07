@@ -730,3 +730,75 @@ class BookingEmailTests(PanelTestCase):
     def test_staff_only(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
+
+
+class MultiServiceBookingTests(PanelTestCase):
+    def post(self, extras, **main):
+        data = {"source": "whatsapp", "status": "confirmed", "experience": self.tour.pk, "full_name": "Grupo Silva",
+                "phone": "+55 84 98888-7777", "email": "silva@example.com", "service_language": "pt-br",
+                "people": "40", "preferred_date": "2027-01-10", "total_price": "4000",
+                "extra-TOTAL_FORMS": str(len(extras)), "extra-INITIAL_FORMS": "0",
+                "extra-MIN_NUM_FORMS": "0", "extra-MAX_NUM_FORMS": "30"}
+        data.update(main)
+        for i, e in enumerate(extras):
+            data.update({f"extra-{i}-{k}": v for k, v in e.items()})
+        return self.client.post(reverse("panel:booking_create"), data, follow=True)
+
+    def test_one_page_many_services(self):
+        page = self.post([
+            {"experience_title": "Transfer Natal → Pipa (van)", "preferred_date": "2027-01-09", "pickup_time": "14:30",
+             "people": "38", "children_ages": "5, 9", "pickup_place": "Aeroporto", "dropoff_place": "Hotel X",
+             "total_price": "2500", "driver_amount": "2000"},
+            {"experience": self.tour.pk, "preferred_date": "2027-01-11", "people": "12", "total_price": "1200"},
+            {"experience_title": "Removido", "preferred_date": "2027-01-12", "people": "2", "DELETE": "on"},
+        ])
+        self.assertContains(page, "cadastrada com 3 serviços")
+        main = BookingRequest.objects.get(full_name="Grupo Silva", parent=None)
+        extras = list(main.extras.order_by("preferred_date"))
+        self.assertEqual(len(extras), 2)
+        transfer, tour = extras
+        self.assertEqual((transfer.people, transfer.children_ages, transfer.total_price, transfer.driver_amount),
+                         (40, "5, 9", Decimal("2500"), Decimal("2000")))
+        self.assertEqual((transfer.phone, transfer.status, transfer.source), (main.phone, "confirmed", "whatsapp"))
+        self.assertEqual(tour.people, 12)
+        self.assertEqual(len(main.client_group()), 3)
+        self.assertContains(page, transfer.reference)
+
+    def test_errors_keep_everything(self):
+        page = self.post([{"experience_title": "", "preferred_date": "2027-01-11", "people": "5"}])
+        self.assertContains(page, "Escolha o serviço ou descreva.")
+        page = self.post([{"experience_title": "Passeio B", "preferred_date": "", "people": "2"}])
+        self.assertContains(page, "data-extra-num>2<")
+        self.assertFalse(BookingRequest.objects.filter(full_name="Grupo Silva").exists())
+
+    def test_big_groups(self):
+        self.post([], people="150")
+        self.assertEqual(BookingRequest.objects.get(full_name="Grupo Silva").people, 150)
+        page = self.post([], people="250", full_name="Grupo Grande")
+        self.assertContains(page, "Máximo de 200 pessoas")
+
+    def test_add_service_page_also_takes_many(self):
+        main = BookingRequest.objects.create(experience=self.tour, preferred_date=datetime.date(2027, 1, 10),
+                                             people=2, full_name="Ana", phone="1")
+        r = self.client.post(reverse("panel:booking_create") + f"?para={main.pk}", {
+            "source": "whatsapp", "status": "confirmed", "experience_title": "Passeio A", "full_name": "Ana",
+            "phone": "1", "service_language": "pt-br", "people": "2", "preferred_date": "2027-01-11",
+            "extra-TOTAL_FORMS": "1", "extra-INITIAL_FORMS": "0", "extra-0-experience_title": "Passeio B",
+            "extra-0-preferred_date": "2027-01-12", "extra-0-people": "2"}, follow=True)
+        self.assertContains(r, "2 serviços adicionados")
+        self.assertEqual(main.extras.count(), 2)
+
+
+class ExpenseUiTests(PanelTestCase):
+    def test_types_month_and_thousands(self):
+        from bookings.models import Expense
+        r = self.client.post(reverse("panel:expense_add"), {"category": "social_ads", "date": "2026-11-20",
+                                                             "amount": "1.500", "mes": "2026-12"}, follow=True)
+        e = Expense.objects.get()
+        self.assertEqual((e.category, e.amount), ("social_ads", Decimal("1500")))
+        self.assertContains(r, "Despesa lançada: Instagram / Facebook Ads R$ 1.500,00 em 20/11/2026")
+        self.assertContains(r, "Despesas de novembro de 2026")  # redirected to the expense's month
+        self.assertContains(r, 'value="social_ads" checked')  # the chosen type stays selected
+        december = self.client.get(reverse("panel:sales") + "?mes=2026-12")
+        self.assertContains(december, "Despesas de outros meses")
+        self.assertContains(december, "?mes=2026-11#despesas")
