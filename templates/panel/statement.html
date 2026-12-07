@@ -1,0 +1,47 @@
+{% extends "panel/base.html" %}
+{% block title %}Extrato{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>Extrato</h1>
+  <p class="sub">Tudo o que entrou e saiu no período, com nome e data, para conferir com o banco e o Mercado Pago.</p>
+</div>
+<a class="btn btn-primary" href="?de={{ start|date:'Y-m-d' }}&ate={{ end|date:'Y-m-d' }}&formato=pdf"><i class="bi bi-file-earmark-pdf"></i> Baixar PDF</a></div>
+
+<div class="card-p mb-3">
+  <form method="get" class="d-flex flex-wrap align-items-end gap-2">
+    <div><label class="form-label small mb-1" for="st-de">De</label><input class="form-control form-control-sm" type="date" id="st-de" name="de" value="{{ start|date:'Y-m-d' }}"></div>
+    <div><label class="form-label small mb-1" for="st-ate">Até</label><input class="form-control form-control-sm" type="date" id="st-ate" name="ate" value="{{ end|date:'Y-m-d' }}"></div>
+    <button class="btn btn-sm btn-outline-primary" type="submit">Ver</button>
+    <span class="ms-sm-2 d-flex flex-wrap gap-1">
+      {% for s in shortcuts %}<a class="btn btn-sm {% if s.active %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?de={{ s.de }}&ate={{ s.ate }}">{{ s.label }}</a>{% endfor %}
+    </span>
+  </form>
+</div>
+
+<div class="sales-cards mb-3">
+  <div class="card-p sales-card"><div class="l">Entradas</div><div class="v text-success">R$ {{ totals.in|floatformat:"2g" }}</div></div>
+  <div class="card-p sales-card"><div class="l">Saídas</div><div class="v text-danger">R$ {{ totals.out|floatformat:"2g" }}</div></div>
+  <div class="card-p sales-card"><div class="l">Saldo do período</div><div class="v">R$ {{ totals.balance|floatformat:"2g" }}</div><small>{{ totals.count }} lançamento{{ totals.count|pluralize }} · {{ start|date:"d/m/Y" }} a {{ end|date:"d/m/Y" }}</small></div>
+</div>
+
+<div class="card-p">
+  {% if items %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Data</th><th>Tipo</th><th>Nome</th><th>Serviço / descrição</th><th>Reserva</th><th class="text-end">Entrada</th><th class="text-end">Saída</th></tr></thead>
+      <tbody>
+        {% for e in items %}
+          <tr><td>{{ e.date|date:"d/m/Y" }}</td><td class="small">{{ e.kind }}</td><td>{{ e.name|default:"—" }}</td>
+            <td class="small muted">{{ e.detail|default:"—" }}</td>
+            <td>{% if e.booking_id %}<a href="{% url 'panel:booking_detail' e.booking_id %}">{{ e.reference }}</a>{% endif %}</td>
+            <td class="text-end text-success">{% if e.is_in %}R$ {{ e.amount|floatformat:"2g" }}{% endif %}</td>
+            <td class="text-end text-danger">{% if not e.is_in %}R$ {{ e.out_amount|floatformat:"2g" }}{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr class="fw-bold"><td colspan="5" class="text-end">Total</td><td class="text-end text-success">R$ {{ totals.in|floatformat:"2g" }}</td><td class="text-end text-danger">R$ {{ totals.out|floatformat:"2g" }}</td></tr></tfoot>
+    </table>
+  </div>
+  {% else %}<p class="muted mb-0">Nenhuma entrada ou saída neste período.</p>{% endif %}
+  <p class="small muted mt-3 mb-0">Entradas: sinais e links de pagamento pagos pelos clientes, e o restante da comissão recebido do motorista/guia ao fechar o serviço. Saídas: despesas lançadas em Vendas e repasses ao motorista/guia quando o cliente pagou à TravelPipa mais que a comissão.</p>
+</div>
+{% endblock %}

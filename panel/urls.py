@@ -38,6 +38,7 @@ urlpatterns = [
     path("reservas/<int:pk>/recibo/email/", views.receipt_email, name="receipt_email"),
     path("reservas/<int:pk>/pagamento/", views.payment_link_add, name="payment_link_add"),
     path("reservas/<int:pk>/email/", views.booking_email, name="booking_email"),
+    path("extrato/", views.statement, name="statement"),
     path("reservas/pagamento/<int:pk>/cancelar/", views.payment_link_cancel, name="payment_link_cancel"),
     path("vendas/despesas/<int:pk>/apagar/", views.expense_delete, name="expense_delete"),
     path("vendas/", views.sales, name="sales"),

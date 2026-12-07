@@ -18,7 +18,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Max, Q
-from django.http import Http404, HttpResponseBadRequest, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -1206,3 +1206,33 @@ def booking_link_delete(request, pk):
         messages.success(request, "Link apagado: ele não abre mais.")
     return redirect("panel:booking_links")
 
+
+
+@staff_required
+def statement(request):
+    """Statement of everything that came in and went out in a period, on screen and as a PDF."""
+    from . import statement as st
+    today = timezone.localdate()
+    first = today.replace(day=1)
+    last_month_end = first - datetime.timedelta(days=1)
+    shortcuts = [("Este mês", first, today), ("Mês passado", last_month_end.replace(day=1), last_month_end),
+                 ("Este ano", today.replace(month=1, day=1), today), ("Tudo", datetime.date(2024, 1, 1), today)]
+
+    def parse(name, default):
+        try:
+            return datetime.date.fromisoformat(request.GET.get(name, ""))
+        except ValueError:
+            return default
+    start, end = parse("de", first), parse("ate", today)
+    if end < start:
+        start, end = end, start
+    items = st.entries(start, end)
+    if request.GET.get("formato") == "pdf":
+        response = HttpResponse(st.pdf(items, start, end), content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="extrato-travelpipa-{start:%Y-%m-%d}-a-{end:%Y-%m-%d}.pdf"'
+        response["Cache-Control"] = "private, no-store"
+        return response
+    return panel_render(request, "panel/statement.html", {
+        "section": "statement", "items": items, "totals": st.totals(items), "start": start, "end": end,
+        "shortcuts": [{"label": label, "de": a.isoformat(), "ate": b.isoformat(),
+                       "active": (a, b) == (start, end)} for label, a, b in shortcuts]})

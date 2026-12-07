@@ -802,3 +802,39 @@ class ExpenseUiTests(PanelTestCase):
         december = self.client.get(reverse("panel:sales") + "?mes=2026-12")
         self.assertContains(december, "Despesas de outros meses")
         self.assertContains(december, "?mes=2026-11#despesas")
+
+
+class StatementTests(PanelTestCase):
+    def test_in_and_out_with_names_and_dates(self):
+        from bookings.models import Expense, PaymentLink
+        from panel import statement as st
+        tz = timezone.get_current_timezone()
+        at = lambda d: datetime.datetime.combine(d, datetime.time(12), tz)  # noqa: E731
+        d1, d2, d3 = datetime.date(2026, 12, 2), datetime.date(2026, 12, 5), datetime.date(2026, 12, 9)
+        b = BookingRequest.objects.create(experience=self.tour, preferred_date=d3, people=2, full_name="Ana Souza",
+                                          phone="1", status="confirmed", total_price=Decimal("460"),
+                                          deposit_received=Decimal("50"))
+        BookingRequest.objects.filter(pk=b.pk).update(deposit_received_at=at(d1))
+        PaymentLink.objects.create(booking=b, amount=Decimal("100"), status="paid", paid_amount=Decimal("100"),
+                                   paid_at=at(d2), description="cadeirinha")
+        # Closed: commission 120 in total → 50 deposit + 100 link = 150 with us → we pass 30 on to the driver.
+        BookingRequest.objects.filter(pk=b.pk).update(commission_received=Decimal("70"), commission_received_at=at(d3))
+        Expense.objects.create(date=d2, category="google_ads", amount=Decimal("80"), description="campanha")
+        Expense.objects.create(date=datetime.date(2026, 11, 30), category="other", amount=Decimal("999"))
+        items = st.entries(datetime.date(2026, 12, 1), datetime.date(2026, 12, 31))
+        self.assertEqual([(e.date, e.kind, e.amount) for e in items], [
+            (d1, "Sinal", Decimal("50")), (d2, "Despesa", Decimal("-80")),
+            (d2, "Link de pagamento", Decimal("100")), (d3, "Repasse ao guia", Decimal("-30"))])
+        self.assertEqual(st.totals(items), {"in": Decimal("150"), "out": Decimal("110"), "balance": Decimal("40"),
+                                            "count": 4})
+        page = self.client.get(reverse("panel:statement") + "?de=2026-12-01&ate=2026-12-31")
+        self.assertContains(page, "Ana Souza")
+        self.assertContains(page, "R$ 150,00")
+        pdf = self.client.get(reverse("panel:statement") + "?de=2026-12-01&ate=2026-12-31&formato=pdf")
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+        self.assertIn("extrato-travelpipa-2026-12-01-a-2026-12-31.pdf", pdf["Content-Disposition"])
+
+    def test_staff_only(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("panel:statement")).status_code, 302)
