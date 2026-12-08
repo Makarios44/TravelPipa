@@ -2920,3 +2920,6 @@ msgstr[1] "%(n)s avaliações de quem reservou com a gente"
 
 msgid "Natal Airport to Pipa, with your driver confirmed the day before"
 msgstr "Do aeroporto de Natal a Pipa, com o motorista confirmado na véspera"
+
+msgid "Loading…"
+msgstr "Carregando…"

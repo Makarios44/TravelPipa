@@ -872,3 +872,16 @@ class HomeProofTests(PanelTestCase):
         self.assertContains(page, '<span class="num">5,0</span>')
         self.assertContains(page, "Passeios e transfers em Pipa,")
         self.assertNotContains(page, "Por que a TravelPipa")
+
+
+class SunsetLoaderTests(PanelTestCase):
+    def test_on_site_and_panel_without_inline_script(self):
+        page = self.client.get(reverse("panel:dashboard"))
+        self.assertContains(page, 'class="tp-loader"')
+        self.assertContains(page, "js/loader.js")
+        self.client.logout()
+        for lang, text in (("pt-br", "Carregando…"), ("en", "Loading…"), ("es", "Cargando…")):
+            site = self.client.get(f"/{lang}/")
+            self.assertContains(site, 'class="tp-loader"')
+            self.assertContains(site, text)
+            self.assertIn("script-src 'self'", site["Content-Security-Policy"])

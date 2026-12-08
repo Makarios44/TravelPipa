@@ -1,0 +1,38 @@
+/* TravelPipa — sunset loader: the sun of the logo setting behind the two waves, the waves rolling.
+   Hidden by default (a page without JS never sees it). JS adds .tp-loading / .tp-leaving to <html>;
+   the overlay fades in only after 350 ms, so fast pages and quick clicks never flash it. */
+.tp-loader {
+  position: fixed; inset: 0; z-index: 2100; /* above Bootstrap modals (1055) and the skip link (2000) */
+  display: grid; place-items: center; align-content: center; gap: 1rem;
+  background: #FFF8EF;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .25s ease, visibility 0s linear .25s;
+}
+.tp-loading .tp-loader, .tp-leaving .tp-loader {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity .3s ease .35s, visibility 0s linear .35s;
+}
+.tp-loader-scene { width: 112px; height: 112px; overflow: hidden; }
+.tp-loader-scene svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.tp-loader-sun { fill: #FFB547; transform-box: fill-box; transform-origin: center; animation: tp-sunset 2.4s cubic-bezier(.45, 0, .25, 1) infinite; }
+.tp-loader-glow { fill: #FFB547; opacity: .18; transform-box: fill-box; transform-origin: center; animation: tp-sunset 2.4s cubic-bezier(.45, 0, .25, 1) infinite; }
+.tp-loader-sea { fill: rgba(255, 248, 239, 1); }
+.tp-loader-wave { fill: none; stroke-width: 2.6; stroke-linecap: round; animation: tp-roll 1.2s linear infinite; }
+.tp-loader-wave.w1 { stroke: #007F86; }
+.tp-loader-wave.w2 { stroke: #F47745; animation-duration: 1.6s; animation-direction: reverse; }
+.tp-loader-text { margin: 0; font: 600 .9375rem/1.3 "Inter", system-ui, sans-serif; color: #123B50; letter-spacing: .01em; }
+
+/* The sun sinks behind the sea, stays under it a moment, then rises again for the next loop. */
+@keyframes tp-sunset {
+  0%   { transform: translateY(-2px); }
+  55%  { transform: translateY(15px); }
+  70%  { transform: translateY(15px); }
+  100% { transform: translateY(-2px); }
+}
+/* Each wave path is two periods long: moving one period (12.8 units) loops seamlessly. */
+@keyframes tp-roll { from { transform: translateX(0); } to { transform: translateX(-12.8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-loader-sun, .tp-loader-glow, .tp-loader-wave { animation: none; }
+}
+@media print { .tp-loader { display: none; } }
