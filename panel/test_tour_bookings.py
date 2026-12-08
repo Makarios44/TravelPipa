@@ -875,6 +875,21 @@ class HomeProofTests(PanelTestCase):
 
 
 class SunsetLoaderTests(PanelTestCase):
+    def test_only_on_booking_and_payment_actions(self):
+        from bookings.models import PaymentLink
+        b = BookingRequest.objects.create(experience=self.tour, preferred_date=datetime.date(2027, 1, 10), people=2,
+                                          full_name="Ana", phone="1", service_language="es", status="confirmed")
+        link = PaymentLink.objects.create(booking=b, amount=Decimal("50"), mp_init_point="https://mp.example/x")
+        with override_settings(MERCADOPAGO_ACCESS_TOKEN="APP_USR-x"):
+            page = self.client.get(reverse("payment", args=[link.token]))
+        self.assertContains(page, 'href="https://mp.example/x" data-loader')
+        self.assertContains(page, "Cargando…")  # the customer's language
+        manual = self.client.get(reverse("panel:booking_create"))
+        self.assertContains(manual, 'id="manualBooking" data-loader')
+        self.client.logout()
+        home = self.client.get("/pt-br/").content.decode()
+        self.assertNotIn("data-loader", home)  # ordinary pages never show it
+
     def test_on_site_and_panel_without_inline_script(self):
         page = self.client.get(reverse("panel:dashboard"))
         self.assertContains(page, 'class="tp-loader"')

@@ -55,7 +55,7 @@
           <td class="text-end">
             {% if b.commission_received_at %}<span class="badge text-bg-success">fechado</span>
             {% elif b.total_price is not None %}
-              <form method="post" action="{% url 'panel:booking_finance' b.pk %}" class="d-inline-flex align-items-center gap-1">{% csrf_token %}
+              <form method="post" action="{% url 'panel:booking_finance' b.pk %}" class="d-inline-flex align-items-center gap-1" data-loader>{% csrf_token %}
                 <input type="hidden" name="action" value="confirm"><input type="hidden" name="next" value="{{ this_url }}">
                 <input class="form-control form-control-sm sales-earn" name="earned" inputmode="decimal" placeholder="recebi R$" aria-label="Comissão recebida" value="{% if b.commission is not None %}{{ b.commission|floatformat:'2' }}{% endif %}">
                 <button class="btn btn-sm btn-outline-success py-0" type="submit" title="Fechar com este valor de comissão"><i class="bi bi-check2"></i></button>

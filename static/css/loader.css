@@ -1,6 +1,6 @@
 /* TravelPipa — sunset loader: the sun of the logo setting behind the two waves, the waves rolling.
-   Hidden by default (a page without JS never sees it). JS adds .tp-loading / .tp-leaving to <html>;
-   the overlay fades in only after 350 ms, so fast pages and quick clicks never flash it. */
+   Only while a booking or a payment is being sent (JS adds .tp-leaving to <html> for [data-loader]).
+   Hidden by default: a page without JS never sees it. */
 .tp-loader {
   position: fixed; inset: 0; z-index: 2100; /* above Bootstrap modals (1055) and the skip link (2000) */
   display: grid; place-items: center; align-content: center; gap: 1rem;
@@ -8,9 +8,9 @@
   opacity: 0; visibility: hidden; pointer-events: none;
   transition: opacity .25s ease, visibility 0s linear .25s;
 }
-.tp-loading .tp-loader, .tp-leaving .tp-loader {
+.tp-leaving .tp-loader {
   opacity: 1; visibility: visible; pointer-events: auto;
-  transition: opacity .3s ease .35s, visibility 0s linear .35s;
+  transition: opacity .25s ease .1s, visibility 0s linear .1s;
 }
 .tp-loader-scene { width: 112px; height: 112px; overflow: hidden; }
 .tp-loader-scene svg { width: 100%; height: 100%; display: block; overflow: visible; }

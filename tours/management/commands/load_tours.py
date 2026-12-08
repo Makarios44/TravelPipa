@@ -353,7 +353,7 @@ TOURS = [
         },
         "featured": True,
         "order": 1,
-        "price": Decimal("70.00"),
+        "price": Decimal("90.00"),
         "price_unit": "person",
         "price_is_starting": False,
         "pt": {

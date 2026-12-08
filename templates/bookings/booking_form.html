@@ -22,7 +22,7 @@
   <div class="container">
     <div class="row g-5">
       <div class="col-lg-8">
-        <form class="form-card" method="post" action="{% url 'bookings:request' %}" novalidate data-once>
+        <form class="form-card" method="post" action="{% url 'bookings:request' %}" novalidate data-once data-loader>
           {% csrf_token %}
           {% include "includes/antispam_fields.html" %}
 

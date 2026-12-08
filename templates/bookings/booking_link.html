@@ -43,7 +43,7 @@
           <p class="text-muted-tp mb-0" id="linkNoDep"{% if deposit %} hidden{% endif %}>{{ t.no_deposit }}</p>
         </div>
 
-        <form method="post" novalidate id="linkForm">{% csrf_token %}
+        <form method="post" novalidate id="linkForm" data-loader>{% csrf_token %}
           {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
           <h2 class="h5">{{ t.trip }}</h2>
           {% if form.direction %}

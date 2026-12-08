@@ -7,7 +7,7 @@
   <p class="sub">{% if main %}Escolha o passeio ou transfer extra. Os dados do cliente já vêm da reserva <a href="{% url 'panel:booking_detail' main.pk %}">{{ main.reference }}</a> e os dois serviços ficam juntos na página da reserva.{% elif booking %}Corrija data, pessoas, trajeto ou valores. Motorista, voucher e financeiro continuam na página da reserva.{% else %}Para clientes que reservaram direto com vocês (WhatsApp, Instagram, indicação). Depois de salvar, a reserva aparece em Viagens, Pendências e Vendas do mês como as do site.{% endif %}</p>
 </div>{% if booking %}<a class="btn btn-outline-secondary" href="{% url 'panel:booking_detail' booking.pk %}">Voltar</a>{% elif main %}<a class="btn btn-outline-secondary" href="{% url 'panel:booking_detail' main.pk %}">Voltar</a>{% endif %}</div>
 
-<form method="post" novalidate class="manual-booking" id="manualBooking">
+<form method="post" novalidate class="manual-booking" id="manualBooking" data-loader>
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
   <div class="row g-3">

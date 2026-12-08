@@ -1,38 +1,31 @@
-/* TravelPipa — sunset loader.
-   Loaded in <head> (not deferred) so the page knows it is loading before anything paints.
-   The overlay only becomes visible after a short delay (CSS), so fast pages never show it. */
+/* TravelPipa — sunset loader, only while a booking or a payment is being completed.
+   Shown when a form or a link marked with data-loader is used (booking forms, "Pay with Pix",
+   closing a service in the panel). Everything else on the site navigates without it. */
 (function () {
   "use strict";
   var root = document.documentElement;
-  var MAX_MS = 6000;  // never keep the overlay longer than this, whatever happens
-  root.classList.add("tp-loading");
+  var MAX_MS = 8000;  // never keep the overlay longer than this, whatever happens
+  var timer = null;
 
-  function done() { root.classList.remove("tp-loading", "tp-leaving"); }
-  window.addEventListener("load", done);
-  window.addEventListener("pageshow", function (e) { if (e.persisted) done(); });  // back/forward cache
-  setTimeout(done, MAX_MS);
-
-  function leaving() {
+  function hide() { root.classList.remove("tp-leaving"); }
+  function show() {
     root.classList.add("tp-leaving");
-    setTimeout(function () { root.classList.remove("tp-leaving"); }, MAX_MS);
+    clearTimeout(timer);
+    timer = setTimeout(hide, MAX_MS);
   }
+  window.addEventListener("pageshow", function (e) { if (e.persisted) hide(); });  // back from Mercado Pago
 
   document.addEventListener("click", function (e) {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    var a = e.target.closest && e.target.closest("a[href]");
-    if (!a || a.target === "_blank" || a.hasAttribute("download") || a.hasAttribute("data-no-loader")) return;
-    var url;
-    try { url = new URL(a.href, location.href); } catch (err) { return; }
-    if (url.origin !== location.origin) return;  // WhatsApp, Mercado Pago, maps...
-    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;  // same page
-    if (/\.(pdf|png|jpe?g|zip)$/i.test(url.pathname) || url.searchParams.get("formato") === "pdf") return;
-    leaving();
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest("a[data-loader]");
+    if (!a || a.target === "_blank") return;
+    setTimeout(function () { if (!e.defaultPrevented) show(); }, 0);
   });
 
   document.addEventListener("submit", function (e) {
     var form = e.target;
-    if (e.defaultPrevented || form.target === "_blank" || form.hasAttribute("data-no-loader")) return;
-    // Let validation run first: only show the sunset when the browser will really submit.
-    setTimeout(function () { if (!e.defaultPrevented) leaving(); }, 0);
+    if (!form.hasAttribute("data-loader") || form.target === "_blank") return;
+    // Other scripts (e.g. "send only once") run first; only show it when the form really goes.
+    setTimeout(function () { if (!e.defaultPrevented) show(); }, 0);
   });
 })();

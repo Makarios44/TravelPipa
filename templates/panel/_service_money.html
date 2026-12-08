@@ -59,7 +59,7 @@
           <button class="btn btn-sm btn-link" type="submit">Reabrir</button>
         </form>
       {% else %}
-        <form method="post" action="{% url 'panel:booking_finance' s.pk %}" class="close-form" data-total="{{ s.total_price|floatformat:'2' }}" data-deposit="{{ s.deposit_paid|floatformat:'2' }}" data-staff="{{ s.staff_word }}" data-expected="{% if s.commission is not None %}{{ s.commission|floatformat:'2' }}{% endif %}">{% csrf_token %}
+        <form method="post" action="{% url 'panel:booking_finance' s.pk %}" class="close-form" data-loader data-total="{{ s.total_price|floatformat:'2' }}" data-deposit="{{ s.deposit_paid|floatformat:'2' }}" data-staff="{{ s.staff_word }}" data-expected="{% if s.commission is not None %}{{ s.commission|floatformat:'2' }}{% endif %}">{% csrf_token %}
           <input type="hidden" name="action" value="confirm"><input type="hidden" name="next" value="{{ request.path }}#svc-{{ s.pk }}">
           <label class="form-label small fw-semibold mb-1" for="earn-{{ s.pk }}">Fechar: quanto você recebeu de comissão no total?</label>
           <div class="input-group input-group-sm">
