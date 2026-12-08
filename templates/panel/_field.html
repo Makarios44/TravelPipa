@@ -15,7 +15,7 @@
           {% if ".mp4" in name or ".webm" in name %}
             <a href="{{ field.value.url }}" target="_blank" rel="noopener" class="file-video"><i class="bi bi-play-circle"></i> {{ field.value.name|cut:"experiences/videos/" }}</a>
           {% else %}
-            <a href="{{ field.value.url }}" target="_blank" rel="noopener"><img src="{{ field.value.url }}" alt="" loading="lazy"></a>
+            <a href="{{ field.value.url }}" target="_blank" rel="noopener"><img src="{{ field.value.url }}" alt="" width="240" height="180" loading="lazy"></a>
           {% endif %}
         {% endwith %}
         {% if not field.field.required %}

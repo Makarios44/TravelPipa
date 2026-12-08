@@ -12,7 +12,7 @@
 <section class="hero" aria-labelledby="hero-title">
   <div class="hero-media">
     {% if site.hero_image %}
-      <img src="{{ site.hero_image.url }}" alt="{% trans 'Panoramic view of Praia da Pipa, Brazil' %}" fetchpriority="high">
+      <img src="{{ site.hero_image.url }}" alt="{% trans 'Panoramic view of Praia da Pipa, Brazil' %}" width="1920" height="1080" fetchpriority="high">
     {% else %}
       <img src="{% static 'img/demo/hero-pipa-demo.jpg' %}" alt="" fetchpriority="high" width="1920" height="1080">
     {% endif %}
@@ -75,7 +75,7 @@
     <div class="transfer-hero-card reveal">
       <div class="media">
         {% with cover=main_transfer.cover %}
-          {% if cover %}<img src="{{ cover.image.url }}" alt="{{ cover.alt_text }}" loading="lazy" decoding="async">
+          {% if cover %}<img src="{{ cover.image.url }}" alt="{{ cover.alt_text }}" width="1200" height="900" loading="lazy" decoding="async">
           {% else %}<div class="img-placeholder" aria-hidden="true"><i class="bi bi-car-front"></i></div>{% endif %}
         {% endwith %}
       </div>
@@ -156,7 +156,7 @@
       <div class="col-lg-5 reveal">
         <div class="region-media">
           {% if site.about_image %}
-            <img src="{{ site.about_image.url }}" alt="{% trans 'Low tide at sunset in Praia da Pipa' %}" loading="lazy" decoding="async">
+            <img src="{{ site.about_image.url }}" alt="{% trans 'Low tide at sunset in Praia da Pipa' %}" width="900" height="1200" loading="lazy" decoding="async">
           {% else %}
             <img src="{% static 'img/demo/region-pipa-demo.jpg' %}" alt="" loading="lazy" decoding="async" width="1200" height="1500">
             <span class="demo-chip"><i class="bi bi-image" aria-hidden="true"></i> {% trans "Demo image" %}</span>

@@ -25,7 +25,7 @@
 <div class="row-list">
   {% for e in experiences %}
     <div class="row-item{% if not e.active %} off{% endif %}" data-row>
-      {% with cover=e.cover %}{% if cover %}<img class="thumb" src="{{ cover.image.url }}" alt="" loading="lazy">{% else %}<div class="thumb"><i class="bi bi-image"></i></div>{% endif %}{% endwith %}
+      {% with cover=e.cover %}{% if cover %}<img class="thumb" src="{{ cover.image.url }}" alt="" width="72" height="72" loading="lazy">{% else %}<div class="thumb"><i class="bi bi-image"></i></div>{% endif %}{% endwith %}
       <div>
         <a class="title" href="{% url 'panel:experience_edit' e.pk %}">{{ e.title_pt|default:e.title_en }}</a>
         <div class="meta">

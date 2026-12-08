@@ -23,7 +23,7 @@
       {% with t=main_transfer %}
       <div class="transfer-hero-card mb-5">
         <div class="media">
-          {% with cover=t.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="{{ cover.alt_text }}" decoding="async">{% else %}<div class="img-placeholder" aria-hidden="true"><i class="bi bi-car-front"></i></div>{% endif %}{% endwith %}
+          {% with cover=t.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="{{ cover.alt_text }}" width="1200" height="900" decoding="async">{% else %}<div class="img-placeholder" aria-hidden="true"><i class="bi bi-car-front"></i></div>{% endif %}{% endwith %}
         </div>
         <div class="body">
           <div class="d-flex flex-wrap gap-2 mb-3"><span class="chip chip-featured"><i class="bi bi-airplane" aria-hidden="true"></i> {% trans "Main route" %}</span>{% if t.rates %}<span class="trip-badge"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> {% trans "Round trip: each leg costs less" %}</span>{% elif t.price is not None %}<span class="trip-badge"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> {% trans "We negotiate a discount for round trips" %}</span>{% endif %}{% if t.is_demo %}<span class="demo-chip">{% trans "Demo" %}</span>{% endif %}</div>
