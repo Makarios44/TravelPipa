@@ -12,23 +12,20 @@
 </div>
 <p class="muted small">Serviços <strong>confirmados</strong> ou <strong>concluídos</strong> com data neste mês. Cada transfer ou passeio é fechado separado: você digita quanto recebeu de comissão e o sistema calcula o que ficou com o motorista ou guia. O que não foi fechado fica pendente.</p>
 
-<div class="sales-cards mb-4">
-  <div class="card-p sales-card"><div class="l">Entrou no caixa</div><div class="v text-success">R$ {{ cash_in|floatformat:"2g" }}</div><small>sinais R$ {{ deposits|floatformat:"2g" }} · comissões R$ {{ received|floatformat:"2g" }}</small></div>
-  <div class="card-p sales-card"><div class="l">Sua comissão</div><div class="v">R$ {{ commission|floatformat:"2g" }}</div><small>{{ closed_count }} serviço{{ closed_count|pluralize }} fechado{{ closed_count|pluralize }}</small></div>
-  <div class="card-p sales-card"><div class="l">Pendentes de fechar</div><div class="v" style="color:#9a5b12">{{ pending|length }}</div><small>{% if to_complete %}previsto ainda R$ {{ to_complete|floatformat:"2g" }}{% else %}feche cada um quando receber{% endif %}</small></div>
-  <div class="card-p sales-card"><div class="l">Cobrado dos clientes</div><div class="v">R$ {{ total|floatformat:"2g" }}</div><small>{{ sold_count }} reserva{{ sold_count|pluralize }}{% if open_requests %} · {{ open_requests|length }} pedido{{ open_requests|length|pluralize }} em aberto{% endif %}{% if cancelled %} · {{ cancelled }} cancelada{{ cancelled|pluralize }}{% endif %}</small></div>
-</div>
-
-<div class="sales-cards mb-4">
-  <div class="card-p sales-card"><div class="l">Despesas do mês</div><div class="v text-danger">− R$ {{ expenses_total|floatformat:"2g" }}</div><small>{% for label, value in spent %}{{ label }} R$ {{ value|floatformat:"2g" }}{% if not forloop.last %} · {% endif %}{% empty %}<a href="#despesas">lance o Google Ads e as taxas</a>{% endfor %}</small></div>
-  <div class="card-p sales-card profit-card"><div class="l">Lucro líquido</div><div class="v {% if net < 0 %}text-danger{% else %}text-success{% endif %}">R$ {{ net|floatformat:"2g" }}</div><small>entrou no caixa − despesas</small></div>
-  <div class="card-p sales-card ads-card"><div class="l"><i class="bi bi-google"></i> Google Ads</div>
-    {% if ads.spent or ads.bookings %}
-      <div class="v">{% if ads.per_client is not None %}R$ {{ ads.per_client|floatformat:"2g" }}<span class="small fw-normal"> por cliente</span>{% else %}sem reservas{% endif %}</div>
-      <small>gasto R$ {{ ads.spent|floatformat:"2g" }} · {{ ads.bookings }} reserva{{ ads.bookings|pluralize }} do anúncio · trouxe R$ {{ ads.cash|floatformat:"2g" }} ({% if ads.result >= 0 %}+{% endif %}R$ {{ ads.result|floatformat:"2g" }})</small>
-    {% else %}<div class="v muted">—</div><small>lance o gasto do mês em Despesas</small>{% endif %}
+{# Estrutura dominante: um número só, o lucro líquido do mês. Por quê: a pergunta desta tela é "quanto sobrou". #}
+<section class="profit-hero mb-4" aria-label="Lucro líquido">
+  <div class="profit-main">
+    <p class="profit-label">Lucro líquido de {{ month_name }}</p>
+    <p class="profit-value{% if net < 0 %} neg{% endif %}">{% if net < 0 %}− {% endif %}R$ {{ net_abs|floatformat:"2g" }}</p>
+    <p class="profit-math">entrou <strong>R$ {{ cash_in|floatformat:"2g" }}</strong> no caixa (sinais R$ {{ deposits|floatformat:"2g" }} · comissões R$ {{ received|floatformat:"2g" }}) − saiu <strong>R$ {{ expenses_total|floatformat:"2g" }}</strong> em despesas{% if spent %} ({% for label, value in spent %}{{ label }} R$ {{ value|floatformat:"2g" }}{% if not forloop.last %} · {% endif %}{% endfor %}){% endif %}</p>
   </div>
-</div>
+  <dl class="profit-facts">
+    <div><dt>Sua comissão</dt><dd>R$ {{ commission|floatformat:"2g" }} <span>{{ closed_count }} fechado{{ closed_count|pluralize }}</span></dd></div>
+    <div><dt>Falta fechar</dt><dd{% if pending %} class="warn"{% endif %}>{{ pending|length }} <span>{% if to_complete %}previsto R$ {{ to_complete|floatformat:"2g" }}{% else %}serviço{{ pending|length|pluralize }}{% endif %}</span></dd></div>
+    <div><dt>Cobrado dos clientes</dt><dd>R$ {{ total|floatformat:"2g" }} <span>{{ sold_count }} reserva{{ sold_count|pluralize }}{% if open_requests %} · {{ open_requests|length }} em aberto{% endif %}</span></dd></div>
+    <div><dt>Google Ads</dt><dd>{% if ads.per_client is not None %}R$ {{ ads.per_client|floatformat:"2g" }} <span>por cliente · trouxe R$ {{ ads.cash|floatformat:"2g" }}</span>{% elif ads.spent %}sem reservas <span>gasto R$ {{ ads.spent|floatformat:"2g" }}</span>{% else %}— <span><a href="#despesas">lance o gasto</a></span>{% endif %}</dd></div>
+  </dl>
+</section>
 
 {% if short %}
   <div class="alert alert-danger small"><i class="bi bi-exclamation-octagon"></i> Recebido menos que o combinado:

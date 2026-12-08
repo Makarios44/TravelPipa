@@ -2857,3 +2857,69 @@ msgstr ""
 
 msgid "book/link/<uuid:token>/"
 msgstr "reservar/link/<uuid:token>/"
+
+msgid "Tours and transfers in Pipa,"
+msgstr "Passeios e transfers em Pipa,"
+
+msgid "run by locals."
+msgstr "com gente daqui."
+
+#, python-format
+msgid ""
+"%(tour)s from R$ %(price)s. Natal airport transfers with car and driver "
+"confirmed 12 h before."
+msgstr ""
+"%(tour)s a partir de R$ %(price)s. Transfer do aeroporto de Natal com carro "
+"e motorista confirmados 12 h antes."
+
+msgid ""
+"Natal airport transfers with car and driver confirmed 12 h before, and the "
+"best tours in Pipa."
+msgstr ""
+"Transfer do aeroporto de Natal com carro e motorista confirmados 12 h antes,"
+" e os melhores passeios de Pipa."
+
+msgid ""
+"Speedboat, 4x4 jeep and lagoon tours in Pipa, Brazil, and Natal airport "
+"transfers to Pipa. Book online with a small deposit and pay the rest on the "
+"day."
+msgstr ""
+"Passeios de lancha, jeep 4x4 e na lagoa em Pipa, e transfer do aeroporto de "
+"Natal para Pipa. Reserve online com um sinal pequeno e pague o resto no dia."
+
+msgid ""
+"Speedboat, jeep and lagoon tours, and transfers from Natal airport to Pipa. "
+"A small deposit online, the rest on the day."
+msgstr ""
+"Passeios de lancha, jeep e na lagoa, e transfer do aeroporto de Natal para "
+"Pipa. Um sinal pequeno online, o resto no dia."
+
+msgid ""
+"Drivers registered with DER/RN; car and driver confirmed 12 h before, with "
+"photos"
+msgstr ""
+"Motoristas cadastrados no DER/RN; carro e motorista confirmados 12 h antes, "
+"com fotos"
+
+msgid "Tour guides registered in Cadastur, Brazil's Ministry of Tourism"
+msgstr "Guias de turismo cadastrados no Cadastur, do Ministério do Turismo"
+
+#, python-format
+msgid "Agency registered in Cadastur, no. %(n)s"
+msgstr "Agência cadastrada no Cadastur, nº %(n)s"
+
+msgid ""
+"Answers in English, Portuguese and Spanish, before and during your trip"
+msgstr "Atendimento em português, inglês e espanhol, antes e durante a viagem"
+
+#, python-format
+msgid "%(n)s review from guests who booked with us"
+msgid_plural "%(n)s reviews from guests who booked with us"
+msgstr[0] "%(n)s avaliação de quem reservou com a gente"
+msgstr[1] "%(n)s avaliações de quem reservou com a gente"
+
+msgid "Natal Airport to Pipa, with your driver confirmed the day before"
+msgstr "Do aeroporto de Natal a Pipa, com o motorista confirmado na véspera"
+
+msgid "Loading…"
+msgstr "Carregando…"

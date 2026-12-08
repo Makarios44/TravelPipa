@@ -26,7 +26,11 @@ def home(request):
     tours = Experience.objects.tours()
     featured = list(tours.filter(featured=True)[:6]) or list(tours[:6])
     transfers = list(Experience.objects.transfers().order_by("-featured", "order")[:3])
-    testimonials = list(published_site_reviews()[:3])
+    priced = [e for e in tours if e.price]
+    hero_tour = min(priced, key=lambda e: e.price) if priced else None
+    all_reviews = list(published_site_reviews())
+    testimonials = all_reviews[:3]
+    rated = [r.rating for r in all_reviews if r.rating]
     categories = Category.objects.active().filter(is_transfer=False)
     rest = len(featured) - 1
     rest_col = "col-md-6" if rest in (2, 4) else "col-md-6 col-lg-4"
@@ -36,6 +40,12 @@ def home(request):
         "transfers": transfers,
         "main_transfer": transfers[0] if transfers else None,
         "testimonials": testimonials,
+        "hero_tour": hero_tour,
+        # The review in focus: a good one from a verified booking, the most detailed first.
+        "featured_review": max((r for r in all_reviews if (r.rating or 5) >= 4), default=None,
+                               key=lambda r: (r.from_customer, len(r.any_text or ""))),
+        "site_count": len(rated),
+        "site_average": (sum(rated) / len(rated)) if rated else None,
         "google_place_configured": bool(site.google_place_id),
         "categories": categories,
         "schema": json_ld(agency_schema(request, site)),

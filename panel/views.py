@@ -161,8 +161,23 @@ def dashboard(request):
     upcoming = (BookingRequest.objects.filter(preferred_date__gte=today, status__in=ACTIVE_STATUSES)
                 .select_related("experience__category").order_by("preferred_date", "created_at")[:6])
     latest = BookingRequest.objects.select_related("experience__category").order_by("-created_at")[:5]
+    # The agenda: every trip leg of today and the next two days (a round trip shows on both dates).
+    horizon = today + datetime.timedelta(days=2)
+    agenda_bookings = (BookingRequest.objects.select_related("experience__category")
+                       .filter(status__in=trips.OPEN_STATUSES + (BookingRequest.Status.DONE,))
+                       .filter(Q(preferred_date__range=(today, horizon)) | Q(return_date__range=(today, horizon))))
+    by_day = {today + datetime.timedelta(days=i): [] for i in range(3)}
+    for leg in trips.legs(agenda_bookings):
+        if leg.date in by_day:
+            by_day[leg.date].append(leg)
+    names = ["Hoje", "Amanhã", "Depois de amanhã"]
+    weekdays = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
+    agenda = [{"name": names[i], "date": d, "weekday": weekdays[d.weekday()], "legs": by_day[d]}
+              for i, d in enumerate(sorted(by_day))]
     return panel_render(request, "panel/dashboard.html", {
         "section": "dashboard",
+        "agenda": agenda,
+        "agenda_count": sum(len(d["legs"]) for d in agenda),
         "stats": {
             "pending": BookingRequest.objects.filter(status=BookingRequest.Status.PENDING).count(),
             "upcoming": BookingRequest.objects.filter(preferred_date__gte=today, status__in=ACTIVE_STATUSES).count(),
@@ -941,7 +956,7 @@ def sales(request):
         "prev": prev.strftime("%Y-%m"), "next": nxt.strftime("%Y-%m"),
         "is_current": first == timezone.localdate().replace(day=1),
         "sold_count": len(sold), "total": total, "cash_in": cash_in_total, "deposits": deposits,
-        "expenses": expenses, "expenses_total": expenses_total, "net": cash_in_total - expenses_total,
+        "expenses": expenses, "expenses_total": expenses_total, "net": cash_in_total - expenses_total, "net_abs": abs(cash_in_total - expenses_total),
         "spent": [(label, spent[value]) for value, label in E.choices if spent[value]], "ads": ads_info,
         "expense_categories": E.choices, "month_param": first.strftime("%Y-%m"),
         "default_expense_date": min(timezone.localdate(), nxt - datetime.timedelta(days=1)).isoformat(),

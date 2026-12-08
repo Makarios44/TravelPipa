@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{% trans "Pipa Tours, Experiences & Transfers" %}{% endblock %} | {{ site.site_name }}</title>
-  <meta name="description" content="{% block meta_description %}{% trans "Curated tours, local experiences and seamless transfers in Pipa, Brazil. Boat tours, buggy rides, nature trips and Natal airport transfers with personal assistance." %}{% endblock %}">
+  <meta name="description" content="{% block meta_description %}{% trans "Speedboat, 4x4 jeep and lagoon tours in Pipa, Brazil, and Natal airport transfers to Pipa. Book online with a small deposit and pay the rest on the day." %}{% endblock %}">
   {% block robots %}<meta name="robots" content="index, follow, max-image-preview:large">{% endblock %}
   <meta name="theme-color" content="#123B50">
 
@@ -18,7 +18,7 @@
   <meta property="og:site_name" content="{{ site.site_name }}">
   <meta property="og:type" content="{% block og_type %}website{% endblock %}">
   <meta property="og:title" content="{% block og_title %}{{ site.site_name }} — {% trans "Discover Pipa. Experience More." %}{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}{% trans "Curated tours, local experiences and seamless transfers in Pipa, Brazil." %}{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}{% trans "Speedboat, jeep and lagoon tours, and transfers from Natal airport to Pipa. A small deposit online, the rest on the day." %}{% endblock %}">
   <meta property="og:url" content="{{ canonical_url }}">
   <meta property="og:locale" content="{{ og_locale }}">
   {% block og_image %}{% if site.og_image %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ site.og_image.url }}">{% elif site.hero_image %}<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ site.hero_image.url }}">{% endif %}{% endblock %}
@@ -31,6 +31,8 @@
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/travelpipa.css' %}">
+  <link rel="stylesheet" href="{% static 'css/loader.css' %}">
+  <script src="{% static 'js/loader.js' %}"></script>
   {% if google_ads_id %}
   <script async src="https://www.googletagmanager.com/gtag/js?id={{ google_ads_id|urlencode }}"></script>
   <script src="{% static 'js/google-ads.js' %}" data-id="{{ google_ads_id }}" data-whatsapp="{{ google_ads_whatsapp_send_to }}"></script>
@@ -39,6 +41,7 @@
   {% block schema %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
+{% include "includes/loader.html" %}
 {% if is_staging %}<div class="staging-banner" role="note">AMBIENTE DE TESTES (branch model) — não é o site oficial · <a href="https://travelpipa.com.br">travelpipa.com.br</a></div>{% endif %}
   <a class="skip-link" href="#main">{% trans "Skip to content" %}</a>
 

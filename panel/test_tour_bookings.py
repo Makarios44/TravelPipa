@@ -838,3 +838,50 @@ class StatementTests(PanelTestCase):
     def test_staff_only(self):
         self.client.logout()
         self.assertEqual(self.client.get(reverse("panel:statement")).status_code, 302)
+
+
+class DashboardAgendaTests(PanelTestCase):
+    def test_next_three_days_with_return_legs(self):
+        self.as_transfer()
+        today = timezone.localdate()
+        BookingRequest.objects.create(experience=self.tour, preferred_date=today - datetime.timedelta(days=3),
+                                      round_trip=True, return_date=today + datetime.timedelta(days=1),
+                                      return_time=datetime.time(9, 30), people=2, full_name="Volta Amanhã",
+                                      phone="1", status="confirmed")
+        BookingRequest.objects.create(experience=self.tour, preferred_date=today + datetime.timedelta(days=5),
+                                      people=2, full_name="Longe Demais", phone="1", status="confirmed")
+        page = self.client.get(reverse("panel:dashboard"))
+        agenda = page.content.decode().split('class="agenda"')[1].split("Precisa de você")[0]
+        self.assertIn("Volta Amanhã", agenda)
+        self.assertIn("09:30", agenda)
+        self.assertIn("sem motorista", agenda)
+        self.assertNotIn("Longe Demais", agenda)
+        self.assertContains(page, "1 saída entre hoje e depois de amanhã")
+
+
+class HomeProofTests(PanelTestCase):
+    def test_featured_review_score_and_concrete_hero(self):
+        from core.models import Testimonial
+        self.client.logout()
+        Testimonial.objects.create(author_name="Camila R.", rating=5, text_pt="Vimos os golfinhos de pertinho!",
+                                   text_en="We saw the dolphins up close!", confirmed_real=True, active=True,
+                                   review_date=datetime.date(2026, 11, 20))
+        page = self.client.get("/pt-br/")
+        self.assertContains(page, "proof-quote")
+        self.assertContains(page, "Camila R.")
+        self.assertContains(page, '<span class="num">5,0</span>')
+        self.assertContains(page, "Passeios e transfers em Pipa,")
+        self.assertNotContains(page, "Por que a TravelPipa")
+
+
+class SunsetLoaderTests(PanelTestCase):
+    def test_on_site_and_panel_without_inline_script(self):
+        page = self.client.get(reverse("panel:dashboard"))
+        self.assertContains(page, 'class="tp-loader"')
+        self.assertContains(page, "js/loader.js")
+        self.client.logout()
+        for lang, text in (("pt-br", "Carregando…"), ("en", "Loading…"), ("es", "Cargando…")):
+            site = self.client.get(f"/{lang}/")
+            self.assertContains(site, 'class="tp-loader"')
+            self.assertContains(site, text)
+            self.assertIn("script-src 'self'", site["Content-Security-Policy"])
