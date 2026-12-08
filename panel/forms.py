@@ -2,7 +2,7 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 
-from bookings.models import BookingRequest
+from bookings.models import BookingLink, BookingRequest
 from core.i18n import SUFFIXES
 from core.images import ALLOWED_EXTENSIONS, MAX_UPLOAD_MB, optimize_image_field
 from core.models import SiteSettings, Testimonial
@@ -89,7 +89,9 @@ class ExperienceForm(PanelFormMixin, forms.ModelForm):
         model = Experience
         fields = (
             ["category", "slug", "order"] + EXPERIENCE_STATUS
-            + ["price", "currency", "price_unit", "price_is_starting"]
+            + ["price", "currency", "price_unit", "people_per_vehicle", "price_is_starting",
+               "child_free_until_age", "child_half_until_age", "commission_per_person",
+               "transport_extra_per_person", "commission_fixed"]
             + [f"{b}_{s}" for b in EXPERIENCE_TEXT_BASES + EXPERIENCE_SEO_BASES for s in SUFFIXES]
             + [f"{b}_{s}" for b in ("origin", "destination") for s in SUFFIXES]
             + ["transfer_type", "max_passengers", "transfer_rates", "group_from", "video", "video_poster"]
@@ -191,6 +193,219 @@ class TestimonialForm(PanelFormMixin, forms.ModelForm):
                 self.fields[name].help_text = "Escrito pelo cliente: não pode ser alterado."
 
 
+PANEL_MAX_PEOPLE = 200
+
+
+def fill_suggested_price(booking):
+    """Total of a booking typed without a price: from the experience, people, children and trip."""
+    exp = booking.experience
+    if exp and booking.total_price is None:
+        from tours.pricing import suggested_total
+        from tours.transfer_pricing import quote, summary_pt
+        is_round = bool(booking.round_trip and exp.is_transfer)
+        total, detail = suggested_total(exp, booking.people, booking.children_list, is_round,
+                                        booking.with_transport)
+        if booking.with_transport and exp.transport_extra_per_person:
+            detail = f"buscando no hotel: {detail}"
+        if total is not None:
+            booking.total_price = booking.quoted_total = total
+            q = quote(exp, booking.people, is_round) if exp.is_transfer else None
+            booking.quote_summary = (summary_pt(q, exp.currency) if q else "") or detail
+    if exp:
+        booking.experience_title = exp.title_en
+    return booking
+
+
+class ExtraServiceForm(forms.Form):
+    """One more service (tour or transfer) of the same client, typed on the new-booking page.
+
+    Not a PanelFormMixin: that styles widgets by reading form.errors in __init__, which would validate before
+    the formset adds its DELETE field."""
+    experience = forms.ModelChoiceField(
+        Experience.objects.select_related("category").order_by("category__order", "order"),
+        label="Serviço", required=False, empty_label="— outro serviço —")
+    experience_title = forms.CharField(label="Ou descreva o serviço", max_length=200, required=False)
+    preferred_date = forms.DateField(label="Data", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    pickup_time = forms.TimeField(label="Horário", required=False,
+                                  widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"))
+    people = forms.IntegerField(label="Adultos", min_value=1, max_value=PANEL_MAX_PEOPLE, initial=2)
+    children_ages = forms.CharField(label="Crianças (idades)", max_length=200, required=False,
+                                    widget=forms.TextInput(attrs={"placeholder": "Ex.: 4, 10", "inputmode": "numeric"}))
+    round_trip = forms.BooleanField(label="Ida e volta", required=False)
+    return_date = forms.DateField(label="Data da volta", required=False,
+                                  widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    return_time = forms.TimeField(label="Horário da volta", required=False,
+                                  widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"))
+    pickup_place = forms.CharField(label="Buscar em / encontro", max_length=200, required=False)
+    dropoff_place = forms.CharField(label="Levar para", max_length=200, required=False)
+    total_price = forms.DecimalField(label="Valor total (R$)", max_digits=10, decimal_places=2, min_value=0,
+                                     required=False, help_text="Vazio = calculado pelo site.")
+    driver_amount = forms.DecimalField(label="Parceiro fica com (R$)", max_digits=10, decimal_places=2,
+                                       min_value=0, required=False)
+    notes = forms.CharField(label="Observações", max_length=1000, required=False,
+                            widget=forms.Textarea(attrs={"rows": 2}))
+
+    def full_clean(self):
+        super().full_clean()
+        style_widgets(self)  # Bootstrap classes, and red borders on the fields with errors
+
+    def clean_children_ages(self):
+        from tours.pricing import parse_ages
+        try:
+            ages = parse_ages(self.cleaned_data.get("children_ages"))
+        except ValueError:
+            raise forms.ValidationError("Use só as idades (0 a 17), separadas por vírgula. Ex.: 4, 10")
+        return ", ".join(str(a) for a in ages)
+
+    def clean(self):
+        data = super().clean()
+        exp = data.get("experience")
+        if not exp and not (data.get("experience_title") or "").strip() and "experience" not in self.errors:
+            self.add_error("experience", "Escolha o serviço ou descreva.")
+        kids = len([a for a in (data.get("children_ages") or "").split(",") if a.strip()])
+        if data.get("people") and data["people"] + kids > PANEL_MAX_PEOPLE:
+            self.add_error("people", f"Máximo de {PANEL_MAX_PEOPLE} pessoas por serviço.")
+        if exp and not exp.is_transfer:
+            data["round_trip"], data["dropoff_place"] = False, ""
+        if data.get("round_trip"):
+            back, go = data.get("return_date"), data.get("preferred_date")
+            if not back:
+                self.add_error("return_date", "Informe a data da volta.")
+            elif go and back < go:
+                self.add_error("return_date", "A volta não pode ser antes da ida.")
+        else:
+            data["return_date"] = data["return_time"] = None
+        total, driver = data.get("total_price"), data.get("driver_amount")
+        if total is not None and driver is not None and driver > total:
+            self.add_error("driver_amount", "Não pode ser maior que o valor total.")
+        return data
+
+    def build(self, client):
+        """An unsaved booking for this service, with the client's data copied from the main booking."""
+        d = self.cleaned_data
+        kids = [a for a in (d.get("children_ages") or "").split(",") if a.strip()]
+        booking = BookingRequest(
+            parent=client.parent or client, source=client.source, status=client.status,
+            full_name=client.full_name, phone=client.phone, email=client.email,
+            service_language=client.service_language, consent_at=client.consent_at,
+            experience=d.get("experience"), experience_title=(d.get("experience_title") or "").strip(),
+            preferred_date=d["preferred_date"], pickup_time=d.get("pickup_time"),
+            people=d["people"] + len(kids), children_ages=d.get("children_ages") or "",
+            round_trip=bool(d.get("round_trip")), return_date=d.get("return_date"), return_time=d.get("return_time"),
+            pickup_place=d.get("pickup_place") or "", dropoff_place=d.get("dropoff_place") or "",
+            total_price=d.get("total_price"), driver_amount=d.get("driver_amount"), notes=d.get("notes") or "")
+        return fill_suggested_price(booking)
+
+
+class _ExtraServiceFormSet(forms.BaseFormSet):
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        for field in form.fields.values():  # unbound / empty forms are not cleaned: style them here
+            w = field.widget
+            if not isinstance(w, (forms.HiddenInput, forms.CheckboxInput)):
+                w.attrs.setdefault("class", "form-select" if isinstance(w, forms.Select) else "form-control")
+            elif isinstance(w, forms.CheckboxInput):
+                w.attrs.setdefault("class", "form-check-input")
+
+
+ExtraServiceFormSet = forms.formset_factory(ExtraServiceForm, formset=_ExtraServiceFormSet, extra=0, can_delete=True,
+                                            max_num=30, validate_max=True)
+
+
+class ManualBookingForm(PanelFormMixin, forms.ModelForm):
+    """A booking that came in outside the site (WhatsApp, Instagram, referral) or editing a booking's data."""
+    class Meta:
+        model = BookingRequest
+        fields = ["source", "status", "experience", "experience_title", "full_name", "phone", "email",
+                  "service_language", "people", "children_ages", "with_transport", "preferred_date", "pickup_time", "round_trip",
+                  "return_date",
+                  "return_time", "pickup_place", "dropoff_place", "flight_number", "total_price", "deposit_received",
+                  "driver_amount", "notes", "internal_notes"]
+        labels = {"experience": "Experiência", "experience_title": "Ou descreva o serviço",
+                  "people": "Adultos", "children_ages": "Crianças (idades)",
+                  "preferred_date": "Data (ou da ida)", "notes": "Observações do cliente",
+                  "deposit_received": "Sinal já recebido (R$)", "total_price": "Valor total combinado (R$)",
+                  "driver_amount": "Valor do motorista (R$)"}
+        help_texts = {"experience_title": "Só se não for nenhuma experiência do site.",
+                      "deposit_received": "Pix ou dinheiro que o cliente já pagou à agência.",
+                      "total_price": "Calculado pela experiência, pessoas e idades das crianças. Pode alterar.",
+                      "children_ages": "Uma idade por criança, separadas por vírgula. Ex.: 4, 10",
+                      "round_trip": "Para transfers: marque e informe a data da volta."}
+        widgets = {"preferred_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "return_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "pickup_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+                   "return_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+                   "notes": forms.Textarea(attrs={"rows": 2}), "internal_notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["experience"].queryset = Experience.objects.select_related("category").order_by(
+            "category__order", "order")
+        self.fields["experience"].required = False
+        self.fields["experience"].empty_label = "— outro serviço —"
+        if not self.instance.pk:
+            self.initial.setdefault("source", BookingRequest.Source.WHATSAPP)
+            self.initial.setdefault("status", BookingRequest.Status.CONFIRMED)
+            self.initial.setdefault("service_language", BookingRequest.Language.PT)
+            self.initial.setdefault("people", 2)
+        elif self.instance.children_list:
+            self.initial["people"] = max(self.instance.people - len(self.instance.children_list), 1)
+        self.fields["children_ages"].widget.attrs.update({"placeholder": "Ex.: 4, 10", "inputmode": "numeric"})
+        if self.instance.pk and self.instance.payment_status == BookingRequest.PaymentStatus.PAID:
+            del self.fields["deposit_received"]  # paid through Mercado Pago
+
+    def clean_children_ages(self):
+        from tours.pricing import parse_ages
+        try:
+            ages = parse_ages(self.cleaned_data.get("children_ages"))
+        except ValueError:
+            raise forms.ValidationError("Use só as idades (0 a 17), separadas por vírgula. Ex.: 4, 10")
+        self.ages = ages
+        return ", ".join(str(a) for a in ages)
+
+    def pricing_data(self):
+        """Prices of each experience, for the live total on the page (see static/js/panel-booking.js)."""
+        from tours.pricing import panel_payload
+        return {str(exp.pk): panel_payload(exp) for exp in self.fields["experience"].queryset}
+
+    def clean(self):
+        data = super().clean()
+        exp = data.get("experience")
+        if not exp and not (data.get("experience_title") or "").strip():
+            self.add_error("experience", "Escolha a experiência ou descreva o serviço.")
+        if data.get("people"):
+            data["people"] += len(getattr(self, "ages", []))  # "Adultos" on screen; people = everyone
+            if data["people"] > PANEL_MAX_PEOPLE:
+                self.add_error("people", f"Máximo de {PANEL_MAX_PEOPLE} pessoas por serviço.")
+        if not (exp and exp.transport_extra_per_person):
+            data["with_transport"] = False
+        if exp and not exp.is_transfer:
+            # Tours: no return leg, no flight and no drop-off.
+            data["round_trip"] = False
+            data["flight_number"] = data["dropoff_place"] = ""
+        if data.get("round_trip"):
+            back, go = data.get("return_date"), data.get("preferred_date")
+            if not back:
+                self.add_error("return_date", "Informe a data da volta.")
+            elif go and back < go:
+                self.add_error("return_date", "A volta não pode ser antes da ida.")
+        else:
+            data["return_date"], data["return_time"] = None, None
+        total, deposit, driver = data.get("total_price"), data.get("deposit_received"), data.get("driver_amount")
+        if total is not None:
+            if deposit is not None and deposit > total:
+                self.add_error("deposit_received", "O sinal não pode ser maior que o valor total.")
+            if driver is not None and driver > total:
+                self.add_error("driver_amount", "Esse valor não pode ser maior que o valor total.")
+        return data
+
+    def save(self, commit=True):
+        booking = fill_suggested_price(super().save(commit=False))
+        if commit:
+            booking.save()
+        return booking
+
+
 class BookingUpdateForm(PanelFormMixin, forms.ModelForm):
     class Meta:
         model = BookingRequest
@@ -203,7 +418,16 @@ class BookingUpdateForm(PanelFormMixin, forms.ModelForm):
                                          for value, label in BookingRequest.Status.choices]
         self.fields["deposit_amount"].label = "Valor do sinal (R$)"
         self.fields["deposit_amount"].help_text = (
-            "O cliente paga este valor pelo Mercado Pago (Pix ou cartão). Vazio = sem cobrança online.")
+            "O cliente paga este valor por Pix pelo Mercado Pago. Vazio = sem cobrança online.")
+        rule = self.instance.commission_by_rule if self.instance.pk else None
+        if rule:
+            if self.instance.total_price is not None:
+                rule = min(rule, self.instance.total_price)
+            self.fields["deposit_amount"].help_text += (
+                f" Sua comissão neste serviço: R$ {rule:.2f}".replace(".", ",")
+                + f" ({self.instance.commission_rule_text}) — é o sinal sugerido.")
+            if self.instance.deposit_amount is None and self.instance.payment_status != BookingRequest.PaymentStatus.PAID:
+                self.initial["deposit_amount"] = rule
         if self.instance.payment_status == BookingRequest.PaymentStatus.PAID:
             self.fields["deposit_amount"].disabled = True
             self.fields["deposit_amount"].help_text = "Sinal já pago: não pode ser alterado."
@@ -227,23 +451,59 @@ class BookingUpdateForm(PanelFormMixin, forms.ModelForm):
         return booking
 
 
+class ReturnLegForm(PanelFormMixin, forms.ModelForm):
+    """The return trip of a round trip: its own pickup, flight, guest notes, driver and amount to collect."""
+    class Meta:
+        model = BookingRequest
+        fields = ["return_time", "return_pickup_place", "return_dropoff_place", "return_flight_number",
+                  "return_notes", "return_collect", "return_driver_name", "return_driver_phone",
+                  "return_vehicle_model", "return_vehicle_plate"]
+        widgets = {"return_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+                   "return_notes": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, prefix="ret", **kwargs)
+        b = self.instance
+        if not b.return_pickup_place and b.dropoff_place:
+            self.fields["return_pickup_place"].widget.attrs["placeholder"] = b.dropoff_place
+        if not b.return_dropoff_place and b.pickup_place:
+            self.fields["return_dropoff_place"].widget.attrs["placeholder"] = b.pickup_place
+        if b.driver_name:
+            self.fields["return_driver_name"].widget.attrs["placeholder"] = f"{b.driver_name} (mesmo da ida)"
+
+    def clean_return_vehicle_plate(self):
+        return "".join(self.cleaned_data.get("return_vehicle_plate", "").split()).upper()
+
+    def clean(self):
+        data = super().clean()
+        collect, total = data.get("return_collect"), self.instance.total_price
+        if collect is not None and total is not None and collect > total:
+            self.add_error("return_collect", "Não pode ser maior que o valor total.")
+        if data.get("return_driver_name") and not data.get("return_vehicle_plate"):
+            self.add_error("return_vehicle_plate", "Informe a placa do carro da volta.")
+        return data
+
+
 class VoucherForm(PanelFormMixin, forms.ModelForm):
     """Trip details and amounts printed on the customer and driver vouchers."""
     class Meta:
         model = BookingRequest
-        fields = ["pickup_time", "pickup_place", "dropoff_place", "flight_number", "return_time",
+        fields = ["pickup_time", "pickup_place", "dropoff_place", "flight_number",
                   "total_price", "deposit_received"]
-        widgets = {"pickup_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
-                   "return_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
+        widgets = {"pickup_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, prefix="vch", **kwargs)
         booking = self.instance
+        if not booking.is_transfer:
+            # Tours: no destination and no flight, only where and when the guide meets the client.
+            del self.fields["dropoff_place"], self.fields["flight_number"]
+            self.fields["pickup_time"].label = "Horário do passeio"
+            self.fields["pickup_place"].label = "Local de encontro / busca"
+            self.fields["pickup_place"].help_text = "Ex.: Pousada Sol, Pipa — ou ponto de encontro do passeio"
         if booking.total_price is None and booking.quoted_total is not None:
             self.initial["total_price"] = booking.quoted_total
             self.fields["total_price"].help_text = "Sugerido pelo valor calculado na reserva; confira."
-        if not booking.round_trip:
-            del self.fields["return_time"]
         if booking.payment_status == BookingRequest.PaymentStatus.PAID:
             del self.fields["deposit_received"]
 
@@ -268,9 +528,20 @@ class DriverForm(PanelFormMixin, forms.ModelForm):
         super().__init__(*args, prefix="drv", **kwargs)
         for name in ("driver_photo", "vehicle_photo"):
             self.fields[name].widget.attrs["accept"] = "image/*"
+        if self.instance.pk and not self.instance.is_transfer:
+            from bookings.wording import as_guide
+            for field in self.fields.values():
+                field.label = as_guide(str(field.label))
+                if field.help_text:
+                    field.help_text = as_guide(str(field.help_text))
+            del self.fields["vehicle_der"]  # DER/RN is for transfers (passenger transport) only
+            self.fields["vehicle_model"].label = "Veículo / embarcação (opcional)"
+            self.fields["vehicle_plate"].label = "Placa (opcional)"
 
     def clean_vehicle_plate(self):
         plate = "".join(self.cleaned_data.get("vehicle_plate", "").split()).upper()
+        if not plate and self.instance.is_transfer and self.cleaned_data.get("driver_name"):
+            raise forms.ValidationError("Informe a placa do carro.")
         if plate and not (7 <= len(plate.replace("-", "")) <= 8 and plate.replace("-", "").isalnum()):
             raise forms.ValidationError("Placa inválida. Ex.: TOV8H80 ou ABC-1234.")
         return plate
@@ -311,3 +582,36 @@ class SiteSettingsForm(PanelFormMixin, forms.ModelForm):
     def text_tabs(self):
         return [{"code": code, "label": label, "fields": self.lang_fields(SETTINGS_TEXT_BASES, code),
                  "legal": self.lang_fields(SETTINGS_LEGAL_BASES, code)} for code, label in LANG_TABS]
+
+
+class BookingLinkForm(PanelFormMixin, forms.ModelForm):
+    """A booking agreed on WhatsApp: service, date and price; the customer fills in the rest from the link."""
+
+    class Meta:
+        model = BookingLink
+        # The customer picks date, time, people, round trip and flight on the link page.
+        fields = ["experience", "experience_title", "total_price", "deposit_amount", "full_name", "phone",
+                  "service_language", "source", "message", "expires_on"]
+        widgets = {"expires_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["experience"].queryset = Experience.objects.select_related("category").order_by(
+            "category__order", "order")
+        self.fields["experience"].empty_label = "— outro serviço —"
+        self.fields["experience"].label_from_instance = lambda e: e.title_pt or e.title_en
+        self.fields["experience"].required = False
+        self.fields["deposit_amount"].help_text = (
+            "Vazio = sua comissão no serviço, calculada pelas pessoas que o cliente escolher (ou 10% se não tiver "
+            "comissão). 0 = sem pagamento online.")
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("experience") and not (data.get("experience_title") or "").strip():
+            self.add_error("experience", "Escolha a experiência ou descreva o serviço.")
+        total, deposit = data.get("total_price"), data.get("deposit_amount")
+        if total is not None and total <= 0:
+            self.add_error("total_price", "Digite o valor combinado.")
+        if total is not None and deposit is not None and deposit > total:
+            self.add_error("deposit_amount", "O sinal não pode ser maior que o valor total.")
+        return data

@@ -1,31 +1,79 @@
 {% extends "panel/base.html" %}
+{% load booking_text static %}
 {% block title %}{{ booking.reference }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div><a class="small fw-semibold" href="{% url 'panel:bookings' %}">← Reservas</a>
     <h1 class="mt-1">{{ booking.reference }} <span class="badge-status st-{{ booking.status }} align-middle fs-6">{{ booking.status_label }}</span></h1>
-    <p class="sub">Recebida em {{ booking.created_at|date:"d/m/Y \à\s H:i" }}</p></div>
+    <p class="sub">{% if booking.source == "site" %}Recebida pelo site{% else %}Cadastrada pela equipe · origem: {{ booking.get_source_display }}{% endif %} em {{ booking.created_at|date:"d/m/Y \à\s H:i" }}</p></div>
   <div class="d-flex flex-wrap gap-2">
     {% if whatsapp_url %}<a class="btn btn-whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>{% endif %}
-    <a class="btn btn-outline-secondary" href="mailto:{{ booking.email }}?subject=TravelPipa%20-%20{{ booking.reference }}"><i class="bi bi-envelope"></i> E-mail</a>
+    <a class="btn btn-outline-secondary" href="{% url 'panel:booking_email' booking.pk %}"><i class="bi bi-envelope"></i> Enviar e-mail</a>
+    <a class="btn btn-outline-secondary" href="{% url 'panel:booking_edit' booking.pk %}"><i class="bi bi-pencil"></i> Editar dados</a>
+    {% if booking.status == "cancelled" or booking.status == "rejected" %}
+      <form method="post" action="{% url 'panel:booking_status' booking.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reactivate"><button class="btn btn-outline-primary" type="submit"><i class="bi bi-arrow-counterclockwise"></i> Reativar</button></form>
+    {% elif booking.status != "done" %}
+      <details class="cancel-box"><summary class="btn btn-outline-danger"><i class="bi bi-x-circle"></i> Cancelar reserva</summary>
+        <form method="post" action="{% url 'panel:booking_status' booking.pk %}" class="cancel-pop">{% csrf_token %}<input type="hidden" name="action" value="cancel">
+          <p class="small mb-2">A reserva vai para a aba <strong>Canceladas</strong> e sai das viagens.{% if booking.payment_status == "paid" %} O sinal foi pago pelo Mercado Pago: se for devolver, faça o reembolso lá.{% endif %}</p>
+          <button class="btn btn-sm btn-danger" type="submit">Confirmar cancelamento</button></form>
+      </details>
+    {% endif %}
   </div>
 </div>
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="card-p">
-      <h2><i class="bi bi-person"></i> Cliente e pedido</h2>
-      <dl class="dl">
-        <dt>Passeio</dt><dd>{% if booking.experience %}<a href="{% url 'panel:experience_edit' booking.experience.pk %}">{{ booking.experience.title_pt|default:booking.experience.title_en }}</a>{% else %}{{ booking.experience_title }} <small class="muted">(passeio excluído)</small>{% endif %}</dd>
-        <dt>{% if booking.round_trip %}Ida{% else %}Data do passeio{% endif %}</dt><dd>{{ booking.preferred_date|date:"l, d/m/Y" }}</dd>
-        {% if booking.round_trip %}<dt>Volta</dt><dd>{{ booking.return_date|date:"l, d/m/Y" }} <span class="badge text-bg-warning">Ida e volta{% if not booking.quote_summary %} — negociar desconto{% endif %}</span></dd>{% endif %}
-        <dt>Pessoas</dt><dd>{{ booking.people }}</dd>
-        {% if booking.quote_summary %}<dt>Valor mostrado ao cliente</dt><dd><strong>{{ booking.quote_summary }}</strong></dd>{% endif %}
+      <div class="svc-head">
+        <h2 class="mb-0"><i class="bi bi-{% if booking.is_transfer %}car-front{% else %}compass{% endif %}"></i> {{ booking.service_label }}</h2>
+        <span class="svc-kind svc-{% if booking.is_transfer %}transfer{% else %}tour{% endif %}">{% if booking.is_transfer %}{% if booking.round_trip %}Ida e volta{% else %}Só ida{% endif %}{% else %}Passeio{% endif %}</span>
+      </div>
+      <p class="svc-title">{% if booking.experience %}<a href="{% url 'panel:experience_edit' booking.experience.pk %}">{{ booking.service_title }}</a>{% else %}{{ booking.experience_title }} <small class="muted">(serviço excluído do catálogo)</small>{% endif %}</p>
+      <div class="leg-grid">
+        {% for leg in legs %}
+          <div class="leg-box{% if leg.done %} is-done{% endif %}">
+            <div class="leg-tag">{% if leg.view.label %}{{ leg.view.label }}{% elif booking.is_transfer %}Transfer{% else %}Passeio{% endif %}{% if leg.done %} <i class="bi bi-check-circle-fill" title="Concluído"></i>{% endif %}</div>
+            <div class="leg-when"><i class="bi bi-calendar3"></i> {{ leg.date|date:"D, d/m/Y" }}{% if leg.time %} <strong>às {{ leg.time|time:"H:i" }}</strong>{% else %} <span class="muted small">· horário a definir</span>{% endif %}</div>
+            {% if booking.is_transfer %}
+              <div class="leg-route">
+                <span>{{ leg.view.pickup|default:"—" }}</span>
+                <i class="bi bi-arrow-down"></i>
+                <span>{{ leg.view.dropoff|default:"—" }}</span>
+              </div>
+              {% if leg.view.flight %}<div class="leg-extra"><i class="bi bi-airplane"></i> Voo {{ leg.view.flight }}</div>{% endif %}
+            {% else %}
+              <div class="leg-extra"><i class="bi bi-geo-alt"></i> {{ leg.view.pickup|default:"Local de encontro a definir" }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="svc-facts">
+        {% if booking.with_transport %}<div><span>Transporte</span><strong>Buscando no hotel</strong></div>{% endif %}
+        <div><span>Pessoas</span><strong>{{ booking.people }}</strong>{% if booking.children_ages %} <small class="muted">(crianças: {{ booking.children_ages }} anos)</small>{% endif %}</div>
+        {% if booking.quote_summary %}<div><span>Valor mostrado ao cliente</span><strong>{{ booking.quote_summary }}</strong></div>{% endif %}
+      </div>
+    </div>
+
+    <div class="card-p mt-3" id="servicos">
+      <div class="svc-head">
+        <h2 class="mb-0"><i class="bi bi-cash-coin"></i> {% if group|length > 1 %}Serviços e financeiro{% else %}Financeiro{% endif %}</h2>
+        <a class="btn btn-sm btn-accent" href="{% url 'panel:booking_create' %}?para={{ booking.pk }}"><i class="bi bi-plus-lg"></i> Adicionar serviço</a>
+      </div>
+      {% if group|length > 1 %}<p class="small muted mb-2">Cada serviço tem as contas dele: abra um por vez. Fechar um não mexe nos outros.</p>{% endif %}
+      {% for s in group %}
+        {% include "panel/_service_money.html" with s=s %}
+      {% endfor %}
+    </div>
+
+    <div class="card-p mt-3">
+      <h2><i class="bi bi-person"></i> Cliente</h2>
+      <dl class="dl dl-compact">
         <dt>Nome</dt><dd>{{ booking.full_name }}</dd>
-        <dt>E-mail</dt><dd><a href="mailto:{{ booking.email }}">{{ booking.email }}</a></dd>
-        <dt>WhatsApp / telefone</dt><dd>{{ booking.phone }}</dd>
-        <dt>Idioma de atendimento</dt><dd>{{ booking.get_service_language_display }}</dd>
-        <dt>Observações do cliente</dt><dd>{{ booking.notes|default:"—"|linebreaksbr }}</dd>
-        <dt>Consentimento LGPD</dt><dd>{{ booking.consent_at|date:"d/m/Y H:i"|default:"—" }}</dd>
+        <dt>WhatsApp</dt><dd>{{ booking.phone }}</dd>
+        <dt>E-mail</dt><dd>{% if booking.email %}<a href="mailto:{{ booking.email }}">{{ booking.email }}</a>{% else %}<span class="muted">não informado</span>{% endif %}</dd>
+        <dt>Idioma</dt><dd>{{ booking.get_service_language_display }}</dd>
+        <dt>Observações</dt><dd>{{ booking.notes|tidy|default:"—"|linebreaksbr }}</dd>
+        <dt>LGPD</dt><dd>{{ booking.consent_at|date:"d/m/Y H:i"|default:"—" }}</dd>
       </dl>
     </div>
   </div>
@@ -40,17 +88,38 @@
       <button class="btn btn-primary w-100" type="submit"><i class="bi bi-check-lg"></i> Salvar atendimento</button>
     </form>
 
+    {% if booking.status != "cancelled" and booking.status != "rejected" %}
+      <div class="card-p mt-3" id="trechos">
+        <h2><i class="bi bi-signpost-split"></i> {% if legs|length > 1 %}Ida e volta{% else %}Viagem{% endif %}</h2>
+        {% for leg in legs %}
+          <div class="d-flex justify-content-between align-items-center gap-2 py-1">
+            <span>{% if leg.label %}<strong>{{ leg.label }}</strong> · {% endif %}{{ leg.date|date:"d/m/Y" }}{% if leg.time %} {{ leg.time|time:"H:i" }}{% endif %}
+              {% if leg.done %}<span class="badge text-bg-success ms-1">concluída</span>{% endif %}</span>
+            <form method="post" action="{% url 'panel:trip_leg' booking.pk leg.kind %}">{% csrf_token %}
+              <input type="hidden" name="next" value="{% url 'panel:booking_detail' booking.pk %}#trechos">
+              {% if leg.done %}<input type="hidden" name="undo" value="1"><button class="btn btn-sm btn-outline-secondary" type="submit">Desfazer</button>
+              {% else %}<button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-check2"></i> Concluir</button>{% endif %}
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
     <form method="post" class="card-p mt-3" id="voucher" novalidate>
       {% csrf_token %}
       <input type="hidden" name="form" value="voucher">
-      <h2><i class="bi bi-ticket-perforated"></i> Voucher da viagem</h2>
+      <h2><i class="bi bi-ticket-perforated"></i> {% if return_form %}Ida — voucher{% else %}Voucher da viagem{% endif %}</h2>
+      {% if booking.is_transfer %}
       <div class="row g-2">
         <div class="col-5">{% include "panel/_field.html" with field=voucher_form.pickup_time %}</div>
         <div class="col-7">{% include "panel/_field.html" with field=voucher_form.flight_number %}</div>
       </div>
       {% include "panel/_field.html" with field=voucher_form.pickup_place %}
       {% include "panel/_field.html" with field=voucher_form.dropoff_place %}
-      {% if voucher_form.return_time %}{% include "panel/_field.html" with field=voucher_form.return_time %}{% endif %}
+      {% else %}
+      {% include "panel/_field.html" with field=voucher_form.pickup_time %}
+      {% include "panel/_field.html" with field=voucher_form.pickup_place %}
+      {% endif %}
       <div class="row g-2">
         <div class="col-6">{% include "panel/_field.html" with field=voucher_form.total_price %}</div>
         {% if voucher_form.deposit_received %}<div class="col-6">{% include "panel/_field.html" with field=voucher_form.deposit_received %}</div>{% endif %}
@@ -59,7 +128,8 @@
         <dl class="voucher-sum">
           <div><dt>Valor total</dt><dd>R$ {{ booking.total_price|floatformat:"2g" }}</dd></div>
           <div><dt>Sinal pago</dt><dd>R$ {{ booking.deposit_paid|floatformat:"2g" }}{% if booking.payment_status == "paid" %} <small class="muted">(Mercado Pago)</small>{% endif %}</dd></div>
-          <div class="due"><dt>Motorista cobra no dia</dt><dd>R$ {{ booking.amount_due|floatformat:"2g" }}</dd></div>
+          {% if booking.links_paid %}<div><dt>Pago pelo link</dt><dd>R$ {{ booking.links_paid|floatformat:"2g" }}</dd></div>{% endif %}
+          <div class="due"><dt>{{ booking.staff_word|capfirst }} cobra no dia</dt><dd>R$ {{ booking.amount_due|floatformat:"2g" }}</dd></div>
         </dl>
       {% endif %}
       <div class="d-grid gap-2">
@@ -72,23 +142,25 @@
         <div class="d-grid gap-2">
           <a class="btn btn-outline-primary" href="{{ voucher_client_url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver voucher do cliente</a>
           {% if voucher_client_whatsapp %}<a class="btn btn-whatsapp" href="{{ voucher_client_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar ao cliente pelo WhatsApp</a>{% endif %}
-          <button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar ao cliente por e-mail</button>
+          {% if booking.email %}<button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar ao cliente por e-mail</button>{% endif %}
         </div>
-        <h3 class="h6 mt-4">Motorista <small class="muted">(valor total, sinal e quanto cobrar)</small></h3>
+        <h3 class="h6 mt-4">{{ booking.staff_word|capfirst }} <small class="muted">(valor total, sinal e quanto cobrar)</small></h3>
         <div class="d-grid gap-2">
-          <a class="btn btn-outline-primary" href="{{ voucher_driver_url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver voucher do motorista</a>
-          {% if voucher_driver_whatsapp %}<a class="btn btn-whatsapp" href="{{ voucher_driver_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar ao motorista pelo WhatsApp</a>
-          {% else %}<p class="small muted mb-0">Preencha o WhatsApp do motorista (quadro abaixo) para enviar a ele por aqui.</p>{% endif %}
+          <a class="btn btn-outline-primary" href="{{ voucher_driver_url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver voucher do {{ booking.staff_word }}</a>
+          {% if voucher_driver_whatsapp %}<a class="btn btn-whatsapp" href="{{ voucher_driver_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar ao {{ booking.staff_word }} pelo WhatsApp</a>
+          {% else %}<p class="small muted mb-0">Preencha o WhatsApp do {{ booking.staff_word }} (quadro abaixo) para enviar a ele por aqui.</p>{% endif %}
         </div>
-        <p class="small muted mt-2 mb-0">O voucher do motorista tem o telefone do cliente: envie só para o motorista da viagem. Os links param de funcionar 30 dias depois da viagem.</p>
+        <p class="small muted mt-2 mb-0">O voucher do {{ booking.staff_word }} tem o telefone do cliente: envie só para o {{ booking.staff_word }} da viagem. Os links param de funcionar 30 dias depois da viagem.</p>
       {% endif %}
     </form>
 
     <form method="post" enctype="multipart/form-data" class="card-p mt-3" id="motorista" novalidate>
       {% csrf_token %}
       <input type="hidden" name="form" value="driver">
-      <h2><i class="bi bi-car-front"></i> Motorista e carro</h2>
+      {% if booking.is_transfer %}<h2><i class="bi bi-car-front"></i> Motorista e carro{% if return_form %} (ida){% endif %}</h2>
       <p class="small muted">Confirme até <strong>12 horas antes</strong> da viagem: o site promete ao cliente o nome do motorista, a placa e as fotos.</p>
+      {% else %}<h2><i class="bi bi-person-badge"></i> Guia</h2>
+      <p class="small muted">Confirme até <strong>12 horas antes</strong> do passeio. Veículo e placa são opcionais (ex.: lancha não tem placa).</p>{% endif %}
       {% if booking.driver_sent_at %}<p class="small"><span class="badge text-bg-success"><i class="bi bi-check2"></i> Enviado por e-mail em {{ booking.driver_sent_at|date:"d/m \à\s H:i" }}</span></p>{% endif %}
       {% include "panel/_field.html" with field=driver_form.driver_name %}
       <div class="row g-2">
@@ -96,14 +168,14 @@
         <div class="col-5">{% include "panel/_field.html" with field=driver_form.vehicle_plate %}</div>
       </div>
       {% include "panel/_field.html" with field=driver_form.driver_phone %}
-      {% include "panel/_field.html" with field=driver_form.vehicle_der %}
+      {% if booking.is_transfer %}{% include "panel/_field.html" with field=driver_form.vehicle_der %}{% endif %}
       <div class="row g-2">
         <div class="col-sm-6">{% include "panel/_field.html" with field=driver_form.driver_photo %}</div>
         <div class="col-sm-6">{% include "panel/_field.html" with field=driver_form.vehicle_photo %}</div>
       </div>
       <div class="d-grid gap-2">
         <button class="btn btn-outline-secondary" type="submit" name="action" value="save"><i class="bi bi-check-lg"></i> Salvar</button>
-        <button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar por e-mail ao cliente</button>
+        {% if booking.email %}<button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled title="E-mail não configurado no servidor"{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar por e-mail ao cliente</button>{% endif %}
         {% if driver_whatsapp_url %}<a class="btn btn-whatsapp" href="{{ driver_whatsapp_url }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar pelo WhatsApp</a>{% endif %}
       </div>
       {% if driver_preview %}
@@ -112,6 +184,51 @@
         <p class="small muted mt-2 mb-0">No WhatsApp, as fotos não vão junto com o link: envie as duas fotos logo depois da mensagem.</p>
       {% endif %}
     </form>
+
+    {% if return_form %}
+    <form method="post" class="card-p mt-3 return-card" id="volta" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="form" value="return">
+      <h2><i class="bi bi-arrow-return-left"></i> Volta — {{ booking.return_date|date:"d/m/Y" }}
+        {% if booking.return_done_at %}<span class="badge text-bg-success">concluída</span>{% elif booking.outbound_done_at %}<span class="badge text-bg-info">ida concluída</span>{% endif %}</h2>
+      <p class="small muted">Dados só da volta. Campos vazios usam a sugestão em cinza: busca no destino da ida, levar ao embarque da ida e o mesmo motorista.</p>
+      <div class="row g-2">
+        <div class="col-5">{% include "panel/_field.html" with field=return_form.return_time %}</div>
+        <div class="col-7">{% include "panel/_field.html" with field=return_form.return_flight_number %}</div>
+      </div>
+      {% include "panel/_field.html" with field=return_form.return_pickup_place %}
+      {% include "panel/_field.html" with field=return_form.return_dropoff_place %}
+      {% include "panel/_field.html" with field=return_form.return_notes %}
+      {% include "panel/_field.html" with field=return_form.return_collect %}
+      <details class="mb-3"{% if booking.return_driver_name %} open{% endif %}><summary class="small fw-semibold">Motorista diferente na volta</summary>
+        <div class="mt-2">
+          {% include "panel/_field.html" with field=return_form.return_driver_name %}
+          <div class="row g-2">
+            <div class="col-7">{% include "panel/_field.html" with field=return_form.return_vehicle_model %}</div>
+            <div class="col-5">{% include "panel/_field.html" with field=return_form.return_vehicle_plate %}</div>
+          </div>
+          {% include "panel/_field.html" with field=return_form.return_driver_phone %}
+        </div>
+      </details>
+      <div class="d-grid"><button class="btn btn-outline-secondary" type="submit" name="action" value="save"><i class="bi bi-check-lg"></i> Salvar volta</button></div>
+      {% if return_missing %}
+        <p class="small muted mt-3 mb-0"><i class="bi bi-info-circle"></i> Para gerar os vouchers da volta, falta: {{ return_missing|join:", " }}.</p>
+      {% else %}
+        <h3 class="h6 mt-4">Cliente</h3>
+        <div class="d-grid gap-2">
+          <a class="btn btn-outline-primary" href="{{ return_client_url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver voucher da volta (cliente)</a>
+          {% if return_client_whatsapp %}<a class="btn btn-whatsapp" href="{{ return_client_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar volta ao cliente pelo WhatsApp</a>{% endif %}
+          {% if booking.email %}<button class="btn btn-primary" type="submit" name="action" value="email"{% if not email_ready %} disabled{% endif %}><i class="bi bi-envelope"></i> Salvar e enviar volta por e-mail</button>{% endif %}
+        </div>
+        <h3 class="h6 mt-4">Motorista da volta{% if return_leg.has_driver %}: {{ return_leg.driver_name }}{% endif %}</h3>
+        <div class="d-grid gap-2">
+          <a class="btn btn-outline-primary" href="{{ return_driver_url }}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> Ver voucher da volta (motorista)</a>
+          {% if return_driver_whatsapp %}<a class="btn btn-whatsapp" href="{{ return_driver_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar volta ao motorista pelo WhatsApp</a>
+          {% else %}<p class="small muted mb-0">Preencha o WhatsApp do motorista para enviar por aqui.</p>{% endif %}
+        </div>
+      {% endif %}
+    </form>
+    {% endif %}
 
     <div class="card-p mt-3">
       <h2><i class="bi bi-credit-card"></i> Sinal (Mercado Pago)</h2>
@@ -131,7 +248,7 @@
       {% elif not booking.deposit_amount %}
         <p class="small muted mb-0">Defina o <strong>valor do sinal</strong> no atendimento e salve para gerar o link de pagamento.</p>
       {% else %}
-        <p class="small muted">Sinal de <strong>R$ {{ booking.deposit_amount }}</strong>. Envie o link: o cliente paga com Pix ou cartão e a reserva fica marcada como paga sozinha.</p>
+        <p class="small muted">Sinal de <strong>R$ {{ booking.deposit_amount }}</strong>. Envie o link: o cliente paga com Pix e a reserva fica marcada como paga sozinha.</p>
         <div class="input-group mb-2">
           <input class="form-control form-control-sm" type="text" value="{{ deposit_url }}" readonly id="deposit-url" aria-label="Link do sinal">
           <button class="btn btn-outline-secondary btn-sm" type="button" data-copy="#deposit-url"><i class="bi bi-clipboard"></i> Copiar</button>
@@ -158,4 +275,5 @@
     </div>
   </div>
 </div>
+<script src="{% static 'js/panel-money.js' %}" defer></script>
 {% endblock %}

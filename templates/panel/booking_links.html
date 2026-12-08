@@ -1,0 +1,68 @@
+{% extends "panel/base.html" %}
+{% block title %}Link de reserva{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>Link de reserva</h1>
+  <p class="sub">Para quem combinou pelo WhatsApp e quer fechar. Você escolhe o serviço e o valor; o cliente abre o link, escolhe a data, o horário e as pessoas (no transfer, ida e volta e o voo), preenche os dados e paga o sinal por Pix. A reserva entra aqui já confirmada.</p>
+</div><a class="btn btn-outline-secondary" href="{% url 'panel:bookings' %}">Voltar</a></div>
+
+{% if new %}
+  <div class="card-p mb-3 link-ready" id="link-{{ new.pk }}">
+    <h2><i class="bi bi-check2-circle"></i> Link pronto: {{ new.title }}</h2>
+    <div class="input-group mb-2">
+      <input class="form-control" id="newLink" value="{{ new.url }}" readonly>
+      <button class="btn btn-outline-secondary" type="button" data-copy="#newLink"><i class="bi bi-clipboard"></i> Copiar link</button>
+    </div>
+    <textarea class="form-control form-control-sm mb-2" id="newMsg" rows="3" readonly>{{ new.message_text }}</textarea>
+    <div class="d-flex gap-2 flex-wrap">
+      <a class="btn btn-success" href="{{ new.whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Enviar pelo WhatsApp{% if not new.phone %} (escolher contato){% endif %}</a>
+      <button class="btn btn-outline-secondary" type="button" data-copy="#newMsg"><i class="bi bi-clipboard"></i> Copiar mensagem</button>
+      <a class="btn btn-outline-secondary" href="{{ new.url }}" target="_blank" rel="noopener">Ver como o cliente</a>
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <form method="post" novalidate class="card-p">{% csrf_token %}
+      <h2><i class="bi bi-link-45deg"></i> Novo link</h2>
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      {% include "panel/_field.html" with field=form.experience %}
+      {% include "panel/_field.html" with field=form.experience_title %}
+      <div class="row g-2">
+        <div class="col-sm-6">{% include "panel/_field.html" with field=form.total_price %}</div>
+        <div class="col-sm-6">{% include "panel/_field.html" with field=form.deposit_amount %}</div>
+      </div>
+      <h3 class="h6 mt-2">Cliente</h3>
+      <div class="row g-2">
+        <div class="col-sm-6">{% include "panel/_field.html" with field=form.full_name %}</div>
+        <div class="col-sm-6">{% include "panel/_field.html" with field=form.phone %}</div>
+      </div>
+      <div class="row g-2">
+        <div class="col-sm-6">{% include "panel/_field.html" with field=form.service_language %}</div>
+        <div class="col-sm-6">{% include "panel/_field.html" with field=form.source %}</div>
+      </div>
+      {% include "panel/_field.html" with field=form.message %}
+      {% include "panel/_field.html" with field=form.expires_on %}
+      <button class="btn btn-primary w-100" type="submit"><i class="bi bi-link-45deg"></i> Criar link</button>
+    </form>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-p">
+      <h2><i class="bi bi-clock-history"></i> Links enviados</h2>
+      {% for l in links %}
+        <div class="sent-link">
+          <div><strong>{{ l.title }}</strong><small class="d-block muted">R$ {{ l.total_price|floatformat:"2g" }}{% if l.full_name %} · {{ l.full_name }}{% endif %} · enviado {{ l.created_at|date:"d/m" }}{% if l.booking %} · viagem {{ l.booking.preferred_date|date:"d/m" }}{% endif %}</small></div>
+          <div class="text-end">
+            {% if l.is_used %}<a class="badge text-bg-success" href="{% url 'panel:booking_detail' l.booking.pk %}">virou {{ l.booking.reference }}</a>
+            {% elif l.is_expired %}<span class="badge text-bg-secondary">expirou</span>
+            {% else %}<span class="badge text-bg-warning">aguardando</span>
+              <a class="small d-block" href="{{ l.whatsapp }}" target="_blank" rel="noopener">reenviar</a>{% endif %}
+            {% if not l.is_used %}<form method="post" action="{% url 'panel:booking_link_delete' l.pk %}">{% csrf_token %}<button class="btn btn-link btn-sm text-danger p-0" type="submit">apagar</button></form>{% endif %}
+          </div>
+        </div>
+      {% empty %}<p class="small muted mb-0">Nenhum link ainda.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

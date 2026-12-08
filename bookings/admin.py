@@ -9,6 +9,7 @@ STATUS_COLORS = {
     "pending": "#F47745",
     "contacted": "#FFB547",
     "confirmed": "#007F86",
+    "done": "#2f7d4f",
     "rejected": "#8a8a8a",
     "cancelled": "#8a8a8a",
 }
@@ -40,7 +41,7 @@ class BookingRequestAdmin(admin.ModelAdmin):
     ]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("experience")
+        return super().get_queryset(request).select_related("experience__category")
 
     def has_add_permission(self, request):
         # Requests come only from the website form.

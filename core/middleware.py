@@ -99,3 +99,40 @@ class SecurityHeadersMiddleware:
         if content_type.startswith("text/html") and not request.path.startswith(self.admin_prefix):
             response.setdefault("Content-Security-Policy", self.policy_for(request))
         return response
+
+
+class AdSourceMiddleware:
+    """Remember (for 30 days) that a visitor arrived from a Google Ads click, so their booking says so.
+
+    Only visits carrying the ad's click id (gclid) or a cpc UTM touch the session; everyone else gets no cookie.
+    """
+    SESSION_KEY = "ad_source"
+    MAX_DAYS = 30
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        params = request.GET
+        from_ads = "gclid" in params or "gbraid" in params or "wbraid" in params or (
+            params.get("utm_medium", "").lower() in ("cpc", "ppc", "paid")
+            and "google" in params.get("utm_source", "").lower())
+        if from_ads and request.method == "GET":
+            from django.utils import timezone
+            request.session[self.SESSION_KEY] = {"source": "google_ads", "at": timezone.now().date().isoformat()}
+        return self.get_response(request)
+
+    @classmethod
+    def source_for(cls, request):
+        import datetime
+        from django.utils import timezone
+        data = request.session.get(cls.SESSION_KEY) if hasattr(request, "session") else None
+        if not isinstance(data, dict):
+            return None
+        try:
+            seen = datetime.date.fromisoformat(data.get("at", ""))
+        except ValueError:
+            return None
+        if (timezone.now().date() - seen).days > cls.MAX_DAYS:
+            return None
+        return data.get("source")

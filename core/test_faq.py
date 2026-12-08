@@ -21,7 +21,7 @@ class FaqPageTests(TestCase):
     def test_portuguese_and_spanish(self):
         pt = self.client.get("/pt-br/duvidas-frequentes/")
         self.assertContains(pt, "E se meu voo atrasar?")
-        self.assertContains(pt, "Os 90% restantes são pagos no dia")
+        self.assertContains(pt, "O restante é pago no dia")
         faq = next(s for s in self.schema(pt) if s.get("@type") == "FAQPage")
         self.assertEqual(faq["mainEntity"][0]["name"], "A TravelPipa é mesmo uma agência local?")
         es = self.client.get("/es/preguntas-frecuentes/")

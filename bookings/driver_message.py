@@ -14,6 +14,7 @@ from django.utils import timezone
 from core.models import SiteSettings
 
 from .notifications import email_configured, one_line
+from .wording import for_booking
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +68,8 @@ TEXTS = {
 
 
 def _texts(booking):
-    return TEXTS.get(booking.service_language, TEXTS["en"])
+    lang = booking.service_language if booking.service_language in TEXTS else "en"
+    return for_booking(TEXTS[lang], booking, lang)
 
 
 def _title(booking):
@@ -91,10 +93,11 @@ def message_body(booking, channel="email"):
              "", t["driver"].format(v=booking.driver_name)]
     if booking.vehicle_model:
         lines.append(t["car"].format(v=booking.vehicle_model))
-    lines.append(t["plate"].format(v=booking.vehicle_plate))
+    if booking.vehicle_plate:
+        lines.append(t["plate"].format(v=booking.vehicle_plate))
     if booking.driver_phone:
         lines.append(t["phone"].format(v=booking.driver_phone))
-    if booking.vehicle_der:
+    if booking.vehicle_der and booking.is_transfer:
         lines.append(t["der"])
     if _has_photos(booking):
         lines += ["", t["photos"] if channel == "email" else t["photos_wa"]]
@@ -127,6 +130,8 @@ def _attach(message, field, label):
 
 def send_email(booking):
     """E-mail the driver details (with photos) to the customer. Returns an error text or ""."""
+    if not booking.email:
+        return "Esta reserva não tem e-mail do cliente: envie pelo WhatsApp."
     if not booking.has_driver:
         return "Preencha pelo menos o nome do motorista e a placa."
     if not email_configured():

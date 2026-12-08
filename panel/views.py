@@ -6,6 +6,7 @@ technical Django admin.
 Access: logged-in staff users only (is_staff). Every change is a POST with CSRF.
 """
 import datetime
+import re
 import hashlib
 import json
 from functools import wraps
@@ -17,7 +18,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Max, Q
-from django.http import HttpResponseBadRequest, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -26,12 +27,14 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from bookings import driver_message, mercadopago, voucher as vouchers
+
+from . import trips
 from bookings.models import BookingRequest
 from core.antispam import client_ip_hash
 from core.models import ContactMessage, SiteSettings, Testimonial
 from tours.models import Category, Experience, ExperienceImage
 
-from .forms import (BookingUpdateForm, DriverForm, VoucherForm, CategoryForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
+from .forms import (BookingUpdateForm, DriverForm, ExtraServiceFormSet, ManualBookingForm, ReturnLegForm, VoucherForm, CategoryForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
                     PhotoAltForm, PhotoUploadForm, SiteSettingsForm, TestimonialForm)
 
 ACTIVE_STATUSES = [BookingRequest.Status.PENDING, BookingRequest.Status.CONTACTED, BookingRequest.Status.CONFIRMED]
@@ -61,6 +64,7 @@ def panel_render(request, template, context=None, status=200):
     context.setdefault("site", SiteSettings.load())
     context["nav_counts"] = {
         "bookings": BookingRequest.objects.filter(status=BookingRequest.Status.PENDING).count(),
+        "reminders": len(trips.reminders()),
         "messages": ContactMessage.objects.filter(handled=False).count(),
         "reviews": Testimonial.objects.awaiting_approval().count(),
     }
@@ -155,8 +159,8 @@ def password_change(request):
 def dashboard(request):
     today = timezone.localdate()
     upcoming = (BookingRequest.objects.filter(preferred_date__gte=today, status__in=ACTIVE_STATUSES)
-                .select_related("experience").order_by("preferred_date", "created_at")[:6])
-    latest = BookingRequest.objects.select_related("experience").order_by("-created_at")[:5]
+                .select_related("experience__category").order_by("preferred_date", "created_at")[:6])
+    latest = BookingRequest.objects.select_related("experience__category").order_by("-created_at")[:5]
     return panel_render(request, "panel/dashboard.html", {
         "section": "dashboard",
         "stats": {
@@ -389,9 +393,24 @@ def booking_list(request):
     status = request.GET.get("status", "")
     q = request.GET.get("q", "").strip()
     when = request.GET.get("when", "")
-    qs = BookingRequest.objects.select_related("experience")
-    if status in BookingRequest.Status.values:
+    kind = request.GET.get("tipo", "")
+    qs = BookingRequest.objects.select_related("experience__category")
+    S = BookingRequest.Status
+    transfer_q = (Q(experience__category__is_transfer=True)
+                  | Q(experience__isnull=True) & (Q(round_trip=True) | ~Q(flight_number="")
+                                                  | Q(experience_title__icontains="transfer")
+                                                  | Q(experience_title__icontains="traslado")))
+    if kind == "transfer":
+        qs = qs.filter(transfer_q)
+    elif kind == "passeio":
+        qs = qs.exclude(transfer_q)
+    else:
+        kind = ""
+    if status in S.values:
         qs = qs.filter(status=status)
+    elif status != "all":  # default: only bookings still in progress
+        status = ""
+        qs = qs.filter(status__in=trips.OPEN_STATUSES)
     if q:
         qs = qs.filter(Q(reference__icontains=q) | Q(full_name__icontains=q) | Q(email__icontains=q)
                        | Q(phone__icontains=q) | Q(experience_title__icontains=q))
@@ -400,10 +419,16 @@ def booking_list(request):
     else:
         qs = qs.order_by("-created_at")
     counts = dict(BookingRequest.objects.values_list("status").annotate(n=Count("id")))
-    tabs = [("", "Todas", sum(counts.values()))] + [
-        (value, label.split(" (")[0], counts.get(value, 0)) for value, label in BookingRequest.Status.choices]
+    label = {value: text.split(" (")[0] for value, text in S.choices}
+    label[S.PENDING] = "Novas"
+    label[S.CANCELLED] = "Canceladas"
+    tabs = ([("", "Em andamento", sum(counts.get(s, 0) for s in trips.OPEN_STATUSES))]
+            + [(s, label[s], counts.get(s, 0)) for s in (S.PENDING, S.CONTACTED, S.CONFIRMED, S.DONE,
+                                                          S.CANCELLED, S.REJECTED)]
+            + [("all", "Todas", sum(counts.values()))])
     return panel_render(request, "panel/booking_list.html", {
-        "section": "bookings", "bookings": qs[:200], "status": status, "q": q, "when": when, "tabs": tabs})
+        "section": "bookings", "bookings": qs[:200], "status": status, "q": q, "when": when, "tabs": tabs,
+        "kind": kind, "kinds": [("", "Tudo"), ("transfer", "Transfers"), ("passeio", "Passeios")]})
 
 
 def whatsapp_for(booking):
@@ -440,11 +465,11 @@ def deposit_link(request, booking):
 
 DEPOSIT_MESSAGES = {
     "pt-br": "Olá, {name}! Para garantir a sua reserva {ref}, o sinal é de R$ {amount}. "
-             "Você pode pagar com Pix ou cartão por este link seguro do Mercado Pago: {url}",
+             "Você pode pagar com Pix por este link seguro do Mercado Pago: {url}",
     "es": "¡Hola, {name}! Para asegurar tu reserva {ref}, la seña es de R$ {amount}. "
-          "Puedes pagar con Pix o tarjeta en este enlace seguro de Mercado Pago: {url}",
+          "Puedes pagar con Pix en este enlace seguro de Mercado Pago: {url}",
     "en": "Hi {name}! To secure your booking {ref}, the deposit is R$ {amount}. "
-          "You can pay with Pix or card on this secure Mercado Pago link: {url}",
+          "You can pay with Pix on this secure Mercado Pago link: {url}",
 }
 
 
@@ -478,12 +503,24 @@ def review_whatsapp_for(booking, url):
 
 @staff_required
 def booking_detail(request, pk):
-    booking = get_object_or_404(BookingRequest.objects.select_related("experience"), pk=pk)
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), pk=pk)
     posted = request.POST.get("form", "") if request.method == "POST" else None
     is_driver_post = posted == "driver"
     is_voucher_post = posted == "voucher"
     form = BookingUpdateForm(request.POST if posted == "" else None, instance=booking)
     voucher_form = VoucherForm(request.POST if is_voucher_post else None, instance=booking)
+    return_form = ReturnLegForm(request.POST if posted == "return" else None, instance=booking)
+    if posted == "return" and return_form.is_valid():
+        booking = return_form.save()
+        if request.POST.get("action") == "email":
+            error = vouchers.send_client_email(booking, request, "volta")
+            if error:
+                messages.error(request, error)
+            else:
+                messages.success(request, f"Voucher da volta enviado para {booking.email}.")
+        else:
+            messages.success(request, "Dados da volta salvos.")
+        return redirect(reverse("panel:booking_detail", args=[pk]) + "#volta")
     if is_voucher_post and voucher_form.is_valid():
         booking = voucher_form.save()
         if request.POST.get("action") == "email":
@@ -524,7 +561,47 @@ def booking_detail(request, pk):
         "driver_preview": driver_message.message_body(booking, "email") if booking.has_driver else "",
         "email_ready": driver_message.email_configured(),
         "voucher_form": voucher_form, "voucher_missing": vouchers.missing_for_voucher(booking),
-        **(_voucher_links(request, booking) if not vouchers.missing_for_voucher(booking) else {})})
+        "legs": trips.legs_for(booking),
+        **_group_context(booking, request),
+        **(_voucher_links(request, booking) if not vouchers.missing_for_voucher(booking) else {}),
+        **(_return_context(request, booking, return_form) if booking.round_trip and booking.return_date else {})})
+
+
+def _group_context(booking, request=None):
+    """The client's other services (a tour added to a transfer, etc.) and what is left to receive overall."""
+    from bookings import receipt as receipts
+    group = list(booking.client_group())
+    from bookings import payment_link as payments
+    for s in group:  # deposit receipt links and payment links, per service
+        available = receipts.is_available(s)
+        s.receipt_url = receipts.url(s, request) if available else ""
+        s.receipt_whatsapp = receipts.whatsapp_url(s, request) if available else ""
+        s.pay_links = [{"obj": p, "url": payments.url(p, request), "whatsapp": payments.whatsapp_url(p, request)}
+                       for p in s.payment_links.all() if p.status != "cancelled"]
+    active = [s for s in group if s.status not in (BookingRequest.Status.CANCELLED, BookingRequest.Status.REJECTED)]
+    total = sum((s.total_price or 0) for s in active)
+    deposit = sum((s.deposit_paid or 0) for s in active)
+    due = sum((s.amount_due or 0) for s in active)
+    partner_ok = all(s.driver_amount is not None and s.total_price is not None for s in active)
+    partner = sum((s.driver_amount or 0) for s in active)
+    no_price = [s.reference for s in active if s.total_price is None]
+    missing = f"Falta o valor de venda de {', '.join(no_price)}." if no_price else ""
+    return {"group": group, "group_active": active, "receipt_configured": receipts.configured(), "group_total": total, "group_deposit": deposit,
+            "group_due": due, "group_partner": partner, "group_partner_ok": partner_ok,
+            "group_commission": total - partner, "group_missing": missing}
+
+
+def _return_context(request, booking, form):
+    missing = vouchers.missing_for_voucher(booking, "volta")
+    ctx = {"return_form": form, "return_missing": missing, "return_leg": vouchers.leg_for(booking, "volta")}
+    if not missing:
+        ctx.update({
+            "return_client_url": vouchers.client_url(booking, request, "volta"),
+            "return_driver_url": vouchers.driver_url(booking, request, "volta"),
+            "return_client_whatsapp": vouchers.client_whatsapp_url(booking, request, "volta"),
+            "return_driver_whatsapp": vouchers.driver_whatsapp_url(booking, request, "volta"),
+        })
+    return ctx
 
 
 def _voucher_links(request, booking):
@@ -538,20 +615,346 @@ def _voucher_links(request, booking):
 
 @staff_required
 def trip_list(request):
-    """Confirmed trips by date, with what the driver has to collect."""
+    """Confirmed trips, one row per leg: a round trip shows the return alone once the outbound is done."""
     past = request.GET.get("when") == "past"
     today = timezone.localdate()
-    qs = BookingRequest.objects.select_related("experience").filter(status=BookingRequest.Status.CONFIRMED)
-    qs = (qs.filter(preferred_date__lt=today).order_by("-preferred_date", "-pickup_time") if past
-          else qs.filter(preferred_date__gte=today).order_by("preferred_date", "pickup_time"))
-    days = []
-    for booking in qs[:300]:
-        if not days or days[-1][0] != booking.preferred_date:
-            days.append((booking.preferred_date, []))
-        days[-1][1].append(booking)
+    S = BookingRequest.Status
+    if past:
+        qs = BookingRequest.objects.select_related("experience__category").filter(status__in=trips.SOLD_STATUSES)
+        legs = sorted(trips.legs(qs, done=True), key=lambda leg: (leg.date, leg.time or datetime.time()),
+                      reverse=True)[:300]
+    else:
+        qs = BookingRequest.objects.select_related("experience__category").filter(status=S.CONFIRMED)
+        legs = trips.legs(qs, done=False)[:300]
     return panel_render(request, "panel/trip_list.html", {
-        "section": "trips", "days": days, "past": past, "today": today,
-        "tomorrow": today + datetime.timedelta(days=1)})
+        "section": "trips", "days": trips.group_by_day(legs), "past": past, "today": today,
+        "tomorrow": today + datetime.timedelta(days=1), "reminders": trips.reminders(today),
+        "remind_days": trips.REMIND_DAYS})
+
+
+@staff_required
+@require_POST
+def trip_leg(request, pk, kind):
+    """Mark a leg as done (or undo)."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    if kind not in ("ida", "volta", "unica"):
+        raise Http404
+    done = request.POST.get("undo") != "1"
+    trips.mark_leg(booking, kind, done=done)
+    name = {"ida": "Ida", "volta": "Volta"}.get(kind, "Viagem")
+    if done:
+        messages.success(request, f"{name} de {booking.full_name} ({booking.reference}) concluída."
+                         + (" Reserva concluída." if booking.status == BookingRequest.Status.DONE else ""))
+    else:
+        messages.success(request, f"{name} de {booking.reference} voltou para as próximas viagens.")
+    return redirect(request.POST.get("next") or reverse("panel:trips"))
+
+
+@staff_required
+def booking_create(request):
+    """A booking that came in by WhatsApp, Instagram or referral: registered by the team."""
+    main = None
+    if request.GET.get("para", "").isdigit():
+        main = BookingRequest.objects.filter(pk=request.GET["para"]).first()
+        main = main and (main.parent or main)  # always attach to the client's first booking
+    initial = None
+    if main:
+        initial = {"full_name": main.full_name, "phone": main.phone, "email": main.email,
+                   "service_language": main.service_language, "source": main.source,
+                   "people": max(main.people - len(main.children_list), 1), "children_ages": main.children_ages,
+                   "status": BookingRequest.Status.CONFIRMED, "preferred_date": main.preferred_date}
+    form = ManualBookingForm(request.POST or None, initial=initial)
+    extras = ExtraServiceFormSet(request.POST if "extra-TOTAL_FORMS" in request.POST else None, prefix="extra")
+    extras_ok = not extras.is_bound or extras.is_valid()
+    if request.method == "POST" and form.is_valid() and extras_ok:
+        with transaction.atomic():
+            booking = form.save(commit=False)
+            if main:
+                booking.parent = main
+            booking.save()
+            added = []
+            for extra in (extras if extras.is_bound else []):
+                if extra.cleaned_data and not extra.cleaned_data.get("DELETE"):
+                    service = extra.build(booking)
+                    service.save()
+                    added.append(service)
+        n = len(added) + 1
+        if main:
+            messages.success(request, f"{n} serviço{'s' if n > 1 else ''} adicionado{'s' if n > 1 else ''} "
+                                      f"para {booking.full_name}.")
+        elif added:
+            messages.success(request, f"Reserva de {booking.full_name} cadastrada com {n} serviços "
+                                      f"({booking.reference} e mais {len(added)}).")
+        else:
+            messages.success(request, f"Reserva {booking.reference} de {booking.full_name} cadastrada.")
+        return redirect("panel:booking_detail", pk=booking.pk)
+    return panel_render(request, "panel/booking_manual.html",
+                        {"section": "bookings", "form": form, "extras": extras, "booking": None, "main": main})
+
+
+@staff_required
+def booking_edit(request, pk):
+    """Correct a booking's data (date, people, trip, amounts) after it was made."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    form = ManualBookingForm(request.POST or None, instance=booking)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"Dados da reserva {booking.reference} atualizados.")
+        return redirect("panel:booking_detail", pk=pk)
+    return panel_render(request, "panel/booking_manual.html", {"section": "bookings", "form": form, "booking": booking})
+
+
+@staff_required
+@require_POST
+def client_amounts(request, pk):
+    """Sale price, deposit and commission (or driver/guide amount) of one of the client's services."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    services = booking.client_group()
+    if request.POST.get("only", "").isdigit():
+        services = services.filter(pk=request.POST["only"])
+    back = reverse("panel:booking_detail", args=[pk]) + "#servicos"
+    changed = []
+    for s in services:
+        back = reverse("panel:booking_detail", args=[pk]) + f"#svc-{s.pk}"
+        posted = lambda name: f"{name}_{s.pk}" in request.POST  # noqa: E731
+        try:
+            total = _money_input(request.POST.get(f"total_{s.pk}")) if posted("total") else s.total_price
+            deposit = _money_input(request.POST.get(f"deposit_{s.pk}")) if posted("deposit") else None
+            commission = _money_input(request.POST.get(f"commission_{s.pk}")) if posted("commission") else None
+            partner = _money_input(request.POST.get(f"partner_{s.pk}")) if posted("partner") else None
+        except ValueError:
+            messages.error(request, f"Valor inválido em {s.reference}. Use, por exemplo, 180 ou 180,50.")
+            return redirect(back)
+        old_commission, old_partner = s.commission, s.partner_amount
+        driver = s.driver_amount
+        if posted("commission") and commission != old_commission:
+            # The commission was typed: the partner keeps the rest.
+            driver = None if commission is None or total is None else total - commission
+        elif posted("partner") and partner != old_partner:
+            driver = partner
+        elif total != s.total_price and s.driver_amount is not None and old_commission is not None \
+                and total is not None:
+            driver = total - old_commission  # new price, same commission
+        if total is not None and driver is not None and not (0 <= driver <= total):
+            messages.error(request, f"{s.reference}: a comissão e o valor do {s.staff_word} têm que caber na venda.")
+            return redirect(back)
+        if posted("deposit") and deposit is not None and total is not None and deposit > total:
+            messages.error(request, f"{s.reference}: o sinal não pode ser maior que a venda.")
+            return redirect(back)
+        fields = []
+        for name, value in (("total_price", total), ("driver_amount", driver)):
+            if getattr(s, name) != value:
+                setattr(s, name, value)
+                fields.append(name)
+        if posted("deposit") and deposit != s.deposit_received:
+            s.deposit_received = deposit
+            fields.append("deposit_received")
+        if fields:
+            s.save(update_fields=[*fields, "updated_at"])
+            changed.append(s.reference)
+    if changed:
+        messages.success(request, "Valores salvos: " + ", ".join(changed) + ".")
+    return redirect(back)
+
+
+@staff_required
+@require_POST
+def booking_status(request, pk):
+    """Quick cancel / reactivate from the booking page."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    S = BookingRequest.Status
+    action = request.POST.get("action")
+    if action == "cancel":
+        booking.status = S.CANCELLED
+        messages.success(request, f"Reserva {booking.reference} cancelada. Ela está na aba Canceladas.")
+    elif action == "reactivate":
+        booking.status = S.CONFIRMED if booking.payment_status == booking.PaymentStatus.PAID else S.CONTACTED
+        messages.success(request, f"Reserva {booking.reference} reativada.")
+    else:
+        raise Http404
+    booking.save(update_fields=["status", "updated_at"])
+    return redirect("panel:booking_detail", pk=pk)
+
+
+def _money_input(value, allow_negative=False):
+    from decimal import Decimal, InvalidOperation
+    value = (value or "").strip().replace("R$", "").replace(" ", "")
+    if not value:
+        return None
+    if "," in value:  # Brazilian format: 1.234,56
+        value = value.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", value):  # 1.500 = mil e quinhentos, not 1,50
+        value = value.replace(".", "")
+    try:
+        amount = Decimal(value).quantize(Decimal("0.01"))
+    except InvalidOperation:
+        raise ValueError
+    if amount < 0 and not allow_negative:
+        raise ValueError
+    return amount
+
+
+@staff_required
+@require_POST
+def booking_finance(request, pk):
+    """Driver amount and the confirmation that the rest of the commission came in."""
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    action = request.POST.get("action", "save")
+    back = request.POST.get("next", "")
+    if not back.startswith("/gestao/"):  # only back into the panel
+        back = reverse("panel:booking_detail", args=[pk]) + "#servicos"
+    try:
+        if "driver_amount" in request.POST:
+            booking.driver_amount = _money_input(request.POST.get("driver_amount"))
+        if action == "confirm" and "earned" in request.POST:
+            # Closing: the team types the whole commission it got; the driver/guide kept the rest of the sale.
+            earned = _money_input(request.POST.get("earned"))
+            if booking.total_price is None:
+                messages.error(request, f"{booking.reference}: preencha primeiro o valor de venda.")
+                return redirect(back)
+            if earned is None:
+                messages.error(request, f"{booking.reference}: digite quanto você recebeu de comissão.")
+                return redirect(back)
+            if earned > booking.total_price:
+                messages.error(request, f"{booking.reference}: a comissão não pode ser maior que a venda.")
+                return redirect(back)
+            booking.commission_expected = booking.commission  # what was agreed before closing
+            booking.driver_amount = booking.total_price - earned
+            booking.commission_received = earned - booking.deposit_paid
+            booking.commission_received_at = timezone.now()
+        elif action == "confirm":
+            received = _money_input(request.POST.get("received"), allow_negative=True)
+            if received is None and booking.commission is not None:
+                received = booking.commission - booking.deposit_paid  # payment links are the driver's money
+            if received is None:
+                messages.error(request, "Preencha o valor total e o valor do motorista para calcular a comissão.")
+                return redirect(back)
+            booking.commission_received = received
+            booking.commission_received_at = timezone.now()
+    except ValueError:
+        messages.error(request, "Valor inválido. Use, por exemplo, 180 ou 180,50.")
+        return redirect(back)
+    if action == "undo":
+        booking.commission_received = None
+        booking.commission_received_at = None
+        booking.commission_expected = None
+    if booking.driver_amount is not None and booking.total_price is not None \
+            and booking.driver_amount > booking.total_price:
+        messages.error(request, "O valor do motorista não pode ser maior que o valor total.")
+        return redirect(back)
+    booking.save(update_fields=["driver_amount", "commission_received", "commission_received_at",
+                                "commission_expected", "updated_at"])
+    if action == "confirm":
+        brl = lambda v: f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")  # noqa: E731
+        short = booking.commission_shortfall
+        if short:
+            messages.warning(request, f"{booking.reference} fechado com {brl(short)} a menos que o combinado: "
+                                      f"recebeu {brl(booking.commission)}, o combinado era "
+                                      f"{brl(booking.commission_expected)}.")
+        elif booking.commission is not None and booking.partner_amount is not None:
+            messages.success(request, f"{booking.reference} fechado: sua comissão {brl(booking.commission)}, "
+                                      f"{booking.staff_word} ficou com {brl(booking.partner_amount)}.")
+        else:
+            messages.success(request, f"{booking.reference} fechado: {brl(booking.commission_received)} entrou no caixa.")
+    elif action == "undo":
+        messages.success(request, f"Confirmação da comissão de {booking.reference} desfeita.")
+    else:
+        messages.success(request, "Valor do motorista salvo.")
+    return redirect(back)
+
+
+def _month(value):
+    try:
+        year, month = (int(x) for x in value.split("-"))
+        return datetime.date(year, month, 1)
+    except (ValueError, AttributeError):
+        today = timezone.localdate()
+        return today.replace(day=1)
+
+
+MONTHS_PT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
+             "outubro", "novembro", "dezembro"]
+
+
+@staff_required
+def sales(request):
+    """Month overview: what was sold, what came in, what is still to come, every trip of the month."""
+    from decimal import Decimal
+
+    first = _month(request.GET.get("mes", ""))
+    nxt = (first + datetime.timedelta(days=32)).replace(day=1)
+    prev = (first - datetime.timedelta(days=1)).replace(day=1)
+    S = BookingRequest.Status
+    base = BookingRequest.objects.select_related("experience__category").filter(
+        Q(preferred_date__gte=first, preferred_date__lt=nxt) | Q(return_date__gte=first, return_date__lt=nxt))
+    sold = list(base.filter(status__in=trips.SOLD_STATUSES, preferred_date__gte=first, preferred_date__lt=nxt))
+    zero = Decimal("0")
+    total = sum((b.total_price or zero for b in sold), zero)
+    deposits = sum((b.deposit_paid for b in sold), zero)
+    received = sum((b.commission_received or zero for b in sold), zero)
+    closed = [b for b in sold if b.commission_received_at]
+    pending = [b for b in sold if not b.commission_received_at]
+    commission = sum((b.commission or zero for b in closed), zero)  # what really came in, closed services only
+    to_complete = sum((b.commission_to_complete or zero for b in pending if b.commission is not None), zero)
+    open_requests = list(base.filter(status__in=(S.PENDING, S.CONTACTED), preferred_date__gte=first,
+                                     preferred_date__lt=nxt))
+    from bookings.models import Expense
+    expenses = list(Expense.objects.filter(date__gte=first, date__lt=nxt))
+    E = Expense.Category
+    from django.db.models import Count, Sum
+    from django.db.models.functions import TruncMonth
+    other_months = [
+        {"param": row["m"].strftime("%Y-%m"), "label": f"{MONTHS_PT[row['m'].month - 1]} de {row['m'].year}",
+         "n": row["n"], "total": row["t"]}
+        for row in Expense.objects.exclude(date__gte=first, date__lt=nxt).annotate(m=TruncMonth("date"))
+        .values("m").annotate(n=Count("pk"), t=Sum("amount")).order_by("-m")[:6]]
+    spent = {c: sum((e.amount for e in expenses if e.category == c), zero) for c in E.values}
+    expenses_total = sum(spent.values(), zero)
+    cash_in_total = deposits + received
+    ads = [b for b in sold if b.source == BookingRequest.Source.GOOGLE_ADS]
+    ads_cash = sum((b.cash_in for b in ads), zero)
+    ads_spent = spent[E.GOOGLE_ADS]
+    ads_info = {"spent": ads_spent, "bookings": len(ads), "cash": ads_cash,
+                "per_client": (ads_spent / len(ads)).quantize(Decimal("0.01")) if ads else None,
+                "result": ads_cash - ads_spent}
+    by_source = {}
+    for b in sold:
+        row = by_source.setdefault(b.source, {"name": b.get_source_display(), "n": 0, "total": zero,
+                                              "commission": zero})
+        row["n"] += 1
+        row["total"] += b.total_price or zero
+        row["commission"] += b.commission or zero
+    by_experience = {}
+    for b in sold:
+        row = by_experience.setdefault(b.trip_title_pt, {"title": b.trip_title_pt, "n": 0, "people": 0,
+                                                         "total": zero, "commission": zero})
+        row["n"] += 1
+        row["people"] += b.people
+        row["total"] += b.total_price or zero
+        row["commission"] += b.commission or zero
+    month_legs = [leg for leg in trips.legs(base.exclude(status__in=(S.CANCELLED, S.REJECTED)))
+                  if first <= leg.date < nxt]
+    return panel_render(request, "panel/sales.html", {
+        "section": "sales", "month_name": f"{MONTHS_PT[first.month - 1]} de {first.year}",
+        "other_expense_months": other_months,
+        "expense_type": request.GET.get("tipo") if request.GET.get("tipo") in E.values else E.GOOGLE_ADS,
+        "prev": prev.strftime("%Y-%m"), "next": nxt.strftime("%Y-%m"),
+        "is_current": first == timezone.localdate().replace(day=1),
+        "sold_count": len(sold), "total": total, "cash_in": cash_in_total, "deposits": deposits,
+        "expenses": expenses, "expenses_total": expenses_total, "net": cash_in_total - expenses_total,
+        "spent": [(label, spent[value]) for value, label in E.choices if spent[value]], "ads": ads_info,
+        "expense_categories": E.choices, "month_param": first.strftime("%Y-%m"),
+        "default_expense_date": min(timezone.localdate(), nxt - datetime.timedelta(days=1)).isoformat(),
+        "short": [b for b in sold if b.commission_shortfall],
+        "received": received, "commission": commission, "to_complete": to_complete,
+        "missing_total": [b for b in sold if b.total_price is None],
+        "pending": pending, "closed_count": len(closed),
+        "sold": sorted(sold, key=lambda b: (b.preferred_date, b.pickup_time or datetime.time())),
+        "this_url": request.get_full_path(),
+        "by_source": sorted(by_source.values(), key=lambda r: -r["n"]),
+        "open_requests": open_requests, "by_experience": sorted(by_experience.values(), key=lambda r: -r["total"]),
+        "legs": month_legs, "cancelled": base.filter(status=S.CANCELLED, preferred_date__gte=first,
+                                                    preferred_date__lt=nxt).count()})
 
 
 # --------------------------------------------------------------------------
@@ -651,3 +1054,185 @@ def site_settings(request):
             return redirect("panel:settings")
         messages.error(request, "Confira os campos destacados em vermelho.")
     return panel_render(request, "panel/settings.html", {"section": "settings", "form": form})
+
+
+@staff_required
+@require_POST
+def expense_add(request):
+    """A month's cost (Google Ads, Mercado Pago fees, others) for the net profit in Sales."""
+    from bookings.models import Expense
+    category = request.POST.get("category", "")
+    tipo = f"&tipo={category}" if category in Expense.Category.values else ""
+    back = reverse("panel:sales") + f"?mes={request.POST.get('mes', '')}{tipo}#despesas"
+    try:
+        amount = _money_input(request.POST.get("amount"))
+        date = datetime.date.fromisoformat(request.POST.get("date", ""))
+    except ValueError:
+        messages.error(request, "Despesa não salva: confira a data e o valor (ex.: 210, 1.500 ou 210,50).")
+        return redirect(back)
+    if not amount or category not in Expense.Category.values:
+        messages.error(request, "Despesa não salva: escolha o tipo e digite um valor maior que zero.")
+        return redirect(back)
+    expense = Expense.objects.create(date=date, category=category, amount=amount,
+                                     description=request.POST.get("description", "").strip()[:120])
+    brl = f"R$ {amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    messages.success(request, f"Despesa lançada: {expense.get_category_display()} {brl} em {date:%d/%m/%Y}.")
+    # Show the month of the expense (an expense dated last month lives in last month's page).
+    return redirect(reverse("panel:sales") + f"?mes={date:%Y-%m}{tipo}#despesas")
+
+
+@staff_required
+@require_POST
+def expense_delete(request, pk):
+    from bookings.models import Expense
+    expense = get_object_or_404(Expense, pk=pk)
+    month = expense.date.strftime("%Y-%m")
+    expense.delete()
+    messages.success(request, "Despesa apagada.")
+    return redirect(reverse("panel:sales") + f"?mes={month}#despesas")
+
+
+@staff_required
+@require_POST
+def receipt_email(request, pk):
+    """E-mail the deposit receipt link to the customer."""
+    from bookings import receipt as receipts
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    error = receipts.send_email(booking, request)
+    if error:
+        messages.error(request, error)
+    else:
+        messages.success(request, f"Recibo de {booking.reference} enviado para {booking.email}.")
+    return redirect(reverse("panel:booking_detail", args=[request.POST.get("back") or pk]) + f"#svc-{pk}")
+
+
+@staff_required
+def booking_email(request, pk):
+    """Write an e-mail to the customer (blank or from a ready-made text) and send it from the site."""
+    from bookings import emails
+    from bookings.notifications import email_configured
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category")
+                                .prefetch_related("payment_links"), pk=pk)
+    templates = emails.templates_for(booking, request)
+    chosen = next((t for t in templates if t["key"] == request.GET.get("modelo")), templates[0])
+    data = {"to": booking.email, "subject": chosen["subject"], "body": chosen["body"]}
+    if request.method == "POST":
+        data = {k: request.POST.get(k, "") for k in ("to", "subject", "body")}
+        sent, error = emails.send(booking, data["to"], data["subject"], data["body"], request.user)
+        if error:
+            messages.error(request, error)
+        else:
+            messages.success(request, f"E-mail enviado para {sent.to}.")
+            return redirect(reverse("panel:booking_email", args=[pk]) + "#historico")
+    return panel_render(request, "panel/booking_email.html", {
+        "section": "bookings", "booking": booking, "templates": templates, "chosen": chosen["key"], "data": data,
+        "history": booking.emails.all()[:30], "email_ready": email_configured()})
+
+
+@staff_required
+@require_POST
+def payment_link_add(request, pk):
+    """A payment link of any amount for this booking (the balance, an extra...), sent to the customer."""
+    from bookings import mercadopago
+    from bookings.models import PaymentLink
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    back = reverse("panel:booking_detail", args=[request.POST.get("back") or pk]) + f"#svc-{pk}"
+    if not mercadopago.configured():
+        messages.error(request, "O pagamento online não está configurado (MERCADOPAGO_ACCESS_TOKEN no Railway).")
+        return redirect(back)
+    try:
+        amount = _money_input(request.POST.get("amount"))
+    except ValueError:
+        amount = None
+    if amount is None or amount < 1:
+        messages.error(request, "Digite o valor do link de pagamento (a partir de R$ 1). Ex.: 150 ou 150,50.")
+        return redirect(back)
+    description = " ".join((request.POST.get("description") or "").split())[:120]
+    PaymentLink.objects.create(booking=booking, amount=amount, description=description)
+    brl = f"R$ {amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    messages.success(request, f"Link de pagamento de {brl} criado para {booking.reference}. "
+                              "Envie pelo WhatsApp ou copie o link.")
+    return redirect(back)
+
+
+@staff_required
+@require_POST
+def payment_link_cancel(request, pk):
+    """Cancels an unpaid payment link (the customer sees that it was cancelled)."""
+    from bookings.models import PaymentLink
+    link = get_object_or_404(PaymentLink.objects.select_related("booking"), pk=pk)
+    back = reverse("panel:booking_detail", args=[request.POST.get("back") or link.booking_id]) \
+        + f"#svc-{link.booking_id}"
+    if link.is_paid:
+        messages.error(request, "Este link já foi pago e não pode ser cancelado. Se precisar, devolva pelo Mercado Pago.")
+    else:
+        link.status = PaymentLink.Status.CANCELLED
+        link.save(update_fields=["status"])
+        messages.success(request, f"Link de pagamento de {link.booking.reference} cancelado.")
+    return redirect(back)
+
+
+@staff_required
+def booking_links(request):
+    """Links for bookings agreed on WhatsApp: the customer fills in their details and pays the deposit."""
+    from bookings import booking_link as links
+    from bookings.models import BookingLink
+    from .forms import BookingLinkForm
+    form = BookingLinkForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        link = form.save()
+        messages.success(request, "Link criado. Envie pelo WhatsApp ou copie.")
+        return redirect(reverse("panel:booking_links") + f"?novo={link.pk}#link-{link.pk}")
+    recent = list(BookingLink.objects.select_related("experience__category", "booking")[:30])
+    for link in recent:
+        link.url = links.url(link, request)
+        link.whatsapp = links.whatsapp_url(link, request)
+        link.message_text = links.message(link, request)
+    new_pk = request.GET.get("novo", "")
+    return panel_render(request, "panel/booking_links.html", {
+        "section": "bookings", "form": form, "links": recent,
+        "new": next((l for l in recent if str(l.pk) == new_pk), None)})
+
+
+@staff_required
+@require_POST
+def booking_link_delete(request, pk):
+    from bookings.models import BookingLink
+    link = get_object_or_404(BookingLink, pk=pk)
+    if link.is_used:
+        messages.error(request, "Este link já virou reserva: cancele a reserva, se for o caso.")
+    else:
+        link.delete()
+        messages.success(request, "Link apagado: ele não abre mais.")
+    return redirect("panel:booking_links")
+
+
+
+@staff_required
+def statement(request):
+    """Statement of everything that came in and went out in a period, on screen and as a PDF."""
+    from . import statement as st
+    today = timezone.localdate()
+    first = today.replace(day=1)
+    last_month_end = first - datetime.timedelta(days=1)
+    shortcuts = [("Este mês", first, today), ("Mês passado", last_month_end.replace(day=1), last_month_end),
+                 ("Este ano", today.replace(month=1, day=1), today), ("Tudo", datetime.date(2024, 1, 1), today)]
+
+    def parse(name, default):
+        try:
+            return datetime.date.fromisoformat(request.GET.get(name, ""))
+        except ValueError:
+            return default
+    start, end = parse("de", first), parse("ate", today)
+    if end < start:
+        start, end = end, start
+    items = st.entries(start, end)
+    if request.GET.get("formato") == "pdf":
+        response = HttpResponse(st.pdf(items, start, end), content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="extrato-travelpipa-{start:%Y-%m-%d}-a-{end:%Y-%m-%d}.pdf"'
+        response["Cache-Control"] = "private, no-store"
+        return response
+    return panel_render(request, "panel/statement.html", {
+        "section": "statement", "items": items, "totals": st.totals(items), "start": start, "end": end,
+        "shortcuts": [{"label": label, "de": a.isoformat(), "ate": b.isoformat(),
+                       "active": (a, b) == (start, end)} for label, a, b in shortcuts]})

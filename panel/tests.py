@@ -1,4 +1,5 @@
 """Tests for the TravelPipa management panel (/gestao/)."""
+import datetime
 import json
 import shutil
 import tempfile
@@ -42,6 +43,15 @@ class PanelTestCase(TestCase):
         self.tour = Experience.objects.create(category=self.cat, title_en="Dolphin Bay Tour",
                                               title_pt="Passeio à Baía dos Golfinhos")
         self.client.force_login(self.staff)
+
+
+def _as_transfer(self):
+    """These scenarios are transfers (driver, car, plate, flight)."""
+    self.cat.is_transfer = True
+    self.cat.save()
+
+
+PanelTestCase.as_transfer = _as_transfer
 
 
 class AccessTests(PanelTestCase):
@@ -314,6 +324,7 @@ class OtherSectionsTests(PanelTestCase):
 class DriverDetailsTests(PanelTestCase):
     def setUp(self):
         super().setUp()
+        self.as_transfer()
         SiteSettings.objects.update_or_create(pk=1, defaults={"email": "contato@travelpipa.com.br"})
         self.booking = BookingRequest.objects.create(
             experience=self.tour, preferred_date=timezone.localdate(), people=2, full_name="Ana Souza",
@@ -374,6 +385,7 @@ class DriverDetailsTests(PanelTestCase):
 class VoucherTests(PanelTestCase):
     def setUp(self):
         super().setUp()
+        self.as_transfer()
         from decimal import Decimal
         self.booking = BookingRequest.objects.create(
             experience=self.tour, preferred_date=timezone.localdate() + timezone.timedelta(days=3), people=3,
@@ -459,3 +471,242 @@ class VoucherTests(PanelTestCase):
         BookingRequest.objects.filter(pk=self.booking.pk).update(
             preferred_date=timezone.localdate() - timezone.timedelta(days=40))
         self.assertEqual(self.client.get(reverse("voucher", args=[self.booking.uuid])).status_code, 404)
+
+
+class TripsSalesTests(PanelTestCase):
+    def setUp(self):
+        super().setUp()
+        self.as_transfer()
+        from decimal import Decimal
+        self.today = timezone.localdate()
+        self.rt = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=self.today + timezone.timedelta(days=1), people=2,
+            full_name="Rafael Souza", email="r@example.com", phone="+55 84 98888-0000", status="confirmed",
+            round_trip=True, return_date=self.today + timezone.timedelta(days=6), total_price=Decimal("460"),
+            deposit_received=Decimal("46"))
+        self.other = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=self.today + timezone.timedelta(days=2), people=1,
+            full_name="Ana Lima", email="a@example.com", phone="+55 84 97777-0000", status="contacted")
+
+    def test_cancel_moves_booking_to_cancelled_tab(self):
+        self.client.post(reverse("panel:booking_status", args=[self.other.pk]), {"action": "cancel"})
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.status, "cancelled")
+        self.assertNotContains(self.client.get(reverse("panel:bookings")), "Ana Lima")
+        self.assertContains(self.client.get(reverse("panel:bookings") + "?status=cancelled"), "Ana Lima")
+        self.client.post(reverse("panel:booking_status", args=[self.other.pk]), {"action": "reactivate"})
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.status, "contacted")
+
+    def test_round_trip_outbound_then_return(self):
+        page = self.client.get(reverse("panel:trips")).content.decode()
+        self.assertIn("Concluir ida", page)
+        self.assertIn("Concluir volta", page)
+        self.client.post(reverse("panel:trip_leg", args=[self.rt.pk, "ida"]))
+        page = self.client.get(reverse("panel:trips")).content.decode()
+        self.assertNotIn("Concluir ida", page)
+        self.assertIn("Concluir volta", page)
+        self.client.post(reverse("panel:trip_leg", args=[self.rt.pk, "volta"]))
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.status, "done")
+        self.client.get(reverse("panel:trips"))  # shows the success message once
+        self.assertNotContains(self.client.get(reverse("panel:trips")), "Rafael Souza")
+        self.assertContains(self.client.get(reverse("panel:trips") + "?when=past"), "Rafael Souza")
+        self.client.post(reverse("panel:trip_leg", args=[self.rt.pk, "volta"]), {"undo": "1"})
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.status, "confirmed")
+
+    def test_reminders_list_what_is_missing(self):
+        from panel import trips
+        rem = trips.reminders(self.today)
+        kinds = {(leg.booking.full_name, leg.kind) for leg in rem}
+        self.assertIn(("Rafael Souza", "ida"), kinds)  # tomorrow, no driver yet
+        self.assertIn(("Ana Lima", "unica"), kinds)  # not confirmed yet
+        self.assertNotIn(("Rafael Souza", "volta"), kinds)  # in 6 days: not yet
+        ana = next(leg for leg in rem if leg.booking.full_name == "Ana Lima")
+        self.assertIn("confirmar a reserva com o cliente", ana.missing)
+        page = self.client.get(reverse("panel:trips"))
+        self.assertContains(page, "definir motorista e carro")
+
+    def test_sales_month_cash_and_commission(self):
+        from decimal import Decimal
+        from bookings.models import BookingRequest as B
+        B.objects.filter(pk=self.rt.pk).update(preferred_date=self.today.replace(day=1))
+        url = reverse("panel:sales") + f"?mes={self.today:%Y-%m}"
+        page = self.client.get(url)
+        self.assertContains(page, "Pendentes de fechar")
+        self.assertContains(page, "R$ 46")  # the deposit is already in the cash
+        finance = reverse("panel:booking_finance", args=[self.rt.pk])
+        self.client.post(finance, {"driver_amount": "360"})  # total 460: commission 100, 54 to complete
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.commission, Decimal("100"))
+        self.assertEqual(self.rt.commission_to_complete, Decimal("54"))
+        self.assertEqual(self.rt.cash_in, Decimal("46"))
+        page = self.client.get(url)
+        self.assertContains(page, "R$ 54")  # to receive
+        self.client.post(finance, {"action": "confirm", "next": url})
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.commission_received, Decimal("54"))
+        self.assertEqual(self.rt.cash_in, Decimal("100"))
+        page = self.client.get(url)
+        self.assertContains(page, "R$ 100")
+        self.assertContains(page, "fechado")
+        self.client.post(finance, {"action": "undo"})
+        self.rt.refresh_from_db()
+        self.assertIsNone(self.rt.commission_received)
+
+    def test_close_with_the_commission_received(self):
+        """Sold R$ 460, got R$ 60 of commission in total (R$ 46 deposit + 14): the driver kept R$ 400."""
+        from decimal import Decimal
+        B = type(self.rt)
+        B.objects.filter(pk=self.rt.pk).update(preferred_date=self.today.replace(day=1))
+        url = reverse("panel:sales") + f"?mes={self.today:%Y-%m}"
+        self.client.post(reverse("panel:booking_finance", args=[self.rt.pk]),
+                         {"action": "confirm", "earned": "60", "next": url})
+        self.rt.refresh_from_db()
+        self.assertEqual((self.rt.driver_amount, self.rt.commission), (Decimal("400"), Decimal("60")))
+        self.assertEqual((self.rt.commission_received, self.rt.cash_in), (Decimal("14"), Decimal("60")))
+        page = self.client.get(url)
+        self.assertEqual(page.context["pending"], [])
+        self.assertEqual(page.context["commission"], Decimal("60"))
+        # More than the sale is refused.
+        self.client.post(reverse("panel:booking_finance", args=[self.rt.pk]), {"action": "undo"})
+        self.client.post(reverse("panel:booking_finance", args=[self.rt.pk]), {"action": "confirm", "earned": "999"})
+        self.rt.refresh_from_db()
+        self.assertIsNone(self.rt.commission_received_at)
+
+    def test_commission_with_other_amount_and_driver_raise(self):
+        from decimal import Decimal
+        finance = reverse("panel:booking_finance", args=[self.rt.pk])
+        self.client.post(finance, {"driver_amount": "430"})  # driver got more: commission 30 < deposit 46
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.commission_to_complete, Decimal("-16"))
+        page = self.client.get(reverse("panel:booking_detail", args=[self.rt.pk]))
+        self.assertContains(page, "Você devolve ao motorista")
+        self.client.post(finance, {"action": "confirm", "received": "-16,00"})
+        self.rt.refresh_from_db()
+        self.assertEqual(self.rt.cash_in, Decimal("30"))
+        response = self.client.post(finance, {"driver_amount": "abc"}, follow=True)
+        self.assertContains(response, "Valor inválido")
+        response = self.client.post(finance, {"driver_amount": "999"}, follow=True)
+        self.assertContains(response, "não pode ser maior")
+
+
+class ManualBookingTests(PanelTestCase):
+    def data(self, **extra):
+        return {"source": "whatsapp", "status": "confirmed", "experience": self.tour.pk, "full_name": "Carla Dias",
+                "phone": "+55 84 98765-4321", "email": "", "service_language": "pt-br", "people": "2",
+                "preferred_date": (timezone.localdate() + timezone.timedelta(days=1)).isoformat(),
+                "pickup_time": "14:30", "pickup_place": "Aeroporto de Natal", "dropoff_place": "Pousada X",
+                "total_price": "240", "deposit_received": "50", "driver_amount": "180", **extra}
+
+    def test_whatsapp_booking_with_deposit_shows_everywhere(self):
+        from decimal import Decimal
+        response = self.client.post(reverse("panel:booking_create"), self.data())
+        booking = BookingRequest.objects.get(full_name="Carla Dias")
+        self.assertRedirects(response, reverse("panel:booking_detail", args=[booking.pk]))
+        self.assertEqual((booking.source, booking.status, booking.email), ("whatsapp", "confirmed", ""))
+        self.assertEqual(booking.deposit_paid, Decimal("50"))
+        self.assertEqual(booking.commission, Decimal("60"))
+        self.assertEqual(booking.cash_in, Decimal("50"))
+        detail = self.client.get(reverse("panel:booking_detail", args=[booking.pk]))
+        self.assertContains(detail, "origem: WhatsApp")
+        self.assertContains(detail, "não informado")
+        self.assertNotContains(detail, "Salvar e enviar ao cliente por e-mail")
+        self.assertContains(self.client.get(reverse("panel:bookings")), "Carla Dias")
+        self.assertContains(self.client.get(reverse("panel:trips")), "Carla Dias")
+        self.assertContains(self.client.get(reverse("panel:sales") + f"?mes={booking.preferred_date:%Y-%m}"),
+                            "Carla Dias")
+
+    def test_round_trip_needs_return_date(self):
+        self.as_transfer()
+        response = self.client.post(reverse("panel:booking_create"), self.data(round_trip="on"))
+        self.assertContains(response, "Informe a data da volta")
+        self.assertFalse(BookingRequest.objects.filter(full_name="Carla Dias").exists())
+
+    def test_other_service_without_experience(self):
+        response = self.client.post(reverse("panel:booking_create"), self.data(experience="", experience_title=""))
+        self.assertContains(response, "Escolha a experiência ou descreva o serviço")
+        self.client.post(reverse("panel:booking_create"),
+                         self.data(experience="", experience_title="Transfer Pipa ⇄ João Pessoa"))
+        booking = BookingRequest.objects.get(full_name="Carla Dias")
+        self.assertEqual(booking.trip_title_pt, "Transfer Pipa ⇄ João Pessoa")
+
+    def test_total_calculated_when_empty_and_edit(self):
+        from decimal import Decimal
+        self.tour.price, self.tour.price_unit, self.tour.price_is_starting = Decimal("120"), "person", False
+        self.tour.save()
+        self.client.post(reverse("panel:booking_create"), self.data(total_price="", deposit_received="",
+                                                                     driver_amount="", people="3"))
+        booking = BookingRequest.objects.get(full_name="Carla Dias")
+        self.assertEqual(booking.total_price, Decimal("360"))
+        self.client.post(reverse("panel:booking_edit", args=[booking.pk]),
+                         self.data(people="4", total_price="480", deposit_received="", driver_amount=""))
+        booking.refresh_from_db()
+        self.assertEqual((booking.people, booking.total_price), (4, Decimal("480")))
+
+
+@override_settings(SITE_URL="https://travelpipa.com.br")
+class ReturnLegTests(PanelTestCase):
+    def setUp(self):
+        super().setUp()
+        self.as_transfer()
+        from decimal import Decimal
+        today = timezone.localdate()
+        self.b = BookingRequest.objects.create(
+            experience=self.tour, preferred_date=today + timezone.timedelta(days=1), people=2,
+            full_name="Rafael Lima", email="", phone="+55 84 98888-7777", service_language="pt-br",
+            status="confirmed", round_trip=True, return_date=today + timezone.timedelta(days=7),
+            pickup_time=datetime.time(14, 30), pickup_place="Aeroporto de Natal", dropoff_place="Pousada Sol",
+            flight_number="G3 1234", notes="Chegamos com 4 malas", total_price=Decimal("460"),
+            deposit_received=Decimal("46"), driver_name="Rodrigo", vehicle_plate="PLZ2E15",
+            driver_phone="84 99999-0000")
+        self.url = reverse("panel:booking_detail", args=[self.b.pk])
+
+    def save_return(self, **extra):
+        data = {"form": "return", "action": "save", "ret-return_time": "17:00", "ret-return_notes": "Saída às 17h",
+                "ret-return_flight_number": "AD 4321", **extra}
+        return self.client.post(self.url, data)
+
+    def test_return_voucher_has_its_own_details(self):
+        self.save_return(**{"ret-return_collect": "200"})
+        self.b.refresh_from_db()
+        page = self.client.get(reverse("voucher", args=[self.b.uuid]) + "?trecho=volta").content.decode()
+        self.assertIn("Voucher da volta", page)
+        self.assertIn("Saída às 17h", page)
+        self.assertIn("AD 4321", page)
+        self.assertNotIn("G3 1234", page)  # outbound flight
+        self.assertNotIn("4 malas", page)  # outbound notes
+        self.assertIn("Pousada Sol", page)  # suggested pickup = outbound destination
+        self.assertIn("R$ 200", page)
+        outbound = self.client.get(reverse("voucher", args=[self.b.uuid])).content.decode()
+        self.assertIn("G3 1234", outbound)
+        self.assertIn("R$ 214", outbound)  # 414 due - 200 collected on the return
+
+    def test_different_driver_on_the_return(self):
+        self.save_return(**{"ret-return_driver_name": "Jailson", "ret-return_vehicle_plate": "qgp 4686",
+                            "ret-return_driver_phone": "84 98888-1111"})
+        self.b.refresh_from_db()
+        self.assertEqual(self.b.return_vehicle_plate, "QGP4686")
+        page = self.client.get(self.url).content.decode()
+        self.assertIn("wa.me/5584988881111", page)  # return driver gets the return voucher
+        from bookings import voucher as vouchers
+        self.b.refresh_from_db()
+        driver_page = self.client.get(vouchers.driver_url(self.b, kind="volta").replace("https://travelpipa.com.br", ""))
+        self.assertContains(driver_page, "Jailson")
+        self.assertContains(driver_page, "Nada a cobrar nesta viagem")
+        self.assertNotContains(driver_page, "Rodrigo")
+
+    def test_plate_required_with_other_driver(self):
+        response = self.save_return(**{"ret-return_driver_name": "Jailson"})
+        self.assertContains(response, "Informe a placa do carro da volta")
+
+    def test_reminder_checklist_for_the_return(self):
+        from panel import trips
+        legs = trips.legs_for(self.b)
+        self.assertIn("horário da volta", legs[1].missing)
+        self.save_return()
+        self.b.refresh_from_db()
+        legs = trips.legs_for(self.b)
+        self.assertNotIn("horário da volta", legs[1].missing)
+        self.assertNotIn("definir motorista e carro da volta", legs[1].missing)  # same driver as outbound

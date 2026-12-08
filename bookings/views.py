@@ -16,14 +16,17 @@ from core.context_processors import whatsapp_link
 from core.forms import ReviewForm
 from core.google_reviews import write_review_url
 from core.i18n import current_suffix
+from core.middleware import AdSourceMiddleware
 from core.models import SiteSettings, Testimonial
 from core.templatetags.travelpipa import money
 from tours.models import Experience
 
 from . import mercadopago, voucher as vouchers
 from .forms import BookingRequestForm
-from .models import BookingRequest
-from .notifications import absolute, notify_deposit_paid, notify_new_booking, notify_new_review
+from .models import BookingRequest, PaymentLink
+from .voucher import _brl
+from .notifications import (absolute, notify_deposit_paid, notify_link_paid, notify_new_booking,
+                            notify_new_review)
 
 SESSION_KEY = "last_booking_reference"
 
@@ -41,6 +44,10 @@ def booking_request(request):
             form.add_error(None, _("Too many requests from this connection. Please try again later or contact us on WhatsApp."))
         elif form.is_valid():
             booking = form.save()
+            ad_source = AdSourceMiddleware.source_for(request)
+            if ad_source:
+                booking.source = ad_source
+                booking.save(update_fields=["source"])
             notify_new_booking(request, booking)
             request.session[SESSION_KEY] = booking.reference
             return redirect("bookings:thanks")
@@ -49,7 +56,8 @@ def booking_request(request):
         initial = {"experience": preselected.pk} if preselected else {}
         form = BookingRequestForm(initial=initial)
 
-    return render(request, "bookings/booking_form.html", {"form": form, "preselected": preselected})
+    return render(request, "bookings/booking_form.html", {"form": form, "preselected": preselected,
+                                                          "deposits_online": mercadopago.configured()})
 
 
 @never_cache
@@ -57,7 +65,7 @@ def booking_thanks(request):
     reference = request.session.get(SESSION_KEY)
     if not reference:
         return redirect("bookings:request")
-    booking = BookingRequest.objects.filter(reference=reference).select_related("experience").first()
+    booking = BookingRequest.objects.filter(reference=reference).select_related("experience__category").first()
     if not booking:
         return redirect("bookings:request")
     site = SiteSettings.load()
@@ -74,6 +82,48 @@ def booking_thanks(request):
         "whatsapp_url": whatsapp_link(site, message),
         **_deposit_context(booking),
     })
+
+
+@never_cache
+def booking_link(request, token):
+    """A booking agreed on WhatsApp: the customer fills in their details and pays the deposit."""
+    from . import booking_link as links
+    from .models import BookingLink
+    link = get_object_or_404(BookingLink.objects.select_related("experience__category", "booking"), token=token)
+    t = links.texts(link)
+    form = links.LinkDetailsForm(request.POST or None, link=link,
+                                 initial={"full_name": link.full_name, "phone": link.phone,
+                                          "preferred_date": link.preferred_date, "pickup_time": link.pickup_time,
+                                          "people": link.people or 2, "round_trip": "round" if link.round_trip else "one",
+                                          "return_date": link.return_date, "return_time": link.return_time})
+    if request.method == "POST" and not link.is_used and not link.is_expired:
+        if rate_limited(request, "booking"):
+            form.add_error(None, _("Too many requests from this connection. Please try again later or contact us on WhatsApp."))
+        elif form.is_valid():
+            booking = links.create_booking(link, form)
+            notify_new_booking(request, booking)
+            if booking.deposit_amount:
+                return redirect("bookings:deposit", token=booking.uuid)
+            request.session[SESSION_KEY] = booking.reference
+            return redirect("bookings:thanks")
+    lang = link.service_language
+    people = form["people"].value() if request.method == "POST" else (link.people or 2)
+    try:
+        people = max(1, min(int(people), 60))
+    except (TypeError, ValueError):
+        people = link.people or 2
+    deposit = link.deposit_for(people) if links.payments_on() else None
+    site = SiteSettings.load()
+    response = render(request, "bookings/booking_link.html", {
+        "link": link, "t": t, "form": form, "title": links.title_for(link),
+        "total": _brl(link.total_price, lang), "deposit": _brl(deposit, lang) if deposit else "",
+        "due": _brl(max(link.total_price - (deposit or 0), 0), lang),
+        "deposit_table": links.deposit_table(link),
+        "deposit_page": reverse("bookings:deposit", args=[link.booking.uuid]) if link.is_used else "",
+        "whatsapp_url": whatsapp_link(site, f"{t['title']}: {links.title_for(link)}"),
+    })
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 def _deposit_context(booking):
@@ -94,7 +144,7 @@ def suggested_display_name(full_name):
 @never_cache
 def review(request, token):
     """Personal review page of a booking: one review per booking, then the Google button."""
-    booking = get_object_or_404(BookingRequest.objects.select_related("experience"), uuid=token)
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), uuid=token)
     site = SiteSettings.load()
     existing = Testimonial.objects.filter(booking=booking).first()
     form = None
@@ -139,7 +189,7 @@ def _deposit_urls(request, booking):
 @never_cache
 def deposit(request, token):
     """Customer page of the booking deposit: pay with Mercado Pago, or see that it is paid."""
-    booking = get_object_or_404(BookingRequest.objects.select_related("experience"), uuid=token)
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), uuid=token)
     payment_id = request.GET.get("payment_id") or request.GET.get("collection_id")
     if payment_id and mercadopago.configured() and booking.payment_status != BookingRequest.PaymentStatus.PAID:
         try:
@@ -203,12 +253,56 @@ def mercadopago_webhook(request):
     if not mercadopago.valid_signature(request, request.GET.get("data.id") or data_id):
         return HttpResponse(status=401)
     try:
-        booking, newly_paid = mercadopago.sync_payment(data_id)
+        paid_for, newly_paid = mercadopago.sync_payment(data_id)
     except mercadopago.MercadoPagoError:
         return HttpResponse(status=502)  # Mercado Pago tries again later
     if newly_paid:
-        notify_deposit_paid(request, booking)
+        if isinstance(paid_for, PaymentLink):
+            notify_link_paid(request, paid_for)
+        else:
+            notify_deposit_paid(request, paid_for)
     return HttpResponse(status=200)
+
+
+@never_cache
+def payment(request, token):
+    """A payment link sent by the team: the customer pays the amount by Pix on Mercado Pago."""
+    from . import payment_link as payments
+    link = get_object_or_404(PaymentLink.objects.select_related("booking__experience__category"), token=token)
+    payment_id = request.GET.get("payment_id") or request.GET.get("collection_id")
+    if payment_id and mercadopago.configured() and not link.is_paid:
+        try:
+            newly_paid = mercadopago.sync_payment(payment_id, expected_link=link)[1]
+        except mercadopago.MercadoPagoError:
+            newly_paid = False
+        link.refresh_from_db()
+        if newly_paid:
+            notify_link_paid(request, link)
+
+    pay_url, error = "", False
+    if link.is_open and mercadopago.configured():
+        pay_url = link.mp_init_point
+        if not pay_url:
+            try:
+                pay_url = mercadopago.create_link_preference(
+                    link, absolute(request, reverse("payment", args=[link.token])),
+                    absolute(request, reverse("mercadopago_webhook")))
+            except mercadopago.MercadoPagoError:
+                error = True
+    ctx = payments.context(link)
+    t = ctx["t"]
+    returned = request.GET.get("status") or request.GET.get("collection_status") or ""
+    ctx.update({
+        "pay_url": pay_url, "error": error, "online": mercadopago.configured(),
+        "processing": link.status == PaymentLink.Status.IN_PROCESS or returned in ("pending", "in_process"),
+        "failed": returned in ("rejected", "failure", "null") and link.is_open,
+        "help_url": whatsapp_link(SiteSettings.load(), t["help_msg"].format(ref=link.booking.reference)),
+    })
+    response = render(request, "bookings/payment.html", ctx)
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Cache-Control"] = "private, no-store"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def _voucher_response(request, booking, context):
@@ -222,25 +316,45 @@ def _voucher_response(request, booking, context):
 @never_cache
 def voucher(request, token):
     """Customer voucher, in the customer's language."""
-    booking = get_object_or_404(BookingRequest.objects.select_related("experience"), uuid=token)
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), uuid=token)
     if not vouchers.is_available(booking):
         raise Http404
     site = SiteSettings.load()
-    ctx = vouchers.client_context(booking)
-    ctx.update({"labels": ctx["t"], "heading": ctx["t"]["title"], "is_driver": False, "site": site,
-                "help_url": whatsapp_link(site, f"{booking.reference}")})
+    kind = "volta" if request.GET.get("trecho") == "volta" and booking.round_trip and booking.return_date else "ida"
+    ctx = vouchers.client_context(booking, kind)
+    from . import receipt as receipts
+    ctx.update({"labels": ctx["t"], "heading": ctx["t"]["title_return" if kind == "volta" else "title"],
+                "is_driver": False, "site": site, "help_url": whatsapp_link(site, f"{booking.reference}"),
+                "receipt_url": reverse("receipt", args=[booking.uuid]) if receipts.is_available(booking) else "",
+                "receipt_label": receipts.TEXTS.get(booking.service_language, receipts.TEXTS["en"])["title"]})
     return _voucher_response(request, booking, ctx)
+
+
+@never_cache
+def receipt(request, token):
+    """Deposit receipt, in the customer's language (printable as PDF)."""
+    from . import receipt as receipts
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), uuid=token)
+    if not receipts.is_available(booking):
+        raise Http404
+    response = render(request, "bookings/receipt.html", receipts.context(booking))
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Cache-Control"] = "private, no-store"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @never_cache
 def driver_voucher(request, token):
     """Driver voucher (Portuguese): customer contact and the amount to collect."""
-    booking = BookingRequest.objects.select_related("experience").filter(driver_token=token).first()
+    qs = BookingRequest.objects.select_related("experience__category")
+    booking, kind = qs.filter(driver_token=token).first(), "ida"
+    if not booking:
+        booking, kind = qs.filter(return_driver_token=token).first(), "volta"
     if not booking or not vouchers.is_available(booking):
         raise Http404
-    ctx = vouchers.driver_context(booking)
-    labels = dict(vouchers.CLIENT["pt-br"], deposit="Sinal já pago", due="Cobrar do cliente no dia",
-                  due_how="Receber por Pix ou dinheiro.", name="Cliente")
-    ctx.update({"labels": labels, "heading": "Voucher da viagem", "is_driver": True, "lang": "pt-br",
-                "paid_full": booking.amount_due == 0})
+    ctx = vouchers.driver_context(booking, kind)
+    labels = dict(vouchers.CLIENT["pt-br"], due_how="Receber por Pix ou dinheiro.", name="Cliente")
+    ctx.update({"labels": labels, "heading": "Voucher da volta" if kind == "volta" else "Voucher da viagem",
+                "is_driver": True, "lang": "pt-br"})
     return _voucher_response(request, booking, ctx)

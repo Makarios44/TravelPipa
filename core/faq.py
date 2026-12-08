@@ -10,6 +10,12 @@ FAQ_GROUPS = [
          _("Yes. We are a small agency based in Praia da Pipa, Rio Grande do Norte. A real person from our team "
            "answers you by WhatsApp or e-mail, in English, Portuguese or Spanish, before you book and during "
            "your trip. You can read what other travellers say on our reviews page.")),
+        (_("Does TravelPipa run the transfers and tours itself?"),
+         _("We are a local agency that organizes and books your trip. The transport and the tours are carried "
+           "out by our partner drivers and guides: drivers registered with DER/RN for tourist transport, and "
+           "guides registered in Cadastur. We choose partners who have worked in the region for years, send you "
+           "their details before the trip, and stay responsible for your booking and your deposit, including "
+           "the refund rules below.")),
         (_("Who will drive me, and is the car registered?"),
          _("We work with a network of accredited partner drivers registered with DER/RN, the transport "
            "authority of Rio Grande do Norte, for tourist transport. Up to 12 hours before your trip we send "
@@ -23,15 +29,15 @@ FAQ_GROUPS = [
            "stays available to help you during the whole trip.")),
     ]),
     (_("Booking and payment"), [
-        (_("Do I have to pay to book?"),
-         _("No. Booking on the website is free and takes a few minutes. Your date is secured with a 10% "
-           "deposit, and the rest is paid on the day of the trip.")),
+        (_("Do I pay anything when I book?"),
+         _("Only the deposit, by Pix, when you confirm the booking: it secures your date. Then we contact "
+           "you as soon as possible to arrange the details, and the rest is paid on the day of the trip.")),
         (_("How do I pay the deposit, and is it safe?"),
-         _("The 10% deposit is paid by Pix or card on a secure Mercado Pago page, through the link we send you. "
-           "Your card details are entered only on Mercado Pago: we never see them and we never ask for them by "
-           "WhatsApp or e-mail. When the payment goes through, your booking is marked as paid automatically.")),
+         _("The deposit is paid by Pix on a secure Mercado Pago page, through the link we send you. When "
+           "the payment goes through, your booking is marked as paid automatically. Visiting from abroad, or don't have "
+           "Pix? Write to us and we agree another way to pay the deposit.")),
         (_("How do I pay the rest?"),
-         _("The remaining 90% is paid on the day, directly to the driver or guide, by Pix or in cash.")),
+         _("The rest is paid on the day, directly to the driver or guide, by Pix or in cash.")),
         (_("How do I know my booking is confirmed?"),
          _("You get a booking code as soon as you book. Our team then contacts you by WhatsApp or e-mail to "
            "confirm the details, and for transfers you receive the driver and car details up to 12 hours "

@@ -1,0 +1,117 @@
+{# One service of the client: its own values and commission, never mixed with the others. #}
+<details class="svc-acc{% if s.status == 'cancelled' or s.status == 'rejected' %} is-off{% endif %}" id="svc-{{ s.pk }}"{% if s.pk == booking.pk %} open{% endif %}>
+  <summary>
+    <span class="svc-kind svc-{% if s.is_transfer %}transfer{% else %}tour{% endif %}">{{ s.service_label }}</span>
+    <span class="svc-name">{{ s.service_title }}<small>{{ s.reference }} · {{ s.preferred_date|date:"d/m" }}{% if s.round_trip and s.return_date %} ⇄ {{ s.return_date|date:"d/m" }}{% endif %} · {{ s.status_label }}{% if s.pk == booking.pk %} · esta reserva{% endif %}</small></span>
+    <span class="svc-state">
+      {% if s.total_price is None %}<span class="st-warn">falta o valor</span>
+      {% elif s.commission_shortfall %}<span class="st-warn"><i class="bi bi-exclamation-octagon-fill"></i> fechado · faltou R$ {{ s.commission_shortfall|floatformat:"2g" }}</span>
+      {% elif s.commission_received_at %}<span class="st-ok"><i class="bi bi-check-circle-fill"></i> fechado · R$ {{ s.commission|floatformat:"2g" }}</span>
+      {% elif s.commission is None %}<span class="st-due">pendente de fechar</span>
+      {% elif s.commission_to_complete < 0 %}<span class="st-due">devolver R$ {{ s.commission_to_complete|floatformat:"2g"|cut:"-" }} ao {{ s.staff_word }}</span>
+      {% else %}<span class="st-due">a receber R$ {{ s.commission_to_complete|floatformat:"2g" }}</span>{% endif %}
+      <i class="bi bi-chevron-down acc-chev"></i>
+    </span>
+  </summary>
+  <div class="svc-body">
+    <form method="post" action="{% url 'panel:client_amounts' booking.pk %}" class="money-form" novalidate>{% csrf_token %}
+      <input type="hidden" name="only" value="{{ s.pk }}">
+      <div class="svc-fields">
+        <label>Venda ao cliente (R$)
+          <input class="form-control form-control-sm" data-m="total" name="total_{{ s.pk }}" inputmode="decimal" placeholder="Ex.: 700" value="{% if s.total_price is not None %}{{ s.total_price|floatformat:'2' }}{% endif %}"></label>
+        <label>Sinal recebido (R$)
+          {% if s.payment_status == "paid" %}<input class="form-control form-control-sm" value="{{ s.deposit_paid|floatformat:'2' }}" disabled title="Pago pelo Mercado Pago">
+          {% else %}<input class="form-control form-control-sm" name="deposit_{{ s.pk }}" inputmode="decimal" placeholder="0" value="{% if s.deposit_received is not None %}{{ s.deposit_received|floatformat:'2' }}{% endif %}">{% endif %}</label>
+        <label>Sua comissão (R$)
+          <input class="form-control form-control-sm" data-m="commission" name="commission_{{ s.pk }}" inputmode="decimal" placeholder="Ex.: 100" value="{% if s.commission is not None %}{{ s.commission|floatformat:'2' }}{% endif %}"></label>
+        <label>{{ s.staff_word|capfirst }} / parceiro fica com (R$)
+          <input class="form-control form-control-sm" data-m="partner" name="partner_{{ s.pk }}" inputmode="decimal" placeholder="Ex.: 600" value="{% if s.partner_amount is not None %}{{ s.partner_amount|floatformat:'2' }}{% endif %}"></label>
+      </div>
+      {% if s.commission_by_rule is not None %}
+        <p class="small muted mb-2"><i class="bi bi-info-circle"></i> Regra deste {{ s.service_label|lower }}: {{ s.commission_rule_text }} = R$ {{ s.commission_by_rule|floatformat:"2g" }} de comissão{% if s.driver_amount is not None %} <span class="text-warning-emphasis">(valor alterado à mão nesta reserva)</span>{% endif %}</p>
+      {% endif %}
+      <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-check-lg"></i> Salvar valores deste {{ s.service_label|lower }}</button>
+    </form>
+
+    {% if s.total_price is not None %}
+      <dl class="voucher-sum mt-3 mb-2">
+        <div><dt>Venda</dt><dd>R$ {{ s.total_price|floatformat:"2g" }}</dd></div>
+        <div><dt>Sinal já recebido</dt><dd>− R$ {{ s.deposit_paid|floatformat:"2g" }}</dd></div>
+        {% if s.links_paid %}<div><dt>Pago pelo link</dt><dd>− R$ {{ s.links_paid|floatformat:"2g" }}</dd></div>{% endif %}
+        <div class="due"><dt>{{ s.staff_word|capfirst }} cobra do cliente no dia</dt><dd>R$ {{ s.amount_due|floatformat:"2g" }}</dd></div>
+        {% if s.commission is not None %}
+          <div class="mt-2"><dt>Sua comissão</dt><dd>R$ {{ s.commission|floatformat:"2g" }}</dd></div>
+          <div><dt>Já ficou com você ({% if s.links_paid %}sinal + links{% else %}sinal{% endif %})</dt><dd>R$ {{ s.client_paid|floatformat:"2g" }}</dd></div>
+          {% if s.commission_received_at %}
+            <div class="due"><dt>Recebido do {{ s.staff_word }}</dt><dd>R$ {{ s.commission_received|floatformat:"2g" }}</dd></div>
+          {% elif s.commission_to_complete < 0 %}
+            <div class="due"><dt>Você devolve ao {{ s.staff_word }}</dt><dd>R$ {{ s.commission_to_complete|floatformat:"2g"|cut:"-" }}</dd></div>
+          {% else %}
+            <div class="due"><dt>Falta receber do {{ s.staff_word }}</dt><dd>R$ {{ s.commission_to_complete|floatformat:"2g" }}</dd></div>
+          {% endif %}
+        {% endif %}
+      </dl>
+      {% if s.commission_received_at %}
+        <form method="post" action="{% url 'panel:booking_finance' s.pk %}" class="d-flex align-items-center gap-2 flex-wrap">{% csrf_token %}
+          <input type="hidden" name="action" value="undo"><input type="hidden" name="next" value="{{ request.path }}#svc-{{ s.pk }}">
+          <span class="badge text-bg-success"><i class="bi bi-check2"></i> Fechado em {{ s.commission_received_at|date:"d/m/Y" }}</span>
+          {% if s.commission_shortfall %}<span class="small text-danger">Recebeu R$ {{ s.commission|floatformat:"2g" }}; o combinado era R$ {{ s.commission_expected|floatformat:"2g" }}.</span>{% endif %}
+          <button class="btn btn-sm btn-link" type="submit">Reabrir</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'panel:booking_finance' s.pk %}" class="close-form" data-total="{{ s.total_price|floatformat:'2' }}" data-deposit="{{ s.deposit_paid|floatformat:'2' }}" data-staff="{{ s.staff_word }}" data-expected="{% if s.commission is not None %}{{ s.commission|floatformat:'2' }}{% endif %}">{% csrf_token %}
+          <input type="hidden" name="action" value="confirm"><input type="hidden" name="next" value="{{ request.path }}#svc-{{ s.pk }}">
+          <label class="form-label small fw-semibold mb-1" for="earn-{{ s.pk }}">Fechar: quanto você recebeu de comissão no total?</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text">R$</span>
+            <input class="form-control" id="earn-{{ s.pk }}" name="earned" inputmode="decimal" placeholder="Ex.: 50" value="{% if s.commission is not None %}{{ s.commission|floatformat:'2' }}{% endif %}">
+            <button class="btn btn-success" type="submit"><i class="bi bi-check2"></i> Fechar este {{ s.service_label|lower }}</button>
+          </div>
+          <div class="form-text close-hint">Conte o sinal junto. O sistema calcula sozinho quanto ficou com o {{ s.staff_word }}. Os outros serviços continuam pendentes.</div>
+        </form>
+      {% endif %}
+    {% endif %}
+    <div class="paylink-box mt-3">
+      <span class="small fw-semibold"><i class="bi bi-link-45deg"></i> Links de pagamento</span>
+      {% for p in s.pay_links %}
+        <div class="paylink-row">
+          <span class="paylink-amt">R$ {{ p.obj.amount|floatformat:"2g" }}</span>
+          <span class="small paylink-desc">{{ p.obj.description|default:"—" }}</span>
+          {% if p.obj.is_paid %}<span class="badge text-bg-success"><i class="bi bi-check2"></i> pago {{ p.obj.paid_at|date:"d/m" }}</span>
+          {% elif p.obj.status == "in_process" %}<span class="badge text-bg-warning">em análise</span>
+          {% elif p.obj.status == "refunded" %}<span class="badge text-bg-secondary">devolvido</span>
+          {% else %}<span class="badge text-bg-light border">aguardando</span>{% endif %}
+          <span class="paylink-actions">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ p.url }}" target="_blank" rel="noopener">Abrir</a>
+            <input class="visually-hidden" id="paylink-{{ p.obj.pk }}" value="{{ p.url }}" readonly tabindex="-1" aria-hidden="true">
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-copy="#paylink-{{ p.obj.pk }}"><i class="bi bi-clipboard"></i> Copiar</button>
+            {% if not p.obj.is_paid %}
+              <a class="btn btn-sm btn-outline-success" href="{{ p.whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+              <form method="post" action="{% url 'panel:payment_link_cancel' p.obj.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="back" value="{{ booking.pk }}"><button class="btn btn-sm btn-link text-danger" type="submit">Cancelar</button></form>
+            {% endif %}
+          </span>
+        </div>
+      {% endfor %}
+      <form method="post" action="{% url 'panel:payment_link_add' s.pk %}" class="paylink-form">{% csrf_token %}
+        <input type="hidden" name="back" value="{{ booking.pk }}">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text">R$</span>
+          <input class="form-control" name="amount" inputmode="decimal" placeholder="Valor" required style="max-width:7rem"{% if s.amount_due %} value="{{ s.amount_due|floatformat:'2' }}"{% endif %}>
+          <input class="form-control" name="description" maxlength="120" placeholder="Referente a (opcional) — ex.: restante do transfer">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Gerar link</button>
+        </div>
+        <div class="form-text">O cliente paga por Pix no Mercado Pago. Quando for pago, aparece aqui e desconta do valor cobrado no dia.</div>
+      </form>
+    </div>
+    <div class="receipt-row mt-3">
+      <span class="small fw-semibold"><i class="bi bi-receipt"></i> Recibo do sinal</span>
+      {% if s.receipt_url %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ s.receipt_url }}" target="_blank" rel="noopener">Ver</a>
+        {% if s.receipt_whatsapp %}<a class="btn btn-sm btn-outline-success" href="{{ s.receipt_whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp</a>{% endif %}
+        {% if s.email %}<form method="post" action="{% url 'panel:receipt_email' s.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="back" value="{{ booking.pk }}"><button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-envelope"></i> E-mail</button></form>{% endif %}
+      {% elif not receipt_configured %}<span class="small muted">configure RECEIPT_NAME e RECEIPT_CPF no Railway</span>
+      {% else %}<span class="small muted">aparece quando o sinal for recebido</span>{% endif %}
+    </div>
+    {% if s.pk != booking.pk %}<a class="small d-inline-block mt-2" href="{% url 'panel:booking_detail' s.pk %}">Abrir a reserva deste {{ s.service_label|lower }} (voucher, {{ s.staff_word }}) <i class="bi bi-arrow-right"></i></a>{% endif %}
+  </div>
+</details>

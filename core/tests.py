@@ -278,7 +278,7 @@ class BookingFlowTests(BaseTestCase):
     def test_preselected_experience(self):
         response = self.client.get("/en/book/?experience=dolphin-bay-boat-tour")
         self.assertEqual(response.context["form"].initial["experience"], self.boat.pk)
-        self.assertContains(response, "Quick, with no payment now.")
+        self.assertContains(response, "Book in a few minutes.")
 
     def test_valid_request_is_saved_and_not_confirmed(self):
         response = self.client.post(reverse("bookings:request"), self.booking_payload())
@@ -536,7 +536,9 @@ class LoadToursTests(TestCase):
         self.assertEqual(boat.price, 70)
         self.assertEqual(Experience.objects.filter(is_demo=False).count(), 8)
         self.assertContains(self.client.get("/pt-br/passeios/guarairas-lagoon-gastronomic-boat-tour/"), "R$ 325")
-        self.assertContains(self.client.get("/pt-br/passeios/pipa-dolphin-bay-speedboat-tour/"), "A partir de")
+        speedboat = self.client.get("/pt-br/passeios/pipa-dolphin-bay-speedboat-tour/")
+        self.assertContains(speedboat, "R$ 70")
+        self.assertNotContains(speedboat, "A partir de R$ 70")  # fixed price: the deposit link is automatic
         self.assertContains(self.client.get("/en/experiences/pipa-dolphin-bay-speedboat-tour/"), "Dolphin Bay")
         jeep = self.client.get("/es/experiencias/southern-coast-4x4-jeep-tour/")
         self.assertContains(jeep, "Laguna de Guaraíras")
@@ -665,7 +667,7 @@ class RoundTripBookingTests(BaseTestCase):
     def test_transfer_options_are_marked_in_the_select(self):
         page = self.client.get(reverse("bookings:request"))
         self.assertContains(page, 'data-transfer="1"', count=1)
-        self.assertContains(page, "10% deposit")
+        self.assertContains(page, "deposit")
 
 
 class CustomerReviewTests(BaseTestCase):

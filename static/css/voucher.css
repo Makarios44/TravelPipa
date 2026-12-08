@@ -31,3 +31,20 @@ dd { margin: .1rem 0 0; font-weight: 600; }
 @media (max-width: 520px) { .voucher { margin: 0; border-radius: 0; padding: 1.25rem; } dl { grid-template-columns: 1fr; } }
 @media print { body { background: #fff; } .voucher { box-shadow: none; margin: 0; max-width: none; } .v-actions { display: none; } }
 dd a { color: #0d6e6e; }
+.v-leg { display: inline-block; margin-left: .4rem; padding: .1rem .6rem; border-radius: 99px; background: #0d6e6e; color: #fff; font-size: .8rem; vertical-align: middle; }
+
+/* Deposit receipt */
+.receipt .r-body { font-size: 1.05rem; line-height: 1.55; margin: 0 0 1rem; }
+.receipt .r-sign { text-align: center; }
+.receipt .r-line { border-top: 1px solid #333; display: inline-block; padding-top: .5rem; margin-top: 1.5rem; min-width: 60%; }
+
+/* Payment link page */
+.pay-page .v-actions { margin-top: 1.25rem; }
+.pay-btn { display: inline-block; font: 700 1.05rem "Inter", sans-serif; padding: .85rem 1.6rem; border-radius: 99px; background: #E27D3E; color: #fff; text-decoration: none; box-shadow: 0 6px 16px rgba(226, 125, 62, .3); }
+.pay-btn:hover { background: #cf6c2f; }
+.pay-notice { margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 12px; background: #eef6f6; color: #0d4f4f; font-size: .95rem; }
+.pay-warn { background: #fdf0e6; color: #8a4a1d; }
+.pay-done { text-align: center; }
+.pay-done h2 { margin: .5rem 0 .25rem; }
+.pay-done p { margin: 0; color: #5a6b75; }
+.pay-check { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: #0d6e6e; color: #fff; font-size: 1.8rem; line-height: 56px; }

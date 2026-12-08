@@ -138,6 +138,27 @@ class Experience(TimeStampedModel):
     price_unit = models.CharField("preço por", max_length=10, choices=PriceUnit.choices,
                                   default=PriceUnit.PERSON)
     price_is_starting = models.BooleanField("exibir como “a partir de”", default=True)
+    people_per_vehicle = models.PositiveSmallIntegerField(
+        "pessoas por veículo", null=True, blank=True,
+        help_text="Para preço por veículo (ex.: quadriciclo para 2). O site calcula quantos veículos o grupo "
+                  "precisa e cobra o sinal certo. Vazio = o sinal é definido pela equipe no painel.")
+    transport_extra_per_person = models.DecimalField(
+        "acréscimo com transporte, por pessoa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
+        help_text="Ex.: 25 = R$ 325 sem transporte e R$ 350 buscando no hotel. Aparece no site e na nova reserva.")
+    commission_per_person = models.DecimalField(
+        "sua comissão por pessoa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
+        help_text="Ex.: 50 = a TravelPipa fica com R$ 50 por pessoa e o resto vai para o parceiro. "
+                  "É o sinal que o cliente paga por Pix para reservar.")
+    commission_fixed = models.DecimalField(
+        "ou comissão fixa (R$)", max_digits=8, decimal_places=2, null=True, blank=True,
+        help_text="Transfers: por viagem e por carro (ida e volta conta 2). Preço por veículo: por veículo. "
+                  "Outros: por reserva. É o sinal cobrado na reserva. Sem nenhuma comissão, o sinal é 10%.")
+    child_free_until_age = models.PositiveSmallIntegerField(
+        "criança não paga até (idade)", null=True, blank=True,
+        help_text="Para preço por pessoa. Ex.: 2 = até 2 anos não paga. Vazio = criança pequena paga.")
+    child_half_until_age = models.PositiveSmallIntegerField(
+        "criança paga metade até (idade)", null=True, blank=True,
+        help_text="Para preço por pessoa. Ex.: 6 = menores de 7 anos pagam metade. Vazio = paga inteira.")
 
     # --- Transfer details (only for transfer categories) ------------------
     origin_en = char_field("Origem", "EN", 120)
@@ -290,6 +311,23 @@ class Experience(TimeStampedModel):
     @property
     def important_info_list(self):
         return lines(self.important_info)
+
+    @property
+    def has_round_trip_discount(self):
+        return any(rate.round_leg < rate.one_way for rate in self.rates)
+
+    @property
+    def price_with_transport(self):
+        """Per-person price with pick-up at the hotel (e.g. 325 + 25 = 350), or None."""
+        if self.price is None or not self.transport_extra_per_person:
+            return None
+        return self.price + self.transport_extra_per_person
+
+    def vehicles_for(self, people):
+        """Vehicles needed for a group, when the price is per vehicle and the capacity is known."""
+        if not self.people_per_vehicle or not people:
+            return None
+        return -(-int(people) // self.people_per_vehicle)
 
     @property
     def gallery(self):

@@ -1,0 +1,44 @@
+{% load static %}<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ t.title }} {{ booking.reference }} | TravelPipa</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/voucher.css' %}">
+</head>
+<body>
+<main class="voucher receipt">
+  <header class="v-head">
+    <div class="v-brand">Travel<span>Pipa</span></div>
+    <div class="v-title"><h1>{{ t.title }}</h1><p>{{ t.booking }} <strong>{{ booking.reference }}</strong></p></div>
+  </header>
+
+  <section class="v-block">
+    <p class="r-body">{{ body }}</p>
+    <dl>
+      <div class="v-wide"><dt>{{ t.service }}</dt><dd>{{ title }}</dd></div>
+      <div><dt>{{ t.date }}</dt><dd>{{ service_date }}</dd></div>
+      <div><dt>{{ t.people }}</dt><dd>{{ booking.people }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="v-block v-money">
+    <dl>
+      <div class="v-due"><dt>{{ t.received }}</dt><dd>{{ received }}</dd></div>
+      {% if balance %}<div><dt>{{ t.balance }}</dt><dd>{{ balance }}</dd></div>{% endif %}
+    </dl>
+    <p class="v-note">{{ rest }}</p>
+  </section>
+
+  <section class="v-block r-sign">
+    <p>{{ issued }}</p>
+    <p class="r-line"><strong>{{ issuer }}</strong>{% if cpf %}<br>{{ t.cpf }} {{ cpf }}{% endif %}<br><small>{{ t.role }}</small></p>
+  </section>
+
+  <p class="v-actions"><button type="button" data-print>{{ t.print }}</button></p>
+</main>
+<script src="{% static 'js/voucher.js' %}" defer></script>
+</body>
+</html>

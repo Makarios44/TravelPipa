@@ -776,3 +776,28 @@ img { max-width: 100%; height: auto; }
 .faq-item summary::after { content: "+"; position: absolute; right: 0; top: .85rem; font-size: 1.3rem; line-height: 1; color: var(--tp-ocean); transition: transform .2s; }
 .faq-item[open] summary::after { transform: rotate(45deg); }
 .faq-item p { margin: 0 0 1.1rem; color: var(--tp-ink-2, #3b4b55); }
+
+/* Deposit shown live in the booking form */
+.deposit-line { display: flex; gap: .5rem; align-items: baseline; padding: .7rem .9rem; border-radius: var(--tp-radius); background: #eef7f4; color: #0d6e6e; font-weight: 600; font-size: .95rem; }
+.deposit-line.is-later { background: #f6f1e8; color: var(--tp-ink-2, #3b4b55); font-weight: 500; }
+.transport-prices { list-style: none; padding: 0; margin: .6rem 0 0; font-size: .95rem; }
+.transport-prices li { display: flex; gap: .45rem; align-items: baseline; padding: .15rem 0; }
+.transport-prices .bi { color: var(--tp-teal, #0d6e6e); }
+
+/* Booking link (agreed on WhatsApp) */
+.link-summary { border: 1px solid #e6ddcc; border-radius: 16px; padding: 1rem 1.1rem; background: #fffdf9; }
+.link-summary dl { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1rem; margin: 0; }
+.link-summary dl + dl { border-top: 1px dashed #e6ddcc; margin-top: .9rem; padding-top: .9rem; grid-template-columns: 1fr; gap: .35rem; }
+.link-summary .wide { grid-column: 1 / -1; }
+.link-summary dt { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: #6b7a83; font-weight: 600; }
+.link-summary dd { margin: 0; font-weight: 600; }
+.link-summary .money div { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.link-summary .money dt { text-transform: none; letter-spacing: 0; font-size: .95rem; font-weight: 500; color: inherit; }
+.link-summary .money .pay { color: #0d6e6e; font-size: 1.1rem; }
+.link-summary .money .pay dd { font-weight: 800; }
+.link-summary .money dd { white-space: nowrap; }
+.route-choice { display: grid; gap: .5rem; }
+.route-opt { display: flex; align-items: center; gap: .6rem; border: 1px solid #e6ddcc; border-radius: 12px; padding: .7rem .9rem; cursor: pointer; font-weight: 600; background: #fff; }
+.route-opt:has(input:checked) { border-color: #0d6e6e; box-shadow: 0 0 0 1px #0d6e6e inset; background: #f1f8f8; }
+.route-opt input { margin: 0; }
+.route-choice-2 { grid-template-columns: 1fr 1fr; }
