@@ -40,8 +40,7 @@ pip install -r requirements.txt
 # 3. Variáveis de ambiente
 cp .env.example .env                 # edite SECRET_KEY e mantenha DEBUG=True
 
-# 4. Banco de dados (SQLite em desenvolvimento)
-python manage.py migrate
+# 4. Banco de dados (SQLite em desenvolvimento
 
 # 5. Passeios reais (lancha, jeep, Guaraíras e quadriciclo), com fotos e vídeo da pasta content/
 python manage.py load_tours
