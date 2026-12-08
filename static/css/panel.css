@@ -274,3 +274,46 @@ body.panel .muted, body.panel .text-muted { color: #56656E !important; }
 body.panel .text-success { color: #17703F !important; }  /* Bootstrap green is 4.0:1 on white */
 body.panel .table a { color: var(--p-teal-dark); }
 body.panel .btn-outline-secondary { --bs-btn-color: #4A5961; }
+
+/* ---------- Início: agenda of the next 3 days (the page's main structure) ---------- */
+.agenda { background: #fff; border-radius: var(--p-radius); border: 1px solid var(--p-line); overflow: hidden; }
+.agenda-day + .agenda-day { border-top: 1px solid var(--p-line); }
+.agenda-day-head { display: flex; align-items: baseline; gap: .6rem; padding: .9rem 1.1rem .4rem; }
+.agenda-day-head strong { font-family: "Manrope", system-ui, sans-serif; font-size: 1.15rem; color: var(--p-ocean); }
+.agenda-day-head span { color: var(--p-muted); font-size: .9375rem; }
+.agenda-day.today .agenda-day-head strong { color: var(--p-teal-dark); }
+.agenda-item { display: grid; grid-template-columns: 4.2rem 1fr auto; gap: .9rem; align-items: center; padding: .7rem 1.1rem; min-height: 56px; color: var(--p-ocean); text-decoration: none; }
+.agenda-item:hover { background: var(--p-sand); }
+.agenda-item.done { opacity: .6; }
+.agenda-time { font-family: "Manrope", system-ui, sans-serif; font-weight: 800; font-size: 1.25rem; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.agenda-what { min-width: 0; }
+.agenda-what strong { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-what span { display: block; color: var(--p-muted); font-size: .9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-driver { color: var(--p-teal-dark); font-weight: 600; font-size: .9375rem; white-space: nowrap; }
+.agenda-empty { margin: 0; padding: .3rem 1.1rem 1rem; color: var(--p-muted); }
+.agenda .link-more { display: block; padding: .9rem 1.1rem; border-top: 1px solid var(--p-line); font-weight: 600; }
+@media (max-width: 575px) { .agenda-item { grid-template-columns: 3.4rem 1fr; } .agenda-state { grid-column: 2; } .agenda-time { font-size: 1.05rem; } }
+.todo-list, .latest-list { list-style: none; margin: 0; padding: 0; }
+.todo-list a, .latest-list a { display: flex; justify-content: space-between; align-items: center; gap: .75rem; min-height: 44px; padding: .45rem 0; border-bottom: 1px solid var(--p-line); color: var(--p-ocean); text-decoration: none; }
+.todo-list li:last-child a, .latest-list li:last-child a { border-bottom: 0; }
+.todo-list strong { font-family: "Manrope", system-ui, sans-serif; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.todo-list strong.hot { color: var(--p-coral-strong); }
+.latest-list a { flex-direction: column; align-items: flex-start; gap: 0; }
+.latest-list span { color: var(--p-muted); font-size: .9375rem; }
+.link-more { font-weight: 600; }
+
+/* ---------- Vendas: the net profit is the one big number ---------- */
+.profit-hero { display: grid; grid-template-columns: 7fr 5fr; gap: 1.5rem; background: #fff; border: 1px solid var(--p-line); border-radius: var(--p-radius); padding: 1.5rem; }
+.profit-label { margin: 0; font-size: .8125rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--p-teal-dark); }
+.profit-value { margin: .2rem 0 .4rem; font-family: "Manrope", system-ui, sans-serif; font-weight: 800; font-size: clamp(2.6rem, 2rem + 2.5vw, 3.8rem); letter-spacing: -.03em; line-height: 1.05; color: var(--p-ocean); font-variant-numeric: tabular-nums; }
+.profit-value.neg { color: #B3261E; }
+.profit-math { margin: 0; color: var(--p-muted); font-size: .9375rem; max-width: 60ch; }
+.profit-math strong { color: var(--p-ocean); }
+.profit-facts { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-left: 1px solid var(--p-line); padding-left: 1.5rem; }
+.profit-facts > div { padding: .55rem 0; border-bottom: 1px solid var(--p-line); }
+.profit-facts > div:nth-last-child(-n+2) { border-bottom: 0; }
+.profit-facts dt { font-size: .8125rem; font-weight: 600; color: var(--p-muted); }
+.profit-facts dd { margin: 0; font-family: "Manrope", system-ui, sans-serif; font-weight: 800; font-size: 1.15rem; color: var(--p-ocean); font-variant-numeric: tabular-nums; }
+.profit-facts dd span { display: block; font-family: "Inter", system-ui, sans-serif; font-weight: 400; font-size: .875rem; color: var(--p-muted); }
+.profit-facts dd.warn { color: #8a4a1d; }
+@media (max-width: 991px) { .profit-hero { grid-template-columns: 1fr; } .profit-facts { border-left: 0; padding-left: 0; border-top: 1px solid var(--p-line); padding-top: .5rem; } }

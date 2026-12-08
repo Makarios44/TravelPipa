@@ -534,7 +534,7 @@ class TripsSalesTests(PanelTestCase):
         B.objects.filter(pk=self.rt.pk).update(preferred_date=self.today.replace(day=1))
         url = reverse("panel:sales") + f"?mes={self.today:%Y-%m}"
         page = self.client.get(url)
-        self.assertContains(page, "Pendentes de fechar")
+        self.assertContains(page, "Falta fechar")
         self.assertContains(page, "R$ 46")  # the deposit is already in the cash
         finance = reverse("panel:booking_finance", args=[self.rt.pk])
         self.client.post(finance, {"driver_amount": "360"})  # total 460: commission 100, 54 to complete

@@ -2,7 +2,7 @@
 {% load static i18n travelpipa %}
 
 {% block title %}{% trans "Pipa Tours, Boat Trips & Natal Airport Transfers" %}{% endblock %}
-{% block meta_description %}{% trans "Things to do in Pipa, Brazil: curated boat tours, buggy adventures, nature experiences and Natal airport transfers to Pipa, with personal assistance from a local boutique agency." %}{% endblock %}
+{% block meta_description %}{% trans "Speedboat, 4x4 jeep and lagoon tours in Pipa, Brazil, and Natal airport transfers to Pipa. Book online with a small deposit and pay the rest on the day." %}{% endblock %}
 {% block body_class %}has-hero{% endblock %}
 {% block schema %}{{ schema }}{% endblock %}
 {% block head_extra %}<link rel="preload" as="image" href="{% if site.hero_image %}{{ site.hero_image.url }}{% else %}{% static 'img/demo/hero-pipa-demo.jpg' %}{% endif %}">{% endblock %}
@@ -20,8 +20,8 @@
   {% if not site.hero_image %}<span class="demo-chip"><i class="bi bi-image" aria-hidden="true"></i> {% trans "Demo image — replace in the admin panel" %}</span>{% endif %}
   <div class="container">
     <p class="eyebrow">Praia da Pipa · Rio Grande do Norte · {% trans "Brazil" %}</p>
-    <h1 id="hero-title">{% trans "Discover Pipa." %} <span class="accent">{% trans "Experience More." %}</span></h1>
-    <p class="hero-sub">{% trans "Curated tours, local experiences and seamless transfers in Pipa, Brazil." %}</p>
+    <h1 id="hero-title">{% trans "Tours and transfers in Pipa," %} <span class="accent">{% trans "run by locals." %}</span></h1>
+    <p class="hero-sub">{% if hero_tour %}{% blocktrans with tour=hero_tour.title price=hero_tour.price|floatformat:"0" %}{{ tour }} from R$ {{ price }}. Natal airport transfers with car and driver confirmed 12 h before.{% endblocktrans %}{% else %}{% trans "Natal airport transfers with car and driver confirmed 12 h before, and the best tours in Pipa." %}{% endif %}</p>
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-accent btn-lg" href="{% url 'tours:experience_list' %}">{% trans "Explore Experiences" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       <a class="btn btn-light-ghost btn-lg" href="{% url 'tours:transfers' %}">{% trans "Airport transfers" %}</a>
@@ -81,7 +81,7 @@
       </div>
       <div class="body">
         <p class="eyebrow">{% trans "Transfers" %}</p>
-        <h2 id="transfer-title">{% trans "Natal Airport to Pipa, without the guesswork" %}</h2>
+        <h2 id="transfer-title">{% trans "Natal Airport to Pipa, with your driver confirmed the day before" %}</h2>
         <p>{% trans "Go from Natal airport straight to your accommodation in Pipa. Tell us your flight details and we organise the transfer with you." %}</p>
         <div class="route">
           <div class="route-point"><small>{% trans "From" context "route" %}</small>{{ main_transfer.origin|default:_("Natal Airport (NAT)") }}</div>
@@ -105,47 +105,53 @@
   </div>
 </section>
 
-{# ---------- 5. Why TravelPipa ---------- #}
-<section class="section" aria-labelledby="why-title">
+{# ---------- 5. Proof: a real guest review in focus, the rating and the credentials ---------- #}
+<section class="section proof" aria-labelledby="proof-title">
   <div class="container">
-    <div class="section-head reveal">
-      <p class="eyebrow">{% trans "Why TravelPipa?" %}</p>
-      <h2 id="why-title">{% trans "A small agency that knows Pipa closely" %}</h2>
+    {% if featured_review or google_place_configured %}
+    <p class="eyebrow">{% trans "Guest reviews" %}</p>
+    <h2 id="proof-title" class="mb-4">{% trans "What our guests say" %}</h2>
+    {% else %}
+    <p class="eyebrow">TravelPipa</p>
+    <h2 id="proof-title" class="mb-4">{% trans "A small agency that knows Pipa closely" %}</h2>
+    {% endif %}
+    <div class="row g-4 g-lg-5 align-items-stretch">
+      {% if featured_review or google_place_configured %}<div class="col-lg-7">
+        {% if featured_review %}
+          <figure class="proof-quote m-0">
+            {% if featured_review.rating %}<span class="review-stars" aria-label="{% blocktrans with n=featured_review.rating %}{{ n }} out of 5{% endblocktrans %}">{% for i in "12345" %}<i class="bi bi-star-fill{% if forloop.counter > featured_review.rating %} off{% endif %}" aria-hidden="true"></i>{% endfor %}</span>{% endif %}
+            <blockquote>{{ featured_review.any_text }}</blockquote>
+            <figcaption>
+              <strong>{{ featured_review.author_name }}</strong>{% if featured_review.author_country %} · {{ featured_review.author_country }}{% endif %}
+              <span>{% if featured_review.experience %}{{ featured_review.experience.title }}{% endif %}{% if featured_review.review_date %} · {{ featured_review.review_date|date:"M Y" }}{% endif %}{% if featured_review.from_customer %} · {% trans "Verified booking" %}{% endif %}</span>
+            </figcaption>
+          </figure>
+        {% elif google_place_configured %}
+          <div data-fragment="{% url 'core:google_reviews_widget' %}?limit=1"></div>
+        {% endif %}
+      </div>{% endif %}
+      <div class="{% if featured_review or google_place_configured %}col-lg-5{% else %}col-lg-8{% endif %}">
+        <div class="proof-side">
+          {% if site_average %}
+            <p class="proof-score"><span class="num">{{ site_average|floatformat:1 }}</span><span class="of">/ 5</span></p>
+            <p class="proof-count">{% blocktrans count n=site_count %}{{ n }} review from guests who booked with us{% plural %}{{ n }} reviews from guests who booked with us{% endblocktrans %}</p>
+          {% endif %}
+          <ul class="proof-facts">
+            {% if site.trust_der_vehicles %}<li>{% trans "Drivers registered with DER/RN; car and driver confirmed 12 h before, with photos" %}</li>{% endif %}
+            {% if site.trust_cadastur_guides %}<li>{% trans "Tour guides registered in Cadastur, Brazil's Ministry of Tourism" %}</li>{% endif %}
+            {% if site.cadastur %}<li>{% blocktrans with n=site.cadastur %}Agency registered in Cadastur, no. {{ n }}{% endblocktrans %}</li>{% endif %}
+            <li>{% trans "Answers in English, Portuguese and Spanish, before and during your trip" %}</li>
+          </ul>
+          <a class="link-arrow" href="{% url 'core:reviews' %}">{% trans "See all reviews" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+      </div>
     </div>
-    <div class="row g-4 g-lg-5">
-      <div class="col-sm-6 col-lg-3 reveal">
-        <div class="why-item">
-          <span class="why-num">01</span>
-          <div class="why-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></div>
-          <h3>{% trans "Local knowledge" %}</h3>
-          <p>{% trans "We are based in Pipa and suggest what fits your dates, the tides and the kind of trip you want." %}</p>
-        </div>
+    {% if testimonials|length > 1 %}
+      <div class="row g-4 mt-1">
+        {% for r in testimonials %}{% if r != featured_review %}<div class="col-md-6">{% include "includes/review_card.html" %}</div>{% endif %}{% endfor %}
       </div>
-      <div class="col-sm-6 col-lg-3 reveal">
-        <div class="why-item">
-          <span class="why-num">02</span>
-          <div class="why-icon"><i class="bi bi-chat-dots" aria-hidden="true"></i></div>
-          <h3>{% trans "Personal assistance" %}</h3>
-          <p>{% trans "A real person answers you in English, Portuguese or Spanish — before you book and during your stay." %}</p>
-        </div>
-      </div>
-      <div class="col-sm-6 col-lg-3 reveal">
-        <div class="why-item">
-          <span class="why-num">03</span>
-          <div class="why-icon"><i class="bi bi-patch-check" aria-hidden="true"></i></div>
-          <h3>{% trans "Carefully selected experiences" %}</h3>
-          <p>{% trans "Fewer options, chosen with care. We work with operators we know and only list experiences we would recommend to friends." %}</p>
-        </div>
-      </div>
-      <div class="col-sm-6 col-lg-3 reveal">
-        <div class="why-item">
-          <span class="why-num">04</span>
-          <div class="why-icon"><i class="bi bi-card-checklist" aria-hidden="true"></i></div>
-          <h3>{% trans "Clear booking information" %}</h3>
-          <p>{% trans "What is included, what is not, meeting points and cancellation rules — written clearly before you decide." %}</p>
-        </div>
-      </div>
-    </div>
+    {% endif %}
+    {% if google_place_configured and featured_review %}<div class="mt-4" data-fragment="{% url 'core:google_reviews_widget' %}?limit=3"></div>{% endif %}
   </div>
 </section>
 
@@ -181,29 +187,8 @@
   </div>
 </section>
 
-{# ---------- 7. Reviews: customers who booked with us + Google (only real reviews) ---------- #}
-{% if testimonials or google_place_configured %}
-<section class="section" aria-labelledby="reviews-title">
-  <div class="container">
-    <div class="section-head reveal d-flex flex-wrap justify-content-between align-items-end gap-3">
-      <div>
-        <p class="eyebrow">{% trans "Guest reviews" %}</p>
-        <h2 id="reviews-title">{% trans "What our guests say" %}</h2>
-      </div>
-      <a class="btn btn-outline-ocean" href="{% url 'core:reviews' %}">{% trans "See all reviews" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-    </div>
-    {% if testimonials %}
-      <div class="row g-4 mb-4">
-        {% for r in testimonials %}<div class="col-md-6 col-lg-4 reveal">{% include "includes/review_card.html" %}</div>{% endfor %}
-      </div>
-    {% endif %}
-    {% if google_place_configured %}<div data-fragment="{% url 'core:google_reviews_widget' %}?limit=3"></div>{% endif %}
-  </div>
-</section>
-{% endif %}
-
 {# ---------- 8. Final call to action ---------- #}
-<section class="section{% if not testimonials and not google_place_configured %} pt-0{% endif %}" aria-labelledby="cta-title">
+<section class="section" aria-labelledby="cta-title">
   <div class="container">
     <div class="cta-band reveal">
       <span class="sun" aria-hidden="true"></span><span class="sun-ring" aria-hidden="true"></span>
