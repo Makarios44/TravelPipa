@@ -24,8 +24,13 @@
           <div class="col-sm-6">{% include "panel/_field.html" with field=form.service_language %}</div>
         </div>
       </div>
+      {% if extras %}
+      <details class="card-p mt-3 svc-acc" open data-svc-main>
+        <summary class="svc-acc-head"><span class="svc-acc-title"><i class="bi bi-map"></i> Serviço 1</span><span class="svc-acc-line" data-svc-line></span></summary>
+      {% else %}
       <div class="card-p mt-3">
-        <h2><i class="bi bi-map"></i> {% if extras %}Serviço 1{% else %}Viagem{% endif %}</h2>
+        <h2><i class="bi bi-map"></i> Viagem</h2>
+      {% endif %}
         {% include "panel/_field.html" with field=form.experience %}
         {% include "panel/_field.html" with field=form.experience_title %}
         <div id="transportBox" hidden>{% include "panel/_field.html" with field=form.with_transport %}</div>
@@ -57,7 +62,7 @@
           {% include "panel/_field.html" with field=form.flight_number %}
         </div>
         {% include "panel/_field.html" with field=form.notes %}
-      </div>
+      {% if extras %}</details>{% else %}</div>{% endif %}
       {% if extras %}
         {{ extras.management_form }}
         {% if extras.non_form_errors %}<div class="alert alert-danger mt-3">{{ extras.non_form_errors }}</div>{% endif %}

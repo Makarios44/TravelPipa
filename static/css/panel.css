@@ -328,3 +328,15 @@ body.panel .btn-outline-secondary { --bs-btn-color: #4A5961; }
 .pkg-list strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pkg-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.05rem; }
 .pkg-total strong { font-family: "Manrope", system-ui, sans-serif; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--p-ocean); }
+
+/* ---------- Nova reserva: each service is an accordion ---------- */
+.svc-acc > .svc-acc-head { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; min-height: 44px; padding-right: 2rem; position: relative; }
+.svc-acc > .svc-acc-head::-webkit-details-marker { display: none; }
+.svc-acc > .svc-acc-head::after { content: "\F282"; font-family: "bootstrap-icons"; position: absolute; right: 0; top: .2rem; color: var(--p-muted); transition: transform .2s; }
+.svc-acc[open] > .svc-acc-head::after { transform: rotate(180deg); }
+.svc-acc-title { font-family: "Manrope", system-ui, sans-serif; font-weight: 800; font-size: 1.15rem; color: var(--p-ocean); white-space: nowrap; }
+.svc-acc-line { color: var(--p-muted); font-size: .9375rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.svc-acc[open] > .svc-acc-head { margin-bottom: .75rem; }
+.svc-acc[open] > .svc-acc-head .svc-acc-line { display: none; }
+.svc-acc:not([open]) { padding-top: .85rem; padding-bottom: .85rem; }
+.svc-acc-head:focus-visible { outline: 2px solid var(--p-teal); outline-offset: 4px; border-radius: 6px; }

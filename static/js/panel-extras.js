@@ -82,12 +82,12 @@
     var boxes = visible(), n = boxes.length + 1;
     boxes.forEach(function (box, i) { box.querySelector("[data-extra-num]").textContent = i + 2; });
     if (count) count.textContent = n > 1 ? n + " serviços" : "reserva";
-    if (!sumBox) return;
-    sumBox.hidden = n < 2;
+    if (sumBox) sumBox.hidden = n < 2;
     var rows = [{ v: values(null), box: null }].concat(boxes.map(function (b) { return { v: values(b), box: b }; }));
     var sum = 0, blanks = 0;
-    sumList.innerHTML = "";
+    if (sumList) sumList.innerHTML = "";
     rows.forEach(function (r) {
+      var head = r.box ? r.box.querySelector("[data-svc-line]") : document.querySelector("[data-svc-main] [data-svc-line]");
       var li = document.createElement("li");
       var d = r.v.preferred_date ? r.v.preferred_date.split("-").reverse().slice(0, 2).join("/") : "sem data";
       var t = r.v.pickup_time ? " " + r.v.pickup_time : "";
@@ -98,11 +98,12 @@
       var adults = parseInt(r.v.people, 10) || 0;
       meta.textContent = d + t + " · " + adults + " adulto" + (adults === 1 ? "" : "s") + (kids ? " + " + kids + " criança" + (kids === 1 ? "" : "s") : "");
       var val = document.createElement("strong"); val.textContent = price == null ? "calcular" : money(price);
+      if (head) head.textContent = titleOf(r.v, r.box) + " · " + meta.textContent + " · " + (price == null ? "valor a calcular" : money(price));
       li.appendChild(name); li.appendChild(val); li.appendChild(meta);
-      sumList.appendChild(li);
+      if (sumList) sumList.appendChild(li);
     });
-    sumTotal.textContent = money(sum) + (blanks ? " +" : "");
-    sumNote.textContent = blanks ? (blanks + " serviço(s) sem valor: o site calcula pela tabela ao salvar.") : "";
+    if (sumTotal) sumTotal.textContent = money(sum) + (blanks ? " +" : "");
+    if (sumNote) sumNote.textContent = blanks ? (blanks + " serviço(s) sem valor: o site calcula pela tabela ao salvar.") : "";
   }
 
   // ---------- add / duplicate / remove ----------
@@ -130,11 +131,24 @@
       if (el && String(get(el)) !== String(get(mainField(n)))) el.dataset.follow = "0";
     });
     wire(box);
+    openOnly(box);
     summary();
     return box;
   }
 
+  function openOnly(box) {
+    document.querySelectorAll("details.svc-acc").forEach(function (d) { d.open = d === box; });
+  }
+  document.querySelectorAll("details.svc-acc").forEach(function (d) {
+    d.addEventListener("toggle", function () {
+      if (d.open) document.querySelectorAll("details.svc-acc").forEach(function (o) { if (o !== d) o.open = false; });
+    });
+  });
+
   function wire(box) {
+    box.addEventListener("toggle", function () {
+      if (box.open) document.querySelectorAll("details.svc-acc").forEach(function (o) { if (o !== box) o.open = false; });
+    });
     box.querySelectorAll("select, input, textarea").forEach(function (el) {
       el.addEventListener("input", function () {
         if (el.name && /-(people|children_ages)$/.test(el.name)) el.dataset.follow = "0";
@@ -157,6 +171,8 @@
     toggle(box);
   }
   list.querySelectorAll("[data-extra]").forEach(wire);
+  var withError = document.querySelector("details.svc-acc .is-invalid, details.svc-acc .alert-danger");
+  if (withError) openOnly(withError.closest("details.svc-acc"));
 
   addBtn.addEventListener("click", function () {
     var boxes = visible();
