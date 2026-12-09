@@ -317,3 +317,14 @@ body.panel .btn-outline-secondary { --bs-btn-color: #4A5961; }
 .profit-facts dd span { display: block; font-family: "Inter", system-ui, sans-serif; font-weight: 400; font-size: .875rem; color: var(--p-muted); }
 .profit-facts dd.warn { color: #8a4a1d; }
 @media (max-width: 991px) { .profit-hero { grid-template-columns: 1fr; } .profit-facts { border-left: 0; padding-left: 0; border-top: 1px solid var(--p-line); padding-top: .5rem; } }
+
+/* ---------- Nova reserva: package summary ---------- */
+@media (min-width: 992px) { .pkg-summary { position: sticky; top: 1rem; } }
+.pkg-list { margin: 0 0 .75rem; padding-left: 1.3rem; }
+.pkg-list li { display: grid; grid-template-columns: 1fr auto; column-gap: .75rem; padding: .45rem 0; border-bottom: 1px solid var(--p-line); }
+.pkg-list li::marker { font-weight: 700; color: var(--p-teal-dark); }
+.pkg-name { font-weight: 600; color: var(--p-ocean); overflow-wrap: anywhere; }
+.pkg-meta { grid-column: 1 / -1; color: var(--p-muted); font-size: .875rem; }
+.pkg-list strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pkg-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.05rem; }
+.pkg-total strong { font-family: "Manrope", system-ui, sans-serif; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--p-ocean); }

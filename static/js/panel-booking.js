@@ -34,6 +34,7 @@
     var values = [];
     list.querySelectorAll("input").forEach(function (i) { if (i.value !== "") values.push(parseInt(i.value, 10)); });
     agesInput.value = values.join(", ");
+    agesInput.dispatchEvent(new Event("change", { bubbles: true }));  // other services follow these children
     update();
   }
   function addKid(age) {

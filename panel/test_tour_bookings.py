@@ -748,7 +748,7 @@ class MultiServiceBookingTests(PanelTestCase):
         page = self.post([
             {"experience_title": "Transfer Natal → Pipa (van)", "preferred_date": "2027-01-09", "pickup_time": "14:30",
              "people": "38", "children_ages": "5, 9", "pickup_place": "Aeroporto", "dropoff_place": "Hotel X",
-             "total_price": "2500", "driver_amount": "2000"},
+             "flight_number": "g3 1234", "total_price": "2500", "driver_amount": "2000"},
             {"experience": self.tour.pk, "preferred_date": "2027-01-11", "people": "12", "total_price": "1200"},
             {"experience_title": "Removido", "preferred_date": "2027-01-12", "people": "2", "DELETE": "on"},
         ])
@@ -760,6 +760,7 @@ class MultiServiceBookingTests(PanelTestCase):
         self.assertEqual((transfer.people, transfer.children_ages, transfer.total_price, transfer.driver_amount),
                          (40, "5, 9", Decimal("2500"), Decimal("2000")))
         self.assertEqual((transfer.phone, transfer.status, transfer.source), (main.phone, "confirmed", "whatsapp"))
+        self.assertEqual(transfer.flight_number, "G3 1234")
         self.assertEqual(tour.people, 12)
         self.assertEqual(len(main.client_group()), 3)
         self.assertContains(page, transfer.reference)
@@ -886,6 +887,8 @@ class SunsetLoaderTests(PanelTestCase):
         self.assertContains(page, "Cargando…")  # the customer's language
         manual = self.client.get(reverse("panel:booking_create"))
         self.assertContains(manual, 'id="manualBooking" data-loader')
+        self.assertContains(manual, 'id="pkgSummary"')
+        self.assertContains(manual, "data-extra-copy")
         self.client.logout()
         home = self.client.get("/pt-br/").content.decode()
         self.assertNotIn("data-loader", home)  # ordinary pages never show it

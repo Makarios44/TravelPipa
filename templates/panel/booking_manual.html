@@ -65,15 +65,15 @@
           {% for f in extras %}{% include "panel/_extra_service.html" with f=f num=forloop.counter|add:1 %}{% endfor %}
         </div>
         <div class="card-p mt-3 extra-add">
-          <button type="button" class="btn btn-outline-primary" id="extraAdd"><i class="bi bi-plus-lg"></i> Adicionar outro serviço nesta reserva</button>
-          <p class="small muted mb-0 mt-2">Para vendas com vários passeios e transfers do mesmo cliente: cada serviço tem data, horário, pessoas e valor próprios, e ficam todos juntos na página da reserva, cada um com seu financeiro, parceiro e voucher.</p>
+          <button type="button" class="btn btn-outline-primary" id="extraAdd"><i class="bi bi-plus-lg"></i> Adicionar serviço (transfer ou passeio)</button>
+          <p class="small muted mb-0 mt-2">O próximo serviço já vem com as mesmas pessoas e a mesma data, e o embarque é o destino do anterior — é só ajustar. Cada serviço fica com seu financeiro, parceiro e voucher na página da reserva.</p>
         </div>
         <template id="extraTpl">{% include "panel/_extra_service.html" with f=extras.empty_form num="__num__" %}</template>
       {% endif %}
     </div>
     <div class="col-lg-5">
       <div class="card-p">
-        <h2><i class="bi bi-cash-coin"></i> Valores</h2>
+        <h2><i class="bi bi-cash-coin"></i> Valores{% if extras %} <small class="muted fw-normal">do serviço 1</small>{% endif %}</h2>
         {% include "panel/_field.html" with field=form.total_price %}
         <div class="calc-box" id="calcBox" hidden>
           <div class="calc-line"><span>Calculado</span><strong id="calcTotal">—</strong></div>
@@ -87,6 +87,14 @@
         {% else %}<p class="small muted">Sinal pago pelo Mercado Pago: R$ {{ booking.paid_amount|floatformat:"2g" }}.</p>{% endif %}
         {% include "panel/_field.html" with field=form.driver_amount %}
       </div>
+      {% if extras %}
+      <div class="card-p mt-3 pkg-summary" id="pkgSummary" hidden>
+        <h2><i class="bi bi-list-check"></i> Resumo do pacote</h2>
+        <ol class="pkg-list" id="pkgList"></ol>
+        <div class="pkg-total"><span>Total do pacote</span><strong id="pkgTotal">—</strong></div>
+        <p class="small muted mb-0" id="pkgNote"></p>
+      </div>
+      {% endif %}
       <div class="card-p mt-3">
         <h2><i class="bi bi-flag"></i> Situação</h2>
         {% include "panel/_field.html" with field=form.status %}

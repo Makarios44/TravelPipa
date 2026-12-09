@@ -238,6 +238,8 @@ class ExtraServiceForm(forms.Form):
                                   widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"))
     pickup_place = forms.CharField(label="Buscar em / encontro", max_length=200, required=False)
     dropoff_place = forms.CharField(label="Levar para", max_length=200, required=False)
+    flight_number = forms.CharField(label="Voo", max_length=20, required=False,
+                                    widget=forms.TextInput(attrs={"placeholder": "Ex.: G3 1234"}))
     total_price = forms.DecimalField(label="Valor total (R$)", max_digits=10, decimal_places=2, min_value=0,
                                      required=False, help_text="Vazio = calculado pelo site.")
     driver_amount = forms.DecimalField(label="Parceiro fica com (R$)", max_digits=10, decimal_places=2,
@@ -266,7 +268,7 @@ class ExtraServiceForm(forms.Form):
         if data.get("people") and data["people"] + kids > PANEL_MAX_PEOPLE:
             self.add_error("people", f"Máximo de {PANEL_MAX_PEOPLE} pessoas por serviço.")
         if exp and not exp.is_transfer:
-            data["round_trip"], data["dropoff_place"] = False, ""
+            data["round_trip"], data["dropoff_place"], data["flight_number"] = False, "", ""
         if data.get("round_trip"):
             back, go = data.get("return_date"), data.get("preferred_date")
             if not back:
@@ -293,6 +295,7 @@ class ExtraServiceForm(forms.Form):
             people=d["people"] + len(kids), children_ages=d.get("children_ages") or "",
             round_trip=bool(d.get("round_trip")), return_date=d.get("return_date"), return_time=d.get("return_time"),
             pickup_place=d.get("pickup_place") or "", dropoff_place=d.get("dropoff_place") or "",
+            flight_number=(d.get("flight_number") or "").strip().upper(),
             total_price=d.get("total_price"), driver_amount=d.get("driver_amount"), notes=d.get("notes") or "")
         return fill_suggested_price(booking)
 
