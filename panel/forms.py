@@ -242,7 +242,9 @@ class ExtraServiceForm(forms.Form):
                                     widget=forms.TextInput(attrs={"placeholder": "Ex.: G3 1234"}))
     total_price = forms.DecimalField(label="Valor total (R$)", max_digits=10, decimal_places=2, min_value=0,
                                      required=False, help_text="Vazio = calculado pelo site.")
-    driver_amount = forms.DecimalField(label="Parceiro fica com (R$)", max_digits=10, decimal_places=2,
+    deposit_received = forms.DecimalField(label="Sinal recebido (R$)", max_digits=10, decimal_places=2,
+                                          min_value=0, required=False)
+    driver_amount = forms.DecimalField(label="Parceiro (R$)", max_digits=10, decimal_places=2,
                                        min_value=0, required=False)
     notes = forms.CharField(label="Observações", max_length=1000, required=False,
                             widget=forms.Textarea(attrs={"rows": 2}))
@@ -277,9 +279,11 @@ class ExtraServiceForm(forms.Form):
                 self.add_error("return_date", "A volta não pode ser antes da ida.")
         else:
             data["return_date"] = data["return_time"] = None
-        total, driver = data.get("total_price"), data.get("driver_amount")
+        total, driver, deposit = data.get("total_price"), data.get("driver_amount"), data.get("deposit_received")
         if total is not None and driver is not None and driver > total:
             self.add_error("driver_amount", "Não pode ser maior que o valor total.")
+        if total is not None and deposit is not None and deposit > total:
+            self.add_error("deposit_received", "Não pode ser maior que o valor total.")
         return data
 
     def build(self, client):
@@ -296,7 +300,8 @@ class ExtraServiceForm(forms.Form):
             round_trip=bool(d.get("round_trip")), return_date=d.get("return_date"), return_time=d.get("return_time"),
             pickup_place=d.get("pickup_place") or "", dropoff_place=d.get("dropoff_place") or "",
             flight_number=(d.get("flight_number") or "").strip().upper(),
-            total_price=d.get("total_price"), driver_amount=d.get("driver_amount"), notes=d.get("notes") or "")
+            total_price=d.get("total_price"), driver_amount=d.get("driver_amount"),
+            deposit_received=d.get("deposit_received") or 0, notes=d.get("notes") or "")
         return fill_suggested_price(booking)
 
 

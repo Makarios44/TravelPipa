@@ -340,3 +340,4 @@ body.panel .btn-outline-secondary { --bs-btn-color: #4A5961; }
 .svc-acc[open] > .svc-acc-head .svc-acc-line { display: none; }
 .svc-acc:not([open]) { padding-top: .85rem; padding-bottom: .85rem; }
 .svc-acc-head:focus-visible { outline: 2px solid var(--p-teal); outline-offset: 4px; border-radius: 6px; }
+.svc-money { margin-top: .5rem; padding-top: .25rem; border-top: 1px dashed var(--p-line); }

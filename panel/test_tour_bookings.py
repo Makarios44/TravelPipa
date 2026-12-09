@@ -748,7 +748,7 @@ class MultiServiceBookingTests(PanelTestCase):
         page = self.post([
             {"experience_title": "Transfer Natal → Pipa (van)", "preferred_date": "2027-01-09", "pickup_time": "14:30",
              "people": "38", "children_ages": "5, 9", "pickup_place": "Aeroporto", "dropoff_place": "Hotel X",
-             "flight_number": "g3 1234", "total_price": "2500", "driver_amount": "2000"},
+             "flight_number": "g3 1234", "total_price": "2500", "deposit_received": "300", "driver_amount": "2000"},
             {"experience": self.tour.pk, "preferred_date": "2027-01-11", "people": "12", "total_price": "1200"},
             {"experience_title": "Removido", "preferred_date": "2027-01-12", "people": "2", "DELETE": "on"},
         ])
@@ -761,6 +761,7 @@ class MultiServiceBookingTests(PanelTestCase):
                          (40, "5, 9", Decimal("2500"), Decimal("2000")))
         self.assertEqual((transfer.phone, transfer.status, transfer.source), (main.phone, "confirmed", "whatsapp"))
         self.assertEqual(transfer.flight_number, "G3 1234")
+        self.assertEqual(transfer.deposit_received, Decimal("300"))
         self.assertEqual(tour.people, 12)
         self.assertEqual(len(main.client_group()), 3)
         self.assertContains(page, transfer.reference)
@@ -777,6 +778,15 @@ class MultiServiceBookingTests(PanelTestCase):
         self.assertEqual(BookingRequest.objects.get(full_name="Grupo Silva").people, 150)
         page = self.post([], people="250", full_name="Grupo Grande")
         self.assertContains(page, "Máximo de 200 pessoas")
+
+    def test_values_sit_inside_each_service(self):
+        main = BookingRequest.objects.create(experience=self.tour, preferred_date=datetime.date(2027, 1, 10),
+                                             people=2, full_name="Ana", phone="1")
+        page = self.client.get(reverse("panel:booking_create") + f"?para={main.pk}").content.decode()
+        first = page.split("data-svc-main")[1].split("</details>")[0]
+        self.assertIn('name="total_price"', first)  # service 1's value is in service 1, not far below
+        self.assertIn('name="deposit_received"', first)
+        self.assertIn("extra-__prefix__-deposit_received", page)
 
     def test_add_service_page_also_takes_many(self):
         main = BookingRequest.objects.create(experience=self.tour, preferred_date=datetime.date(2027, 1, 10),

@@ -15,7 +15,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var FIELDS = ["experience", "experience_title", "preferred_date", "pickup_time", "people", "children_ages",
                 "round_trip", "return_date", "return_time", "pickup_place", "dropoff_place", "flight_number",
-                "total_price", "driver_amount", "notes"];
+                "total_price", "deposit_received", "driver_amount", "notes"];
 
   // ---------- helpers ----------
   function field(box, name) { return box ? box.querySelector('[name$="-' + name + '"]') : null; }
@@ -116,13 +116,14 @@
     list.appendChild(box);
     total.value = index + 1;
     if (from) {
-      FIELDS.forEach(function (n) { if (n !== "total_price" && n !== "driver_amount" && n !== "notes") set(field(box, n), from[n]); });
+      FIELDS.forEach(function (n) { if (n !== "total_price" && n !== "deposit_received" && n !== "driver_amount" && n !== "notes") set(field(box, n), from[n]); });
       if (chain) {  // next leg of the itinerary: starts where the previous one ended, new times and flight
         set(field(box, "pickup_place"), from.dropoff_place || "");
         ["dropoff_place", "pickup_time", "flight_number", "return_date", "return_time"].forEach(function (n) { set(field(box, n), ""); });
         set(field(box, "round_trip"), false);
       } else {
         set(field(box, "total_price"), from.total_price); set(field(box, "driver_amount"), from.driver_amount);
+        set(field(box, "deposit_received"), "");  // a copied service has not been paid yet
       }
     }
     // People keep following service 1 unless they differ from it.

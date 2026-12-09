@@ -62,6 +62,7 @@
           {% include "panel/_field.html" with field=form.flight_number %}
         </div>
         {% include "panel/_field.html" with field=form.notes %}
+        {% if extras %}<div class="svc-money">{% include "panel/_main_money.html" with in_service=True %}</div>{% endif %}
       {% if extras %}</details>{% else %}</div>{% endif %}
       {% if extras %}
         {{ extras.management_form }}
@@ -77,23 +78,9 @@
       {% endif %}
     </div>
     <div class="col-lg-5">
-      <div class="card-p">
-        <h2><i class="bi bi-cash-coin"></i> Valores{% if extras %} <small class="muted fw-normal">do serviço 1</small>{% endif %}</h2>
-        {% include "panel/_field.html" with field=form.total_price %}
-        <div class="calc-box" id="calcBox" hidden>
-          <div class="calc-line"><span>Calculado</span><strong id="calcTotal">—</strong></div>
-          <div class="calc-detail small muted" id="calcDetail"></div>
-          <button type="button" class="btn btn-sm btn-outline-primary mt-1" id="calcUse" hidden>Usar este valor</button>
-          <div class="calc-line mt-2"><span>Sinal recebido</span><span id="calcDeposit">− R$ 0,00</span></div>
-          <div class="calc-line due"><span>A cobrar no dia</span><strong id="calcDue">—</strong></div>
-          <div class="small muted" id="calcHint"></div>
-        </div>
-        {% if form.deposit_received %}{% include "panel/_field.html" with field=form.deposit_received %}
-        {% else %}<p class="small muted">Sinal pago pelo Mercado Pago: R$ {{ booking.paid_amount|floatformat:"2g" }}.</p>{% endif %}
-        {% include "panel/_field.html" with field=form.driver_amount %}
-      </div>
+      {% if not extras %}<div class="card-p">{% include "panel/_main_money.html" %}</div>{% endif %}
       {% if extras %}
-      <div class="card-p mt-3 pkg-summary" id="pkgSummary" hidden>
+      <div class="card-p pkg-summary" id="pkgSummary" hidden>
         <h2><i class="bi bi-list-check"></i> Resumo do pacote</h2>
         <ol class="pkg-list" id="pkgList"></ol>
         <div class="pkg-total"><span>Total do pacote</span><strong id="pkgTotal">—</strong></div>

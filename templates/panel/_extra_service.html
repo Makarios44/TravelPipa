@@ -28,9 +28,11 @@
     <div class="col-sm-5" data-extra-transfer>{% include "panel/_field.html" with field=f.dropoff_place %}</div>
     <div class="col-sm-2" data-extra-transfer>{% include "panel/_field.html" with field=f.flight_number %}</div>
   </div>
+  <h3 class="h6 mt-2 mb-2"><i class="bi bi-cash-coin"></i> Valores deste serviço</h3>
   <div class="row g-2">
-    <div class="col-6">{% include "panel/_field.html" with field=f.total_price %}</div>
-    <div class="col-6">{% include "panel/_field.html" with field=f.driver_amount %}</div>
+    <div class="col-sm-4">{% include "panel/_field.html" with field=f.total_price %}</div>
+    <div class="col-6 col-sm-4">{% include "panel/_field.html" with field=f.deposit_received %}</div>
+    <div class="col-6 col-sm-4">{% include "panel/_field.html" with field=f.driver_amount %}</div>
   </div>
   {% include "panel/_field.html" with field=f.notes %}
 </details>
