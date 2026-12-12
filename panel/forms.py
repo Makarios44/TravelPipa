@@ -6,7 +6,7 @@ from bookings.models import BookingLink, BookingRequest
 from core.i18n import SUFFIXES
 from core.images import ALLOWED_EXTENSIONS, MAX_UPLOAD_MB, optimize_image_field
 from core.models import SiteSettings, Testimonial
-from tours.models import Category, Experience, ExperienceImage
+from tours.models import PriceSeason, Category, Experience, ExperienceImage
 
 LANG_TABS = [("pt", "Português"), ("en", "Inglês"), ("es", "Espanhol")]
 
@@ -163,6 +163,15 @@ class PhotoAltForm(PanelFormMixin, forms.ModelForm):
 # --------------------------------------------------------------------------
 # Categories / testimonials / bookings / settings
 # --------------------------------------------------------------------------
+class PriceSeasonForm(PanelFormMixin, forms.ModelForm):
+    class Meta:
+        model = PriceSeason
+        fields = ["name", "experience", "start_date", "end_date", "transfer_rates", "price", "active"]
+        widgets = {"start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "transfer_rates": forms.Textarea(attrs={"rows": 3, "placeholder": "4: 300 / 280"})}
+
+
 class CategoryForm(PanelFormMixin, forms.ModelForm):
     class Meta:
         model = Category
@@ -204,12 +213,12 @@ def fill_suggested_price(booking):
         from tours.transfer_pricing import quote, summary_pt
         is_round = bool(booking.round_trip and exp.is_transfer)
         total, detail = suggested_total(exp, booking.people, booking.children_list, is_round,
-                                        booking.with_transport)
+                                        booking.with_transport, day=booking.preferred_date)
         if booking.with_transport and exp.transport_extra_per_person:
             detail = f"buscando no hotel: {detail}"
         if total is not None:
             booking.total_price = booking.quoted_total = total
-            q = quote(exp, booking.people, is_round) if exp.is_transfer else None
+            q = quote(exp, booking.people, is_round, booking.preferred_date) if exp.is_transfer else None
             booking.quote_summary = (summary_pt(q, exp.currency) if q else "") or detail
     if exp:
         booking.experience_title = exp.title_en

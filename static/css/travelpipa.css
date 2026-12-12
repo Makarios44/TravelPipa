@@ -827,3 +827,4 @@ img { max-width: 100%; height: auto; }
 .proof-count { margin: -.25rem 0 0; color: var(--tp-muted); }
 .proof-facts { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--tp-line); }
 .proof-facts li { padding: .7rem 0; border-bottom: 1px solid var(--tp-line); font-size: 1rem; color: var(--tp-ocean); }
+.season-note { color: var(--tp-coral-strong); font-weight: 600; }

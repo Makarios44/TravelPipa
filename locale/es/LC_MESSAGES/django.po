@@ -2933,3 +2933,11 @@ msgstr ""
 
 msgid "Loading…"
 msgstr "Cargando…"
+
+#, python-format
+msgid ""
+"From %(a)s to %(b)s (high season): up to %(n)s people %(ow)s one way, or "
+"%(rt)s per leg on a round trip."
+msgstr ""
+"Del %(a)s al %(b)s (temporada alta): hasta %(n)s personas %(ow)s solo ida, o"
+" %(rt)s por trayecto en ida y vuelta."

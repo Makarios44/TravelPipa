@@ -30,6 +30,7 @@
       <a href="{{ u_sales }}" class="{% if section == 'sales' %}active{% endif %}"><i class="bi bi-graph-up"></i>Vendas do mês</a>
       <a href="{{ u_stmt }}" class="{% if section == 'statement' %}active{% endif %}"><i class="bi bi-file-earmark-text"></i>Extrato</a>
       <a href="{{ u_exp }}" class="{% if section == 'experiences' %}active{% endif %}"><i class="bi bi-compass"></i>Passeios</a>
+      <a href="{% url 'panel:seasons' %}" class="{% if section == 'seasons' %}active{% endif %}"><i class="bi bi-calendar-range"></i>Preços por temporada</a>
       <a href="{{ u_cat }}" class="{% if section == 'categories' %}active{% endif %}"><i class="bi bi-tags"></i>Categorias</a>
       <a href="{{ u_msg }}" class="{% if section == 'messages' %}active{% endif %}"><i class="bi bi-envelope"></i>Mensagens{% if nav_counts.messages %}<span class="count">{{ nav_counts.messages }}</span>{% endif %}</a>
       <a href="{{ u_test }}" class="{% if section == 'testimonials' %}active{% endif %}"><i class="bi bi-star"></i>Avaliações{% if nav_counts.reviews %}<span class="count">{{ nav_counts.reviews }}</span>{% endif %}</a>

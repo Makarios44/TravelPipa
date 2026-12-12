@@ -107,8 +107,27 @@
     if (p.half !== null && p.half !== undefined && age <= p.half) return 0.5;
     return 1;
   }
+  // Price seasons: the season covering the date typed changes the table (transfers) or the price (tours).
+  function seasonFor(p) {
+    var dateEl = $("id_preferred_date"), day = dateEl ? dateEl.value : "";
+    if (!p || !p.seasons || !day) return null;
+    for (var i = p.seasons.length - 1; i >= 0; i--) {
+      if (p.seasons[i].from <= day && day <= p.seasons[i].to) return p.seasons[i];
+    }
+    return null;
+  }
   function calc() {
-    var p = current();
+    var base = current(), season = seasonFor(base), p = base;
+    if (season) {
+      p = Object.assign({}, base);
+      if (season.ow) { p.ow = season.ow; p.rt = season.rt; }
+      if (season.price !== null && season.price !== undefined) p.price = season.price;
+    }
+    var r = calcWith(p);
+    if (season && r.total !== null) r.detail = (r.detail ? r.detail + " · " : "") + "temporada: " + season.name;
+    return r;
+  }
+  function calcWith(p) {
     var a = parseInt(adults.value, 10) || 0, kidsAges = ages(), people = a + kidsAges.length;
     if (!p || !people) return { total: null, detail: p ? "" : "Outro serviço: digite o valor combinado." };
     if (p.transfer) {
@@ -175,7 +194,7 @@
     auto = true;
     update();
   });
-  [exp, adults, round, deposit, title, transport].forEach(function (el) {
+  [exp, adults, round, deposit, title, transport, $("id_preferred_date")].forEach(function (el) {
     if (!el) return;
     el.addEventListener("input", update);
     el.addEventListener("change", update);

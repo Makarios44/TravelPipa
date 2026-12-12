@@ -35,7 +35,7 @@ def _brl(value):
     return f"R$ {text}"
 
 
-def suggested_total(experience, people, ages=(), round_trip=False, with_transport=False):
+def suggested_total(experience, people, ages=(), round_trip=False, with_transport=False, day=None):
     """(total, explanation) for this group, or (None, "") when the price depends on a quote.
 
     ``people`` is everyone travelling, children included.
@@ -46,15 +46,19 @@ def suggested_total(experience, people, ages=(), round_trip=False, with_transpor
     ages = list(ages or [])
     if experience is None or not people:
         return None, ""
+    season = experience.season_on(day) if day else None
     if experience.is_transfer:
-        q = quote(experience, people, bool(round_trip))
+        q = quote(experience, people, bool(round_trip), day)
         if q is None:
-            if experience.price is None:
+            price = experience.price_on(day)
+            if price is None:
                 return None, ""
             legs = 2 if round_trip else 1
-            return experience.price * legs, ""
-        return (None, "") if q.is_group else (q.total, "")
-    price = experience.price
+            return price * legs, (f"preço de temporada: {season.name}" if season and season.price is not None else "")
+        if q.is_group:
+            return None, ""
+        return q.total, (f"tabela de temporada: {season.name}" if season and season.transfer_rates.strip() else "")
+    price = experience.price_on(day)
     if price is None:
         return None, ""
     if with_transport and experience.transport_extra_per_person:
@@ -72,6 +76,8 @@ def suggested_total(experience, people, ages=(), round_trip=False, with_transpor
         child = (price * child_factor(experience, age)).quantize(CENT, ROUND_HALF_UP)
         total += child
         parts.append(f"criança {age} ano{'s' if age != 1 else ''}: {_brl(child) if child else 'grátis'}")
+    if season and season.price is not None:
+        parts.append(f"preço de temporada: {season.name}")
     return total, " + ".join(parts)
 
 
@@ -86,6 +92,19 @@ def panel_payload(experience, max_people=20):
     if experience.is_transfer:
         data["ow"] = {n: _str(suggested_total(experience, n)[0]) for n in range(1, max_people + 1)}
         data["rt"] = {n: _str(suggested_total(experience, n, round_trip=True)[0]) for n in range(1, max_people + 1)}
+    # Price seasons: the page picks the one covering the date typed.
+    seasons = []
+    for season in experience.upcoming_seasons():
+        day = season.start_date
+        item = {"from": day.isoformat(), "to": season.end_date.isoformat(), "name": season.name,
+                "price": _str(season.price) if season.price is not None else None}
+        if experience.is_transfer and season.transfer_rates.strip():
+            item["ow"] = {n: _str(suggested_total(experience, n, day=day)[0]) for n in range(1, max_people + 1)}
+            item["rt"] = {n: _str(suggested_total(experience, n, round_trip=True, day=day)[0])
+                          for n in range(1, max_people + 1)}
+        seasons.append(item)
+    if seasons:
+        data["seasons"] = seasons
     return data
 
 

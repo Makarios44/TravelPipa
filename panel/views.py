@@ -34,7 +34,7 @@ from core.antispam import client_ip_hash
 from core.models import ContactMessage, SiteSettings, Testimonial
 from tours.models import Category, Experience, ExperienceImage
 
-from .forms import (BookingUpdateForm, DriverForm, ExtraServiceFormSet, ManualBookingForm, ReturnLegForm, VoucherForm, CategoryForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
+from .forms import (BookingUpdateForm, DriverForm, ExtraServiceFormSet, ManualBookingForm, ReturnLegForm, VoucherForm, CategoryForm, PriceSeasonForm, ExperienceForm, PanelLoginForm, PanelPasswordChangeForm,
                     PhotoAltForm, PhotoUploadForm, SiteSettingsForm, TestimonialForm)
 
 ACTIVE_STATUSES = [BookingRequest.Status.PENDING, BookingRequest.Status.CONTACTED, BookingRequest.Status.CONFIRMED]
@@ -1251,3 +1251,47 @@ def statement(request):
         "section": "statement", "items": items, "totals": st.totals(items), "start": start, "end": end,
         "shortcuts": [{"label": label, "de": a.isoformat(), "ate": b.isoformat(),
                        "active": (a, b) == (start, end)} for label, a, b in shortcuts]})
+
+
+@staff_required
+def season_list(request):
+    """Price seasons: a different price table (transfers) or price (tours) for a period."""
+    from tours.models import PriceSeason
+    today = timezone.localdate()
+    seasons = list(PriceSeason.objects.select_related("experience__category").order_by("-end_date", "start_date"))
+    for s in seasons:
+        s.state = "encerrada" if s.end_date < today else ("valendo agora" if s.start_date <= today else "programada")
+        base = {r.max_people: r for r in s.experience.rates} if s.experience.is_transfer else {}
+        s.changes = [{"people": r.max_people, "one_way": r.one_way, "round_leg": r.round_leg,
+                      "base": base.get(r.max_people)} for r in s.rates]
+    return panel_render(request, "panel/season_list.html", {"section": "seasons", "seasons": seasons})
+
+
+@staff_required
+def season_edit(request, pk=None):
+    from tours.models import PriceSeason
+    season = get_object_or_404(PriceSeason, pk=pk) if pk else None
+    initial = {}
+    if season is None and request.GET.get("passeio", "").isdigit():
+        initial["experience"] = int(request.GET["passeio"])
+    form = PriceSeasonForm(request.POST or None, instance=season, initial=initial)
+    if request.method == "POST":
+        if form.is_valid():
+            saved = form.save()
+            messages.success(request, f"Preço de temporada “{saved.name}” salvo.")
+            return redirect("panel:seasons")
+        messages.error(request, "Confira os campos destacados em vermelho.")
+    return panel_render(request, "panel/simple_form.html", {
+        "section": "seasons", "form": form, "title": "Editar preço de temporada" if season else "Novo preço de temporada",
+        "back_url": reverse("panel:seasons")})
+
+
+@staff_required
+@require_POST
+def season_delete(request, pk):
+    from tours.models import PriceSeason
+    season = get_object_or_404(PriceSeason, pk=pk)
+    name = season.name
+    season.delete()
+    messages.success(request, f"Preço de temporada “{name}” apagado. Vale o preço normal nessas datas.")
+    return redirect("panel:seasons")

@@ -36,6 +36,10 @@ class ExperienceSelect(forms.Select):
                 attrs["data-dep-fixed"] = str(instance.commission_fixed)
             if BookingRequestForm._exact_total(instance, 1, None) is not None:
                 attrs["data-price"] = str(instance.price)
+                seasons = [{"from": x.start_date.isoformat(), "to": x.end_date.isoformat(), "price": str(x.price)}
+                           for x in instance.upcoming_seasons() if x.price is not None]
+                if seasons:
+                    attrs["data-seasons"] = json.dumps(seasons, separators=(",", ":"))
             if len(attrs) > 3:
                 option["attrs"].update(attrs)
         return option
@@ -126,26 +130,28 @@ class BookingRequestForm(StyledFormMixin, AntiSpamFormMixin):
             elif going and back < going:
                 self.add_error("return_date", _("The return date must be on or after the outbound date."))
         people = cleaned.get("people")
-        cleaned["quote"] = quote(experience, people, is_round) if experience is not None and people else None
-        cleaned["exact_total"] = self._exact_total(experience, people, cleaned["quote"])
+        day = cleaned.get("preferred_date")
+        cleaned["quote"] = quote(experience, people, is_round, day) if experience is not None and people else None
+        cleaned["exact_total"] = self._exact_total(experience, people, cleaned["quote"], day)
         return cleaned
 
     @staticmethod
-    def _exact_total(experience, people, q):
+    def _exact_total(experience, people, q, day=None):
         """Total only when the site knows it for sure (no "from" prices, no group quotes)."""
         if experience is None or not people:
             return None
         if q is not None:
             return None if q.is_group else q.total
-        if experience.price is None or experience.price_is_starting or experience.is_transfer:
+        price = experience.price_on(day) if day else experience.price
+        if price is None or experience.price_is_starting or experience.is_transfer:
             return None
         if experience.price_unit == Experience.PriceUnit.PERSON:
-            return experience.price * people
+            return price * people
         if experience.price_unit == Experience.PriceUnit.VEHICLE:
             # The total depends on how many vehicles the group needs; unknown capacity = team decides.
             vehicles = experience.vehicles_for(people)
-            return experience.price * vehicles if vehicles else None
-        return experience.price
+            return price * vehicles if vehicles else None
+        return price
 
     def clean_phone(self):
         value = self.cleaned_data["phone"].strip()

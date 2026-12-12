@@ -1,0 +1,37 @@
+{% extends "panel/base.html" %}
+{% block title %}Preços por temporada{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>Preços por temporada</h1>
+  <p class="sub">Um preço diferente para um período: alta temporada, feriados, uma data especial. Nas datas da temporada o site e o painel usam esses valores; fora dela, volta o preço normal do passeio ou transfer.</p>
+</div><a class="btn btn-accent" href="{% url 'panel:season_new' %}"><i class="bi bi-plus-lg"></i> Novo preço de temporada</a></div>
+
+{% for s in seasons %}
+  <div class="card-p mb-3 season-card{% if s.state == 'encerrada' %} is-past{% endif %}">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+      <div>
+        <h2 class="mb-1">{{ s.name }} <span class="badge {% if s.state == 'valendo agora' %}text-bg-success{% elif s.state == 'programada' %}text-bg-primary{% else %}text-bg-secondary{% endif %}">{{ s.state }}</span>{% if not s.active %} <span class="badge text-bg-light border">desativada</span>{% endif %}</h2>
+        <p class="mb-0 muted">{{ s.experience.title_pt }} · {{ s.start_date|date:"d/m/Y" }} a {{ s.end_date|date:"d/m/Y" }}</p>
+      </div>
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'panel:season_edit' s.pk %}"><i class="bi bi-pencil"></i> Editar</a>
+        <form method="post" action="{% url 'panel:season_delete' s.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i> Apagar</button></form>
+      </div>
+    </div>
+    {% if s.changes %}
+      <table class="table table-sm align-middle mt-3 mb-0 season-table">
+        <thead><tr><th>Pessoas</th><th class="text-end">Só ida</th><th class="text-end">Ida e volta (por trecho)</th></tr></thead>
+        <tbody>{% for c in s.changes %}
+          <tr><td>até {{ c.people }}</td>
+            <td class="text-end"><strong>R$ {{ c.one_way|floatformat:"2g" }}</strong>{% if c.base %} <small class="muted">normal R$ {{ c.base.one_way|floatformat:"2g" }}</small>{% endif %}</td>
+            <td class="text-end"><strong>R$ {{ c.round_leg|floatformat:"2g" }}</strong>{% if c.base %} <small class="muted">normal R$ {{ c.base.round_leg|floatformat:"2g" }}</small>{% endif %}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+      <p class="small muted mt-2 mb-0">As outras quantidades de pessoas continuam com o preço normal.</p>
+    {% endif %}
+    {% if s.price is not None %}<p class="mt-2 mb-0">Preço da temporada: <strong>R$ {{ s.price|floatformat:"2g" }}</strong> <small class="muted">(normal R$ {{ s.experience.price|floatformat:"2g" }})</small></p>{% endif %}
+  </div>
+{% empty %}
+  <div class="card-p"><p class="mb-0 muted">Nenhum preço de temporada ainda. Todas as datas usam o preço normal.</p></div>
+{% endfor %}
+{% endblock %}

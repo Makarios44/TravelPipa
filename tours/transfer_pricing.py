@@ -119,9 +119,11 @@ def _two_cars(rates, people, round_trip):
     return best
 
 
-def quote(experience, people, round_trip=False):
-    """Price for this transfer, or None when it has no price table (price on request / old behaviour)."""
-    rates = experience.rates
+def quote(experience, people, round_trip=False, day=None):
+    """Price for this transfer, or None when it has no price table (price on request / old behaviour).
+
+    ``day`` is the travel date: a price season covering it changes the table."""
+    rates = experience.rates_on(day) if day else experience.rates
     if not rates or not people or people < 1:
         return None
     group_from = experience.group_from
@@ -133,27 +135,29 @@ def quote(experience, people, round_trip=False):
     return _two_cars(rates, people, round_trip) or Quote("group", people, round_trip)
 
 
-def quote_table(experience):
+def quote_table(experience, day=None):
     """Every price the booking form can show, so the page updates instantly while the client types."""
-    rates = experience.rates
+    rates = experience.rates_on(day) if day else experience.rates
     if not rates:
         return None
     limit = (experience.group_from or rates[-1].max_people + 1) - 1
     table = {}
     for people in range(1, limit + 1):
-        one, rt = quote(experience, people, False), quote(experience, people, True)
+        one, rt = quote(experience, people, False, day), quote(experience, people, True, day)
         if one is None or one.is_group:
             continue
         table[people] = (one, rt)
     return {"group_from": experience.group_from or (limit + 1), "rows": table}
 
 
-def client_payload(experience):
-    """quote_table() with prices already formatted for the visitor's language (read by the form's JS)."""
+def client_payload(experience, day=None, with_seasons=True):
+    """quote_table() with prices already formatted for the visitor's language (read by the form's JS).
+
+    Upcoming price seasons go along as {"from", "to", "rows"}: the form picks them by the travel date."""
     from bookings.mercadopago import deposit_for
     from core.templatetags.travelpipa import money
 
-    table = quote_table(experience)
+    table = quote_table(experience, day)
     if not table:
         return None
     cur = experience.currency
@@ -168,7 +172,18 @@ def client_payload(experience):
             "dep_ow": money(deposit_for(one.total, experience, people, False), cur),
             "dep_rt": money(deposit_for(rt.total, experience, people, True), cur),
         }
-    return {"group": table["group_from"], "rows": rows}
+    out = {"group": table["group_from"], "rows": rows}
+    if with_seasons:
+        seasons = []
+        for season in experience.upcoming_seasons():
+            if season.transfer_rates.strip():
+                sub = client_payload(experience, season.start_date, with_seasons=False)
+                if sub:
+                    seasons.append({"from": season.start_date.isoformat(), "to": season.end_date.isoformat(),
+                                    "rows": sub["rows"]})
+        if seasons:
+            out["seasons"] = seasons
+    return out
 
 
 def summary_pt(q, currency="BRL"):

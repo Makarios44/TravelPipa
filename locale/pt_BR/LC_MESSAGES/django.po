@@ -2923,3 +2923,11 @@ msgstr "Do aeroporto de Natal a Pipa, com o motorista confirmado na véspera"
 
 msgid "Loading…"
 msgstr "Carregando…"
+
+#, python-format
+msgid ""
+"From %(a)s to %(b)s (high season): up to %(n)s people %(ow)s one way, or "
+"%(rt)s per leg on a round trip."
+msgstr ""
+"De %(a)s a %(b)s (alta temporada): até %(n)s pessoas %(ow)s só ida, ou "
+"%(rt)s por trecho na ida e volta."

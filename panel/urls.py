@@ -19,6 +19,10 @@ urlpatterns = [
     path("passeios/<int:pk>/fotos/ordem/", views.photo_reorder, name="photo_reorder"),
     path("passeios/<int:pk>/fotos/<int:photo_pk>/<str:action>/", views.photo_action, name="photo_action"),
 
+    path("precos/", views.season_list, name="seasons"),
+    path("precos/novo/", views.season_edit, name="season_new"),
+    path("precos/<int:pk>/", views.season_edit, name="season_edit"),
+    path("precos/<int:pk>/apagar/", views.season_delete, name="season_delete"),
     path("categorias/", views.category_list, name="categories"),
     path("categorias/nova/", views.category_edit, name="category_new"),
     path("categorias/<int:pk>/", views.category_edit, name="category_edit"),

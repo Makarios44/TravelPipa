@@ -12,4 +12,7 @@
   </tbody>
 </table>
 <p class="price-table-note">{% if t.has_round_trip_discount %}{% trans "Price per car, for each leg. Booking the round trip makes each leg cheaper." %}{% else %}{% trans "Price per car, for each leg." %}{% endif %}{% for r in rows %}{% if r.cars == 2 and forloop.last %} {% trans "2 cars work out cheaper than renting a van." %}{% endif %}{% endfor %}</p>
+{% for season in t.upcoming_seasons %}{% for r in season.rates %}
+<p class="price-table-note season-note"><i class="bi bi-calendar-event" aria-hidden="true"></i> {% blocktrans with a=season.start_date|date:"d/m" b=season.end_date|date:"d/m" n=r.max_people ow=r.one_way|money:t.currency rt=r.round_leg|money:t.currency %}From {{ a }} to {{ b }} (high season): up to {{ n }} people {{ ow }} one way, or {{ rt }} per leg on a round trip.{% endblocktrans %}</p>
+{% endfor %}{% endfor %}
 {% endif %}{% endwith %}

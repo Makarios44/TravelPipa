@@ -85,6 +85,20 @@
       var el = quoteBox && quoteBox.querySelector(sel);
       if (el) el.textContent = text || "";
     };
+    // Price seasons (high season, holidays): the table of the season covering the travel date.
+    var dateInput = document.getElementById("id_preferred_date");
+    var inSeason = function (list) {
+      var day = dateInput ? dateInput.value : "";
+      if (!day || !list) return null;
+      for (var i = list.length - 1; i >= 0; i--) {
+        if (list[i].from <= day && day <= list[i].to) return list[i];
+      }
+      return null;
+    };
+    var seasonal = function (quotes) {
+      var season = quotes && inSeason(quotes.seasons);
+      return season ? { group: quotes.group, rows: season.rows } : quotes;
+    };
     var showQuote = function (quotes, people, round) {
       var t = quoteBox ? quoteBox.dataset : {};
       var row = quotes && quotes.rows[String(people)];
@@ -125,6 +139,7 @@
       if (isTransfer && option.getAttribute("data-quotes")) {
         try { quotes = JSON.parse(option.getAttribute("data-quotes")); } catch (e) { quotes = null; }
       }
+      quotes = seasonal(quotes);
       if (negotiable) negotiable.hidden = !!quotes;
       var people = peopleInput ? parseInt(peopleInput.value, 10) : 0;
       people = isNaN(people) ? 0 : people;
@@ -159,6 +174,10 @@
           var pp = parseFloat(option.getAttribute("data-dep-pp"));
           var fixed = parseFloat(option.getAttribute("data-dep-fixed"));
           var price = parseFloat(option.getAttribute("data-price"));
+          try {
+            var tourSeason = inSeason(JSON.parse(option.getAttribute("data-seasons") || "null"));
+            if (tourSeason) price = parseFloat(tourSeason.price);
+          } catch (e) { /* normal price */ }
           if (!isNaN(pp)) {
             amount = formatMoney(pp * people, cur);  // the agency's commission per person
           } else if (!isNaN(fixed)) {
@@ -176,6 +195,7 @@
     if (select) select.addEventListener("change", syncTrip);
     if (peopleInput) peopleInput.addEventListener("input", syncTrip);
     radios.forEach(function (r) { r.addEventListener("change", syncTrip); });
+    if (dateInput) dateInput.addEventListener("change", syncTrip);
     syncTrip();
   }
 

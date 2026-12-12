@@ -271,6 +271,36 @@ class Experience(TimeStampedModel):
                 self._rates_cache = []
         return self._rates_cache
 
+    def season_on(self, day):
+        """The active price season covering this date, if any (the most recently created wins)."""
+        if day is None:
+            return None
+        if not hasattr(self, "_seasons_cache"):
+            self._seasons_cache = sorted(self.seasons.filter(active=True), key=lambda s: s.created_at or 0)
+        found = [s for s in self._seasons_cache if s.covers(day)]
+        return found[-1] if found else None
+
+    def rates_on(self, day):
+        """The price table on this date: the normal one with the season's lines on top."""
+        season = self.season_on(day)
+        base = self.rates
+        if season is None or not season.transfer_rates.strip():
+            return base
+        merged = {r.max_people: r for r in base}
+        merged.update({r.max_people: r for r in season.rates})
+        return [merged[k] for k in sorted(merged)]
+
+    def price_on(self, day):
+        """Price of a tour on this date (the season's price, or the normal one)."""
+        season = self.season_on(day)
+        return season.price if season is not None and season.price is not None else self.price
+
+    def upcoming_seasons(self):
+        """Seasons still to come or running, for the public price table and the panel."""
+        from django.utils import timezone
+        today = timezone.localdate()
+        return [s for s in self.seasons.filter(active=True, end_date__gte=today).order_by("start_date")]
+
     @property
     def price_rows(self):
         """Rows for the public price table: one per car size, then 2 cars, then group."""
@@ -391,3 +421,60 @@ class ExperienceImage(TimeStampedModel):
     @property
     def alt_text(self):
         return self.alt or self.experience.title
+
+
+class PriceSeason(models.Model):
+    """A different price for a period (high season, holidays, a special date).
+
+    Transfers: lines in the same format as the price table, only for the car sizes that change
+    ("4: 300 / 300" changes only the price for up to 4 people). Tours: a new price per person (or per unit).
+    The season wins on every date from start to end, both included; outside it the normal price applies.
+    """
+
+    name = models.CharField("nome", max_length=80, help_text="Ex.: Alta temporada de dezembro, Carnaval.")
+    experience = models.ForeignKey(Experience, verbose_name="passeio ou transfer", on_delete=models.CASCADE,
+                                   related_name="seasons")
+    start_date = models.DateField("de")
+    end_date = models.DateField("até")
+    transfer_rates = models.TextField(
+        "tabela da temporada (transfers)", blank=True,
+        help_text="Só as linhas que mudam, no mesmo formato da tabela: pessoas: só ida / ida e volta por trecho. "
+                  "Ex.: 4: 300 / 300")
+    price = models.DecimalField("preço da temporada (passeios)", max_digits=10, decimal_places=2, null=True,
+                                blank=True, help_text="Substitui o preço normal (por pessoa, veículo ou grupo).")
+    active = models.BooleanField("ativa", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["start_date", "experience__order"]
+        verbose_name = "preço por temporada"
+        verbose_name_plural = "preços por temporada"
+
+    def __str__(self):
+        return f"{self.name} ({self.start_date:%d/%m/%Y} a {self.end_date:%d/%m/%Y})"
+
+    def covers(self, day):
+        return self.active and day is not None and self.start_date <= day <= self.end_date
+
+    @property
+    def rates(self):
+        from .transfer_pricing import parse_rates
+        try:
+            return parse_rates(self.transfer_rates)
+        except ValidationError:
+            return []
+
+    def clean(self):
+        from .transfer_pricing import parse_rates
+        errors = {}
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            errors["end_date"] = "A data final não pode ser antes da inicial."
+        if self.transfer_rates.strip():
+            try:
+                parse_rates(self.transfer_rates)
+            except ValidationError as e:
+                errors["transfer_rates"] = e.messages
+        if not self.transfer_rates.strip() and self.price is None:
+            errors["price"] = "Informe a tabela (transfers) ou o preço da temporada (passeios)."
+        if errors:
+            raise ValidationError(errors)
