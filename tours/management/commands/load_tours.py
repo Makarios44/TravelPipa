@@ -379,7 +379,7 @@ TOURS = [
             "included": "Passeio de lancha (coletiva ou privativa)\nParada para banho na Baía dos Golfinhos",
             "not_included": "Taxa de preservação ambiental: R$ 10 por pessoa",
             "important_info": (
-                "Lancha coletiva: R$ 70 por pessoa no dinheiro ou Pix, ou R$ 75 no cartão de crédito ou débito\n"
+                "Lancha coletiva: R$ 90 por pessoa (dinheiro, Pix ou cartão)\n"
                 "Lancha privativa: R$ 1.050 pela lancha\n"
                 "A taxa de preservação ambiental (R$ 10 por pessoa) é paga aos fiscais da prefeitura antes do embarque\n"
                 "Os golfinhos vivem livres na natureza, por isso o avistamento não pode ser garantido"
@@ -410,7 +410,7 @@ TOURS = [
             "included": "Speedboat ride (shared or private)\nSwim stop at Dolphin Bay",
             "not_included": "Environmental preservation fee: R$ 10 per person",
             "important_info": (
-                "Shared boat: R$ 70 per person in cash or Pix, or R$ 75 by credit or debit card\n"
+                "Shared boat: R$ 90 per person (cash, Pix or card)\n"
                 "Private boat: R$ 1,050 for the whole boat\n"
                 "The environmental preservation fee (R$ 10 per person) is paid to the municipal inspectors before boarding\n"
                 "Dolphins are wild animals, so sightings cannot be guaranteed"
@@ -441,7 +441,7 @@ TOURS = [
             "included": "Paseo en lancha (compartida o privada)\nParada para nadar en la Bahía de los Delfines",
             "not_included": "Tasa de preservación ambiental: R$ 10 por persona",
             "important_info": (
-                "Lancha compartida: R$ 70 por persona en efectivo o Pix, o R$ 75 con tarjeta de crédito o débito\n"
+                "Lancha compartida: R$ 90 por persona (efectivo, Pix o tarjeta)\n"
                 "Lancha privada: R$ 1.050 por la lancha\n"
                 "La tasa de preservación ambiental (R$ 10 por persona) se paga a los fiscales municipales antes del embarque\n"
                 "Los delfines viven en libertad, por eso no se puede garantizar el avistamiento"
@@ -781,7 +781,7 @@ TOURS = [
         "category": "adventure-tours",
         "featured": False,
         "order": 4,
-        "price": Decimal("200.00"),
+        "price": Decimal("250.00"),
         "price_unit": "vehicle",
         "people_per_vehicle": 2,
         "price_is_starting": False,
@@ -899,7 +899,7 @@ TOURS = [
         "category": "adventure-tours",
         "featured": False,
         "order": 5,
-        "price": Decimal("300.00"),
+        "price": Decimal("350.00"),
         "price_unit": "vehicle",
         "people_per_vehicle": 2,
         "price_is_starting": False,

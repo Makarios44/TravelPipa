@@ -60,8 +60,8 @@ FAQ_GROUPS = [
          _("Together with the driver's details we agree the meeting point at arrivals with you, so you know "
            "where to go as soon as you land.")),
         (_("We are 6 or more people. What do you recommend?"),
-         _("For 6 people we usually recommend two cars, which costs less than renting a van. From 7 people, "
-           "send us your group size and we prepare a quote.")),
+         _("From 6 to 10 people we recommend two cars, which costs less than renting a van; the price is on the "
+           "transfer table. From 11 people, send us your group size and we prepare a quote.")),
     ]),
 ]
 
