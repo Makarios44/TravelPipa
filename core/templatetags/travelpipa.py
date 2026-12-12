@@ -57,3 +57,12 @@ def lang_url(code, path):
 def initials(name):
     parts = [p for p in (name or "").split() if p]
     return "".join(p[0] for p in parts[:2]).upper()
+
+
+@register.filter
+def cnpj(value):
+    """70463680000165 → 70.463.680/0001-65 (anything that is not 14 digits is shown as typed)."""
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if len(digits) != 14:
+        return value
+    return f"{digits[:2]}.{digits[2:5]}.{digits[5:8]}/{digits[8:12]}-{digits[12:]}"

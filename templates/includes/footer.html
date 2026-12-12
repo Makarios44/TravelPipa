@@ -52,7 +52,7 @@
     </div>
 
     <div class="footer-bottom d-flex flex-column flex-md-row gap-2 justify-content-between">
-      <span>© {% now "Y" %} {{ site.company_legal_name|default:site.site_name }}{% if site.company_document %} · CNPJ {{ site.company_document }}{% endif %}{% if site.cadastur %} · Cadastur {{ site.cadastur }}{% endif %}</span>
+      <span>© {% now "Y" %} {{ site.company_legal_name|default:site.site_name }}{% if site.company_document %} · CNPJ {{ site.company_document|cnpj }}{% endif %}{% if site.cadastur %} · Cadastur {{ site.cadastur }}{% endif %}</span>
       <span>Praia da Pipa · Rio Grande do Norte · {% trans "Brazil" %}</span>
     </div>
   </div>

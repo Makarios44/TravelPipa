@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n travelpipa %}
 {% block title %}{% if page == "privacy" %}{% trans "Privacy Policy" %}{% else %}{% trans "Terms & Conditions" %}{% endif %}{% endblock %}
 {% block meta_description %}{% if page == "privacy" %}{% trans "How TravelPipa collects, uses and protects your personal data, in line with Brazil's LGPD." %}{% else %}{% trans "Terms and conditions for online bookings, tours and transfers with TravelPipa." %}{% endif %}{% endblock %}
 
@@ -21,7 +21,7 @@
       {% else %}
         {% if site.terms %}{{ site.terms|linebreaks }}{% else %}{% include "core/legal_terms_default.html" %}{% endif %}
         {% if site.company_document %}<h2>{% trans "Company" %}</h2>
-        <p>{% blocktrans with name=site.company_legal_name|default:site.site_name doc=site.company_document %}These terms are offered by {{ name }}, CNPJ {{ doc }}, Praia da Pipa, Rio Grande do Norte, Brazil.{% endblocktrans %}</p>{% endif %}
+        <p>{% blocktrans with name=site.company_legal_name|default:site.site_name doc=site.company_document|cnpj %}These terms are offered by {{ name }}, CNPJ {{ doc }}, Praia da Pipa, Rio Grande do Norte, Brazil.{% endblocktrans %}</p>{% endif %}
       {% endif %}
     </div>
   </div>

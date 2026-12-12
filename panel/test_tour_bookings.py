@@ -1051,3 +1051,6 @@ class ConsistentTextsTests(TestCase):
             for word in ("desconto", "Negociamos"):
                 self.assertNotContains(page, word, msg_prefix=url)
         self.assertContains(self.client.get("/pt-br/termos-e-condicoes/"), "Estes termos são oferecidos por")
+        site.company_document = "70463680000165"   # typed without punctuation in the panel
+        site.save()
+        self.assertContains(self.client.get("/pt-br/termos-e-condicoes/"), "CNPJ 70.463.680/0001-65", count=2)
