@@ -363,6 +363,16 @@ class Experience(TimeStampedModel):
         return self.group_from_on(timezone.localdate())
 
     @property
+    def price_now(self):
+        """The "from" price shown today: the cheapest line of today's transfer table (season included),
+        or today's tour price. None when there is no price."""
+        from django.utils import timezone
+        if self.rates:
+            rows = self.price_rows_now
+            return min(r["one_way"] for r in rows) if rows else self.price
+        return self.price_on(timezone.localdate())
+
+    @property
     def round_trip_discount_now(self):
         return any(r["round_leg"] < r["one_way"] for r in self.price_rows_now)
 

@@ -26,8 +26,8 @@ def home(request):
     tours = Experience.objects.tours()
     featured = list(tours.filter(featured=True)[:6]) or list(tours[:6])
     transfers = list(Experience.objects.transfers().order_by("-featured", "order")[:3])
-    priced = [e for e in tours if e.price]
-    hero_tour = min(priced, key=lambda e: e.price) if priced else None
+    priced = [e for e in tours if e.price_now]
+    hero_tour = min(priced, key=lambda e: e.price_now) if priced else None
     all_reviews = list(published_site_reviews())
     testimonials = all_reviews[:3]
     rated = [r.rating for r in all_reviews if r.rating]

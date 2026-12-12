@@ -21,7 +21,7 @@
   <div class="container">
     <p class="eyebrow">Praia da Pipa · Rio Grande do Norte · {% trans "Brazil" %}</p>
     <h1 id="hero-title">{% trans "Tours and transfers in Pipa," %} <span class="accent">{% trans "run by locals." %}</span></h1>
-    <p class="hero-sub">{% if hero_tour %}{% blocktrans with tour=hero_tour.title price=hero_tour.price|floatformat:"0" %}{{ tour }} from R$ {{ price }}. Natal airport transfers with car and driver confirmed 12 h before.{% endblocktrans %}{% else %}{% trans "Natal airport transfers with car and driver confirmed 12 h before, and the best tours in Pipa." %}{% endif %}</p>
+    <p class="hero-sub">{% if hero_tour %}{% blocktrans with tour=hero_tour.title price=hero_tour.price_now|floatformat:"0" %}{{ tour }} from R$ {{ price }}. Natal airport transfers with car and driver confirmed 12 h before.{% endblocktrans %}{% else %}{% trans "Natal airport transfers with car and driver confirmed 12 h before, and the best tours in Pipa." %}{% endif %}</p>
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-accent btn-lg" href="{% url 'tours:experience_list' %}">{% trans "Explore Experiences" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       <a class="btn btn-light-ghost btn-lg" href="{% url 'tours:transfers' %}">{% trans "Airport transfers" %}</a>
@@ -89,15 +89,13 @@
           <div class="route-point text-end"><small>{% trans "To" context "route" %}</small>{{ main_transfer.destination|default:"Praia da Pipa" }}</div>
         </div>
         <ul class="facts">
-          {% for t in transfers %}
-            {% if t.transfer_type %}<li><i class="bi bi-{% if t.transfer_type == 'private' %}person-check{% else %}people{% endif %}" aria-hidden="true"></i>{{ t.get_transfer_type_display }}{% if t.max_passengers %} · {% blocktrans count n=t.max_passengers %}up to {{ n }} passenger{% plural %}up to {{ n }} passengers{% endblocktrans %}{% endif %}</li>{% endif %}
-          {% endfor %}
+          {% with t=main_transfer %}{% if t.transfer_type %}<li><i class="bi bi-{% if t.transfer_type == 'private' %}person-check{% else %}people{% endif %}" aria-hidden="true"></i>{{ t.get_transfer_type_display }}{% if t.max_passengers and not t.rates %} · {% blocktrans count n=t.max_passengers %}up to {{ n }} passenger{% plural %}up to {{ n }} passengers{% endblocktrans %}{% endif %}</li>{% endif %}{% endwith %}
           {% if site.trust_der_vehicles %}<li><i class="bi bi-patch-check" aria-hidden="true"></i>{% trans "Accredited drivers registered with DER/RN" %}</li>{% endif %}
           <li><i class="bi bi-camera" aria-hidden="true"></i>{% trans "Car and driver confirmed 12 h before, with photos" %}</li>
           <li><i class="bi bi-people" aria-hidden="true"></i>{% trans "7-seat cars and large groups" %}</li>
         </ul>
         <div class="d-flex flex-wrap gap-2">
-          <a class="btn btn-accent" href="{% url 'bookings:request' %}{% if main_transfer %}?experience={{ main_transfer.slug }}{% endif %}">{% trans "Request a quote" %}</a>
+          <a class="btn btn-accent" href="{% url 'bookings:request' %}{% if main_transfer %}?experience={{ main_transfer.slug }}{% endif %}">{% if main_transfer.price_now %}{% trans "Book Now" %}{% else %}{% trans "Request a quote" %}{% endif %}</a>
           <a class="btn btn-light-ghost" href="{% url 'tours:transfers' %}">{% trans "All transfers" %}</a>
         </div>
       </div>

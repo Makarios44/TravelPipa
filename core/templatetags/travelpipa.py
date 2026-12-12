@@ -32,9 +32,10 @@ def price_block(experience, compact=False):
         "group": _("per group"),
         "vehicle": _("per vehicle"),
     }
+    price = experience.price_now
     return {
-        "has_price": experience.price is not None,
-        "amount": money(experience.price, experience.currency) if experience.price is not None else "",
+        "has_price": price is not None,
+        "amount": money(price, experience.currency) if price is not None else "",
         "starting": experience.price_is_starting,
         "unit": unit_labels.get(experience.price_unit, ""),
         "compact": compact,

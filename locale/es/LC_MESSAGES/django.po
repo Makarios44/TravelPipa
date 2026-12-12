@@ -2945,3 +2945,11 @@ msgstr ""
 #, python-format
 msgid "High season, %(a)s to %(b)s"
 msgstr "Temporada alta, del %(a)s al %(b)s"
+
+msgid ""
+"Natal International Airport (NAT) is the usual arrival point for Pipa. Book "
+"one way or round trip: the price is per car, by number of people."
+msgstr ""
+"El Aeropuerto Internacional de Natal (NAT) es la llegada más habitual para "
+"ir a Pipa. Reserva solo ida o ida y vuelta: el precio es por coche, según el"
+" número de personas."

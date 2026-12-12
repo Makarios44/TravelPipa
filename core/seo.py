@@ -83,7 +83,7 @@ def experience_schema(request, experience, site):
     if experience.price is not None and not experience.is_demo:
         data["offers"] = {
             "@type": "Offer",
-            "price": str(experience.price),
+            "price": str(experience.price_now if experience.price_now is not None else experience.price),
             "priceCurrency": experience.currency,
             "url": data["url"],
         }
