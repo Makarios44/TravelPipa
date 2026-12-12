@@ -105,7 +105,7 @@ class BookingWithPriceTableTests(BaseTestCase):
         quotes = json.loads(option.data["attrs"]["data-quotes"])
         self.assertEqual(quotes["group"], 7)
         self.assertEqual(quotes["rows"]["3"], {"cars": [3], "ow": "R$ 240", "leg": "R$ 230",
-                                               "rt": "R$ 460", "save": "R$ 20", "dep_ow": "R$ 24", "dep_rt": "R$ 46"})
+                                               "rt": "R$ 460", "save": "R$ 20", "disc": True, "dep_ow": "R$ 24", "dep_rt": "R$ 46"})
         self.assertEqual(quotes["rows"]["6"]["cars"], [3, 3])
         self.assertNotIn("7", quotes["rows"])
         self.assertContains(page, "data-quote-box")
@@ -118,7 +118,7 @@ class BookingWithPriceTableTests(BaseTestCase):
         self.assertEqual(booking.quoted_total, Decimal("540.00"))
         self.assertEqual(booking.quote_summary, "1 carro · ida e volta · R$ 270 por trecho · total R$ 540")
         thanks = self.client.get(reverse("bookings:thanks"))
-        self.assertContains(thanks, "Round trip, with discount: total R$ 540")
+        self.assertContains(thanks, "Round trip: total R$ 540")
         self.assertNotContains(thanks, "we negotiate your discount")
 
     def test_one_way_and_group(self):

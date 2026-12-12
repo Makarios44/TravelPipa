@@ -171,8 +171,8 @@ class Experience(TimeStampedModel):
     max_passengers = models.PositiveSmallIntegerField("capacidade de passageiros", null=True, blank=True)
     transfer_rates = models.TextField(
         "tabela de preços por pessoas", blank=True,
-        help_text="Uma linha por tamanho de carro — pessoas: só ida / ida e volta (por trecho). "
-                  "Ex.: “3: 240 / 230” = até 3 pessoas, R$ 240 só ida ou R$ 230 cada trecho na ida e volta. "
+        help_text="Uma linha por tamanho de carro — pessoas: valor por trecho. "
+                  "Ex.: “3: 240” = até 3 pessoas, R$ 240 cada trecho (ida e volta = 2 × R$ 240). "
                   "Acima do maior carro o site sugere 2 carros. Vazio = usa só o preço acima.")
     group_from = models.PositiveSmallIntegerField(
         "grupo a partir de (pessoas)", null=True, blank=True, validators=[MinValueValidator(2)],

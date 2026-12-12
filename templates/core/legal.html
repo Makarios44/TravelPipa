@@ -20,6 +20,8 @@
         {% if site.privacy_policy %}{{ site.privacy_policy|linebreaks }}{% else %}{% include "core/legal_privacy_default.html" %}{% endif %}
       {% else %}
         {% if site.terms %}{{ site.terms|linebreaks }}{% else %}{% include "core/legal_terms_default.html" %}{% endif %}
+        {% if site.company_document %}<h2>{% trans "Company" %}</h2>
+        <p>{% blocktrans with name=site.company_legal_name|default:site.site_name doc=site.company_document %}These terms are offered by {{ name }}, CNPJ {{ doc }}, Praia da Pipa, Rio Grande do Norte, Brazil.{% endblocktrans %}</p>{% endif %}
       {% endif %}
     </div>
   </div>

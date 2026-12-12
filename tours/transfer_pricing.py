@@ -182,6 +182,7 @@ def client_payload(experience, day=None, with_seasons=True):
             "leg": money(rt.per_leg, cur),
             "rt": money(rt.total, cur),
             "save": money(rt.savings, cur),
+            "disc": rt.savings > 0,
             "dep_ow": money(deposit_for(one.total, experience, people, False), cur),
             "dep_rt": money(deposit_for(rt.total, experience, people, True), cur),
         }

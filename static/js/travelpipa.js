@@ -123,7 +123,7 @@
       setText("[data-quote-amount]", round ? row.rt : row.ow);
       setText("[data-quote-detail]", round ? fill(t.tRt, { leg: row.leg }) : t.tOw);
       var two = row.cars.length > 1 ? fill(t.tTwo, { people: people, split: row.cars.join(" + ") }) : "";
-      setText("[data-quote-note]", round ? fill(t.tSave, { save: row.save }) : fill(t.tUpsell, { leg: row.leg }));
+      setText("[data-quote-note]", !row.disc ? "" : (round ? fill(t.tSave, { save: row.save }) : fill(t.tUpsell, { leg: row.leg })));
       setText("[data-quote-extra]", two);
     };
     var syncTrip = function () {

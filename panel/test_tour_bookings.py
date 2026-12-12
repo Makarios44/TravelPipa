@@ -3,7 +3,7 @@ import datetime
 from unittest import mock
 from decimal import Decimal
 
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 
@@ -1015,20 +1015,39 @@ class PriceSeasonTests(PanelTestCase):
         self.assertContains(r, "não pode ser antes")
         r = self.client.post(reverse("panel:season_new"), {**base, "grid_ow_2": "abc"})
         self.assertContains(r, "2 pessoas: valor inválido")
-        r = self.client.post(reverse("panel:season_new"), {**base, "grid_ow_2": "200", "grid_rt_2": "250"})
-        self.assertContains(r, "maior que só ida")
         r = self.client.post(reverse("panel:season_new"), base)
         self.assertContains(r, "pelo menos uma linha")
         r = self.client.post(reverse("panel:season_new"), {
-            **base, "grid_ow_1": "R$ 1.200,00", "grid_ow_2": "320", "grid_rt_2": "300", "grid_ow_6": "640",
+            **base, "grid_ow_1": "R$ 1.200,00", "grid_ow_2": "320", "grid_rt_2": "300",  # round-trip box ignored: same price per leg
+            "grid_ow_6": "640",
             "grid_cars_6": "2"}, follow=True)
         self.assertContains(r, "Carnaval")
         from tours.models import PriceSeason
         carnaval = PriceSeason.objects.get(name="Carnaval")
         self.assertEqual(carnaval.grid["1"], {"ow": "1200.00", "rt": "1200.00", "cars": 1})
         self.assertEqual(carnaval.grid["6"]["cars"], 2)
+        self.assertEqual(carnaval.grid["2"], {"ow": "320.00", "rt": "320.00", "cars": 1})
         self.assertNotIn("3", carnaval.grid)
         self.client.post(reverse("panel:season_delete", args=[carnaval.pk]))
         self.assertFalse(PriceSeason.objects.filter(name="Carnaval").exists())
         self.client.logout()
         self.assertEqual(self.client.get(reverse("panel:seasons")).status_code, 302)
+
+
+class ConsistentTextsTests(TestCase):
+    """Dec 2026: one deposit sentence everywhere, CNPJ in footer and terms, no round-trip discount."""
+
+    @override_settings(MERCADOPAGO_ACCESS_TOKEN="TEST-token")
+    def test_same_deposit_sentence_and_cnpj(self):
+        from core.models import SiteSettings
+        site = SiteSettings.load()
+        site.company_document = "70.463.680/0001-65"
+        site.save()
+        sentence = "Você paga só o sinal, por Pix, ao concluir a reserva; o restante é pago no dia."
+        for url in ("/pt-br/", "/pt-br/reservar/", "/pt-br/duvidas-frequentes/", "/pt-br/termos-e-condicoes/"):
+            page = self.client.get(url)
+            self.assertContains(page, sentence, msg_prefix=url)
+            self.assertContains(page, "CNPJ 70.463.680/0001-65", msg_prefix=url)   # footer
+            for word in ("desconto", "Negociamos"):
+                self.assertNotContains(page, word, msg_prefix=url)
+        self.assertContains(self.client.get("/pt-br/termos-e-condicoes/"), "Estes termos são oferecidos por")

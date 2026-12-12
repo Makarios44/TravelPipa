@@ -219,20 +219,14 @@ class PriceSeasonForm(PanelFormMixin, forms.ModelForm):
         for n in range(1, self.grid_size() + 1):
             try:
                 ow = self._money(self.data.get(f"grid_ow_{n}"))
-                rt = self._money(self.data.get(f"grid_rt_{n}"))
             except forms.ValidationError as e:
                 errors[n] = e.messages[0]
                 continue
-            if ow is None and rt is None:
-                continue
             if ow is None:
-                errors[n] = "falta o valor de só ida"
                 continue
-            if rt is not None and rt > ow:
-                errors[n] = "ida e volta (por trecho) maior que só ida"
-                continue
+            # No round-trip discount: each leg costs the same.
             cars = 2 if self.data.get(f"grid_cars_{n}") == "2" else 1
-            grid[str(n)] = {"ow": str(ow), "rt": str(rt if rt is not None else ow), "cars": cars}
+            grid[str(n)] = {"ow": str(ow), "rt": str(ow), "cars": cars}
         self.grid_errors = errors
         if errors:
             raise forms.ValidationError("Confira as linhas destacadas na tabela: " + "; ".join(

@@ -42,7 +42,7 @@ class DepositTextsTests(TestCase):
         self.assertContains(form, "Sinal por Pix ao confirmar: {amount}")
         self.assertContains(form, 'data-price="70.00"')
         self.assertNotContains(form, "sem pagar nada")
-        self.assertContains(self.client.get("/pt-br/termos-e-condicoes/"), "Para garantir a reserva pedimos um sinal")
+        self.assertContains(self.client.get("/pt-br/termos-e-condicoes/"), "Você paga só o sinal, por Pix, ao concluir a reserva")
 
     @override_settings(MERCADOPAGO_ACCESS_TOKEN="")
     def test_without_online_payment_keeps_the_old_flow(self):

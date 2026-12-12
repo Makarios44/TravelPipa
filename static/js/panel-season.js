@@ -18,9 +18,8 @@
     var base = normal[id] || {};
     rows.forEach(function (tr) {
       var n = tr.getAttribute("data-row"), b = base[n];
-      var ow = cell(tr, "ow"), rt = cell(tr, "rt");
+      var ow = cell(tr, "ow");
       ow.placeholder = b ? b.ow : "orçamento";
-      rt.placeholder = ow.value ? ow.value : (b ? b.rt : "");
       tr.classList.toggle("grid-filled", !!ow.value);
     });
   }
@@ -44,13 +43,12 @@
   document.getElementById("fillApply").addEventListener("click", function () {
     var from = parseInt(document.getElementById("fillFrom").value, 10) || 1;
     var to = parseInt(document.getElementById("fillTo").value, 10) || from;
-    var ow = document.getElementById("fillOw").value, rt = document.getElementById("fillRt").value;
+    var ow = document.getElementById("fillOw").value;
     var cars = document.getElementById("fillCars").value;
     rows.forEach(function (tr) {
       var n = parseInt(tr.getAttribute("data-row"), 10);
       if (n < Math.min(from, to) || n > Math.max(from, to)) return;
       if (ow !== "") set(tr, "ow", ow);
-      if (rt !== "") set(tr, "rt", rt);
       if (cars !== "") set(tr, "cars", cars);
     });
     document.getElementById("fillFrom").value = Math.max(from, to) + 1;
@@ -59,7 +57,7 @@
   });
 
   document.getElementById("gridClear").addEventListener("click", function () {
-    rows.forEach(function (tr) { set(tr, "ow", ""); set(tr, "rt", ""); set(tr, "cars", "1"); });
+    rows.forEach(function (tr) { set(tr, "ow", ""); set(tr, "cars", "1"); });
     refresh();
   });
 
