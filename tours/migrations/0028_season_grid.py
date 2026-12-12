@@ -1,4 +1,7 @@
-"""Price seasons become a grid (price per number of people, like a spreadsheet) and the
+"""(The old column is removed in 0029: on Postgres a table cannot be altered in the same
+transaction right after its rows change.)
+
+Price seasons become a grid (price per number of people, like a spreadsheet) and the
 high season (01/12/2026 to 28/02/2027) is loaded on both transfers:
 
     Natal airport ↔ Pipa         1–3 people R$ 250 · 4–5 R$ 300 · 6–10 (2 cars) R$ 600
@@ -65,5 +68,4 @@ class Migration(migrations.Migration):
                                    help_text='Preço por quantidade de pessoas: {"4": {"ow": "300", "rt": "300", "cars": 1}}. '
                                              'Quantidade fora da tabela = orçamento à mão.')),
         migrations.RunPython(forwards, migrations.RunPython.noop),
-        migrations.RemoveField(model_name="priceseason", name="transfer_rates"),
     ]
