@@ -916,6 +916,11 @@ class SunsetLoaderTests(PanelTestCase):
             self.assertIn("script-src 'self'", site["Content-Security-Policy"])
 
 
+HIGH = {**{str(n): {"ow": "250.00", "rt": "250.00", "cars": 1} for n in (1, 2, 3)},
+        **{str(n): {"ow": "300.00", "rt": "280.00", "cars": 1} for n in (4, 5)},
+        **{str(n): {"ow": "600.00", "rt": "600.00", "cars": 2} for n in range(6, 11)}}
+
+
 class PriceSeasonTests(PanelTestCase):
     def setUp(self):
         super().setUp()
@@ -924,24 +929,28 @@ class PriceSeasonTests(PanelTestCase):
         self.transfer = Experience.objects.create(
             category=cat, title_en="Airport → Pipa", title_pt="Aeroporto → Pipa", slug="airport-pipa-x",
             summary_en="s", description_en="d", transfer_rates="3: 240 / 230\n4: 280 / 270\n5: 300 / 290",
-            group_from=11, active=True)
-        self.dec = PriceSeason.objects.create(name="Alta temporada de dezembro", experience=self.transfer,
-                                              start_date=datetime.date(2026, 12, 1), end_date=datetime.date(2026, 12, 31),
-                                              transfer_rates="4: 300 / 280")
+            group_from=7, active=True)
+        self.high = PriceSeason.objects.create(name="Alta temporada", experience=self.transfer,
+                                               start_date=datetime.date(2026, 12, 1), end_date=datetime.date(2027, 2, 28),
+                                               grid=HIGH)
 
     def test_quote_follows_the_travel_date(self):
         from tours.transfer_pricing import quote
         t = self.transfer
-        self.assertEqual(quote(t, 4, False, datetime.date(2026, 12, 20)).total, Decimal("300"))
-        self.assertEqual(quote(t, 4, True, datetime.date(2026, 12, 20)).total, Decimal("560"))  # 280 per leg
-        self.assertEqual(quote(t, 4, False, datetime.date(2027, 1, 5)).total, Decimal("280"))  # normal again
-        self.assertEqual(quote(t, 4, True, datetime.date(2027, 1, 5)).total, Decimal("540"))
-        self.assertEqual(quote(t, 3, False, datetime.date(2026, 12, 20)).total, Decimal("240"))  # unchanged line
+        day = datetime.date(2027, 1, 20)
+        self.assertEqual(quote(t, 2, False, day).total, Decimal("250"))
+        self.assertEqual(quote(t, 4, False, day).total, Decimal("300"))
+        self.assertEqual(quote(t, 4, True, day).total, Decimal("560"))  # 280 per leg
+        six = quote(t, 6, False, day)
+        self.assertEqual((six.total, six.cars, six.kind), (Decimal("600"), [3, 3], "two_cars"))
+        self.assertTrue(quote(t, 11, False, day).is_group)        # out of the grid: by hand
+        self.assertEqual(quote(t, 4, False, datetime.date(2027, 3, 5)).total, Decimal("280"))  # normal again
+        self.assertTrue(quote(t, 8, False, datetime.date(2027, 3, 5)).is_group)  # normal group_from 7
         self.assertEqual(quote(t, 4, False).total, Decimal("280"))  # no date: normal table
-        self.dec.active = False
-        self.dec.save()
+        self.high.active = False
+        self.high.save()
         t = type(t).objects.get(pk=t.pk)
-        self.assertEqual(quote(t, 4, False, datetime.date(2026, 12, 20)).total, Decimal("280"))
+        self.assertEqual(quote(t, 4, False, day).total, Decimal("280"))
 
     def test_tour_season_price(self):
         from tours.models import PriceSeason
@@ -957,46 +966,59 @@ class PriceSeasonTests(PanelTestCase):
         self.assertEqual(suggested_total(tour, 2, day=datetime.date(2027, 1, 2))[0], Decimal("180"))
 
     def test_panel_booking_uses_the_season(self):
-        r = self.client.post(reverse("panel:booking_create"), {
+        self.client.post(reverse("panel:booking_create"), {
             "source": "whatsapp", "status": "confirmed", "experience": self.transfer.pk, "full_name": "Dezembro",
             "phone": "1", "service_language": "pt-br", "people": "4", "preferred_date": "2026-12-23",
             "round_trip": "on", "return_date": "2026-12-28"}, follow=True)
         b = BookingRequest.objects.get(full_name="Dezembro")
         self.assertEqual(b.total_price, Decimal("560"))
-        payload = self.transfer.__class__.objects.get(pk=self.transfer.pk)
         from tours.pricing import panel_payload
         with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(2026, 12, 11)):
-            data = panel_payload(payload)
+            data = panel_payload(type(self.transfer).objects.get(pk=self.transfer.pk))
         self.assertEqual(data["seasons"][0]["ow"][4], "300.00")
-        self.assertEqual(data["seasons"][0]["rt"][4], "560.00")
+        self.assertEqual(data["seasons"][0]["ow"][8], "600.00")
+        self.assertIsNone(data["seasons"][0]["ow"][11])
 
-    def test_site_payload_and_public_note(self):
+    def test_site_payload_and_public_table(self):
         from tours.transfer_pricing import client_payload
         with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(2026, 12, 11)):
-            data = client_payload(type(self.transfer).objects.get(pk=self.transfer.pk))
-            self.assertEqual(data["seasons"][0]["from"], "2026-12-01")
-            self.assertIn("300", data["seasons"][0]["rows"]["4"]["ow"])
-            self.assertIn("280", data["seasons"][0]["rows"]["4"]["leg"])
-            self.assertNotIn("300", data["rows"]["4"]["ow"])
+            exp = type(self.transfer).objects.get(pk=self.transfer.pk)
+            data = client_payload(exp)
+            season = data["seasons"][0]
+            self.assertEqual((season["from"], season["group"]), ("2026-12-01", 11))
+            self.assertIn("280", season["rows"]["4"]["leg"])
+            self.assertEqual(season["rows"]["7"]["cars"], [4, 3])
+            self.assertEqual(data["group"], 7)
+            tables = exp.season_tables()
+            rows = [(r["from"], r["to"], r["cars"]) for r in tables[0]["rows"]]
+            self.assertEqual(rows, [(1, 3, 1), (4, 5, 1), (6, 10, 2)])   # equal neighbours joined
+            self.assertEqual(tables[0]["group_from"], 11)
 
-    def test_panel_crud_and_validation(self):
+    def test_panel_grid_crud_and_validation(self):
         page = self.client.get(reverse("panel:seasons"))
-        self.assertContains(page, "Alta temporada de dezembro")
-        self.assertContains(page, "normal R$ 280,00")
-        r = self.client.post(reverse("panel:season_new"), {
-            "name": "Carnaval", "experience": self.transfer.pk, "start_date": "2027-02-12",
-            "end_date": "2027-02-10", "transfer_rates": "4: 320", "active": "on"})
+        self.assertContains(page, "Alta temporada")
+        self.assertContains(page, "6 a 10 · 2 carros")
+        form = self.client.get(reverse("panel:season_edit", args=[self.high.pk]))
+        self.assertContains(form, 'name="grid_ow_6" value="600"')
+        base = {"name": "Carnaval", "experience": self.transfer.pk, "start_date": "2027-02-12",
+                "end_date": "2027-02-17", "active": "on"}
+        r = self.client.post(reverse("panel:season_new"), {**base, "end_date": "2027-02-10", "grid_ow_1": "300"})
         self.assertContains(r, "não pode ser antes")
+        r = self.client.post(reverse("panel:season_new"), {**base, "grid_ow_2": "abc"})
+        self.assertContains(r, "2 pessoas: valor inválido")
+        r = self.client.post(reverse("panel:season_new"), {**base, "grid_ow_2": "200", "grid_rt_2": "250"})
+        self.assertContains(r, "maior que só ida")
+        r = self.client.post(reverse("panel:season_new"), base)
+        self.assertContains(r, "pelo menos uma linha")
         r = self.client.post(reverse("panel:season_new"), {
-            "name": "Carnaval", "experience": self.transfer.pk, "start_date": "2027-02-12",
-            "end_date": "2027-02-17", "transfer_rates": "4 pessoas 320", "active": "on"})
-        self.assertContains(r, "fora do formato")
-        r = self.client.post(reverse("panel:season_new"), {
-            "name": "Carnaval", "experience": self.transfer.pk, "start_date": "2027-02-12",
-            "end_date": "2027-02-17", "transfer_rates": "4: 320 / 300", "active": "on"}, follow=True)
+            **base, "grid_ow_1": "R$ 1.200,00", "grid_ow_2": "320", "grid_rt_2": "300", "grid_ow_6": "640",
+            "grid_cars_6": "2"}, follow=True)
         self.assertContains(r, "Carnaval")
         from tours.models import PriceSeason
         carnaval = PriceSeason.objects.get(name="Carnaval")
+        self.assertEqual(carnaval.grid["1"], {"ow": "1200.00", "rt": "1200.00", "cars": 1})
+        self.assertEqual(carnaval.grid["6"]["cars"], 2)
+        self.assertNotIn("3", carnaval.grid)
         self.client.post(reverse("panel:season_delete", args=[carnaval.pk]))
         self.assertFalse(PriceSeason.objects.filter(name="Carnaval").exists())
         self.client.logout()

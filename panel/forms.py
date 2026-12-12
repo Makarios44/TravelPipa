@@ -163,13 +163,85 @@ class PhotoAltForm(PanelFormMixin, forms.ModelForm):
 # --------------------------------------------------------------------------
 # Categories / testimonials / bookings / settings
 # --------------------------------------------------------------------------
+SEASON_GRID_ROWS = 15
+
+
 class PriceSeasonForm(PanelFormMixin, forms.ModelForm):
+    """Season form. Transfers get a grid like a spreadsheet: one row per number of people, with the price
+    one way, each leg of a round trip and the number of cars (fields grid_ow_N, grid_rt_N, grid_cars_N).
+    An empty row = quote by hand."""
+
     class Meta:
         model = PriceSeason
-        fields = ["name", "experience", "start_date", "end_date", "transfer_rates", "price", "active"]
+        fields = ["name", "experience", "start_date", "end_date", "price", "active"]
         widgets = {"start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-                   "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-                   "transfer_rates": forms.Textarea(attrs={"rows": 3, "placeholder": "4: 300 / 280"})}
+                   "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+
+    def grid_size(self):
+        current = self.instance.grid_max if self.instance and self.instance.pk else 0
+        return max(SEASON_GRID_ROWS, current)
+
+    def grid_rows(self):
+        """Rows for the template: the values typed (on error) or saved."""
+        rows = []
+        for n in range(1, self.grid_size() + 1):
+            if self.is_bound:
+                ow, rt, cars = (self.data.get(f"grid_{k}_{n}", "") for k in ("ow", "rt", "cars"))
+            else:
+                cell = (self.instance.grid or {}).get(str(n), {}) if self.instance else {}
+                ow, rt, cars = cell.get("ow", ""), cell.get("rt", ""), str(cell.get("cars", "1") or "1")
+                ow, rt = (v[:-3] if str(v).endswith(".00") else v for v in (ow, rt))
+            rows.append({"n": n, "ow": ow, "rt": rt, "cars": cars or "1",
+                         "error": (self.grid_errors or {}).get(n)})
+        return rows
+
+    grid_errors = None
+
+    @staticmethod
+    def _money(text):
+        from decimal import Decimal, InvalidOperation
+        raw = (text or "").strip().replace("R$", "").strip()
+        if not raw:
+            return None
+        if "," in raw:
+            raw = raw.replace(".", "").replace(",", ".")
+        try:
+            value = Decimal(raw)
+        except InvalidOperation:
+            raise forms.ValidationError("valor inválido")
+        if value < 0:
+            raise forms.ValidationError("valor negativo")
+        return value.quantize(Decimal("0.01"))
+
+    def clean(self):
+        data = super().clean()
+        grid, errors = {}, {}
+        for n in range(1, self.grid_size() + 1):
+            try:
+                ow = self._money(self.data.get(f"grid_ow_{n}"))
+                rt = self._money(self.data.get(f"grid_rt_{n}"))
+            except forms.ValidationError as e:
+                errors[n] = e.messages[0]
+                continue
+            if ow is None and rt is None:
+                continue
+            if ow is None:
+                errors[n] = "falta o valor de só ida"
+                continue
+            if rt is not None and rt > ow:
+                errors[n] = "ida e volta (por trecho) maior que só ida"
+                continue
+            cars = 2 if self.data.get(f"grid_cars_{n}") == "2" else 1
+            grid[str(n)] = {"ow": str(ow), "rt": str(rt if rt is not None else ow), "cars": cars}
+        self.grid_errors = errors
+        if errors:
+            raise forms.ValidationError("Confira as linhas destacadas na tabela: " + "; ".join(
+                f"{n} pessoa{'s' if n > 1 else ''}: {msg}" for n, msg in errors.items()))
+        self.instance.grid = grid
+        experience = data.get("experience")
+        if experience is not None and experience.is_transfer and not grid and data.get("price") is None:
+            raise forms.ValidationError("Preencha pelo menos uma linha da tabela.")
+        return data
 
 
 class CategoryForm(PanelFormMixin, forms.ModelForm):

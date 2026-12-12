@@ -1261,9 +1261,16 @@ def season_list(request):
     seasons = list(PriceSeason.objects.select_related("experience__category").order_by("-end_date", "start_date"))
     for s in seasons:
         s.state = "encerrada" if s.end_date < today else ("valendo agora" if s.start_date <= today else "programada")
-        base = {r.max_people: r for r in s.experience.rates} if s.experience.is_transfer else {}
-        s.changes = [{"people": r.max_people, "one_way": r.one_way, "round_leg": r.round_leg,
-                      "base": base.get(r.max_people)} for r in s.rates]
+        s.rows, s.group = [], None
+        if s.experience.is_transfer and s.has_grid:
+            # The full table on the season's dates (season lines + normal ones it keeps), next to the normal price.
+            s.experience.__dict__.pop("_seasons_cache", None)
+            s.rows = s.experience.price_rows_on(s.start_date) if s.active else []
+            s.group = s.experience.group_from_on(s.start_date) if s.active else None
+            normal = s.experience.price_rows
+            for row in s.rows:
+                row["base"] = next((n for n in normal if n["cars"] == row["cars"] and n["from"] <= row["to"]
+                                    and row["to"] <= n["to"]), None)
     return panel_render(request, "panel/season_list.html", {"section": "seasons", "seasons": seasons})
 
 
@@ -1281,9 +1288,21 @@ def season_edit(request, pk=None):
             messages.success(request, f"Preço de temporada “{saved.name}” salvo.")
             return redirect("panel:seasons")
         messages.error(request, "Confira os campos destacados em vermelho.")
-    return panel_render(request, "panel/simple_form.html", {
+    from tours.models import Experience
+    from tours.transfer_pricing import quote
+    # Normal prices of each transfer, shown faded in every empty box of the grid.
+    normal = {}
+    for exp in Experience.objects.filter(category__is_transfer=True).select_related("category"):
+        row = {}
+        for n in range(1, form.grid_size() + 1):
+            one, rt = quote(exp, n, False), quote(exp, n, True)
+            if one is not None and not one.is_group:
+                row[n] = {"ow": f"{one.per_leg:.0f}", "rt": f"{rt.per_leg:.0f}", "cars": len(one.cars)}
+        normal[str(exp.pk)] = row
+    return panel_render(request, "panel/season_form.html", {
         "section": "seasons", "form": form, "title": "Editar preço de temporada" if season else "Novo preço de temporada",
-        "back_url": reverse("panel:seasons")})
+        "back_url": reverse("panel:seasons"), "normal": normal,
+        "transfer_ids": [pk for pk in normal]})
 
 
 @staff_required

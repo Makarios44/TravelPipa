@@ -18,16 +18,19 @@
         <form method="post" action="{% url 'panel:season_delete' s.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i> Apagar</button></form>
       </div>
     </div>
-    {% if s.changes %}
+    {% if s.rows %}
       <table class="table table-sm align-middle mt-3 mb-0 season-table">
         <thead><tr><th>Pessoas</th><th class="text-end">Só ida</th><th class="text-end">Ida e volta (por trecho)</th></tr></thead>
-        <tbody>{% for c in s.changes %}
-          <tr><td>até {{ c.people }}</td>
-            <td class="text-end"><strong>R$ {{ c.one_way|floatformat:"2g" }}</strong>{% if c.base %} <small class="muted">normal R$ {{ c.base.one_way|floatformat:"2g" }}</small>{% endif %}</td>
-            <td class="text-end"><strong>R$ {{ c.round_leg|floatformat:"2g" }}</strong>{% if c.base %} <small class="muted">normal R$ {{ c.base.round_leg|floatformat:"2g" }}</small>{% endif %}</td></tr>
-        {% endfor %}</tbody>
+        <tbody>{% for c in s.rows %}
+          <tr><td>{% if c.from == c.to %}{{ c.to }}{% elif c.from == 1 %}até {{ c.to }}{% else %}{{ c.from }} a {{ c.to }}{% endif %}{% if c.cars == 2 %} · 2 carros{% endif %}</td>
+            <td class="text-end"><strong>R$ {{ c.one_way|floatformat:"2g" }}</strong>{% if c.base and c.base.one_way != c.one_way %} <small class="muted">normal R$ {{ c.base.one_way|floatformat:"2g" }}</small>{% endif %}</td>
+            <td class="text-end"><strong>R$ {{ c.round_leg|floatformat:"2g" }}</strong>{% if c.base and c.base.round_leg != c.round_leg %} <small class="muted">normal R$ {{ c.base.round_leg|floatformat:"2g" }}</small>{% endif %}</td></tr>
+        {% endfor %}
+        {% if s.group %}<tr><td>{{ s.group }} ou mais</td><td class="text-end" colspan="2">orçamento à mão</td></tr>{% endif %}
+        </tbody>
       </table>
-      <p class="small muted mt-2 mb-0">As outras quantidades de pessoas continuam com o preço normal.</p>
+      <p class="small muted mt-2 mb-0">Quantidades que não aparecem: orçamento à mão.</p>
+    {% elif s.has_grid and not s.active %}<p class="small muted mt-2 mb-0">Desativada: vale o preço normal.</p>
     {% endif %}
     {% if s.price is not None %}<p class="mt-2 mb-0">Preço da temporada: <strong>R$ {{ s.price|floatformat:"2g" }}</strong> <small class="muted">(normal R$ {{ s.experience.price|floatformat:"2g" }})</small></p>{% endif %}
   </div>

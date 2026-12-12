@@ -57,7 +57,7 @@ def suggested_total(experience, people, ages=(), round_trip=False, with_transpor
             return price * legs, (f"preço de temporada: {season.name}" if season and season.price is not None else "")
         if q.is_group:
             return None, ""
-        return q.total, (f"tabela de temporada: {season.name}" if season and season.transfer_rates.strip() else "")
+        return q.total, (f"tabela de temporada: {season.name}" if season and season.has_grid else "")
     price = experience.price_on(day)
     if price is None:
         return None, ""
@@ -98,7 +98,7 @@ def panel_payload(experience, max_people=20):
         day = season.start_date
         item = {"from": day.isoformat(), "to": season.end_date.isoformat(), "name": season.name,
                 "price": _str(season.price) if season.price is not None else None}
-        if experience.is_transfer and season.transfer_rates.strip():
+        if experience.is_transfer and season.has_grid:
             item["ow"] = {n: _str(suggested_total(experience, n, day=day)[0]) for n in range(1, max_people + 1)}
             item["rt"] = {n: _str(suggested_total(experience, n, round_trip=True, day=day)[0])
                           for n in range(1, max_people + 1)}

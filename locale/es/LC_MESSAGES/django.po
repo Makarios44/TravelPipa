@@ -2941,3 +2941,7 @@ msgid ""
 msgstr ""
 "Del %(a)s al %(b)s (temporada alta): hasta %(n)s personas %(ow)s solo ida, o"
 " %(rt)s por trayecto en ida y vuelta."
+
+#, python-format
+msgid "High season, %(a)s to %(b)s"
+msgstr "Temporada alta, del %(a)s al %(b)s"

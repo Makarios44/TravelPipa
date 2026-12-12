@@ -12,7 +12,18 @@
   </tbody>
 </table>
 <p class="price-table-note">{% if t.has_round_trip_discount %}{% trans "Price per car, for each leg. Booking the round trip makes each leg cheaper." %}{% else %}{% trans "Price per car, for each leg." %}{% endif %}{% for r in rows %}{% if r.cars == 2 and forloop.last %} {% trans "2 cars work out cheaper than renting a van." %}{% endif %}{% endfor %}</p>
-{% for season in t.upcoming_seasons %}{% for r in season.rates %}
-<p class="price-table-note season-note"><i class="bi bi-calendar-event" aria-hidden="true"></i> {% blocktrans with a=season.start_date|date:"d/m" b=season.end_date|date:"d/m" n=r.max_people ow=r.one_way|money:t.currency rt=r.round_leg|money:t.currency %}From {{ a }} to {{ b }} (high season): up to {{ n }} people {{ ow }} one way, or {{ rt }} per leg on a round trip.{% endblocktrans %}</p>
-{% endfor %}{% endfor %}
+{% for st in t.season_tables %}
+<table class="price-table season-table">
+  <caption class="season-caption"><i class="bi bi-calendar-event" aria-hidden="true"></i> {% blocktrans with a=st.season.start_date|date:"d/m" b=st.season.end_date|date:"d/m" %}High season, {{ a }} to {{ b }}{% endblocktrans %}</caption>
+  <thead><tr><th scope="col">{% trans "People" %}</th><th scope="col" class="num">{% trans "One way" %}</th><th scope="col" class="num">{% trans "Round trip" %}<span class="d-block fw-normal text-lowercase">{% trans "per leg" %}</span></th></tr></thead>
+  <tbody>
+    {% for r in st.rows %}<tr>
+      <td>{% if r.from == r.to %}{{ r.to }}{% elif r.from == 1 %}{% blocktrans with n=r.to %}Up to {{ n }}{% endblocktrans %}{% else %}{% blocktrans with a=r.from b=r.to %}{{ a }} to {{ b }}{% endblocktrans %}{% endif %}{% if r.cars == 2 %} · {% trans "2 cars" %}{% endif %}</td>
+      <td class="num">{{ r.one_way|money:t.currency }}</td>
+      <td class="num rt">{{ r.round_leg|money:t.currency }}</td>
+    </tr>{% endfor %}
+    {% if st.group_from %}<tr><td>{% blocktrans with n=st.group_from %}{{ n }} or more{% endblocktrans %}</td><td class="num" colspan="2">{% trans "Price on request" %}</td></tr>{% endif %}
+  </tbody>
+</table>
+{% endfor %}
 {% endif %}{% endwith %}

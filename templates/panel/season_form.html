@@ -1,0 +1,73 @@
+{% extends "panel/base.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><a class="small fw-semibold" href="{{ back_url }}">← Voltar</a><h1 class="mt-1">{{ title }}</h1>
+  <p class="sub">Nas datas da temporada vale esta tabela. Fora delas, o preço normal.</p></div></div>
+<form method="post" novalidate class="card-p season-form" style="max-width:920px" data-loader>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6">{% include "panel/_field.html" with field=form.name wrapper="mb-0" %}</div>
+    <div class="col-md-6">{% include "panel/_field.html" with field=form.experience wrapper="mb-0" %}</div>
+    <div class="col-md-3 col-6">{% include "panel/_field.html" with field=form.start_date wrapper="mb-0" %}</div>
+    <div class="col-md-3 col-6">{% include "panel/_field.html" with field=form.end_date wrapper="mb-0" %}</div>
+    <div class="col-md-6 d-flex align-items-end">{% include "panel/_field.html" with field=form.active wrapper="mb-0" %}</div>
+  </div>
+
+  <div id="tourPrice" class="mt-4">
+    <div class="row g-3"><div class="col-md-6">{% include "panel/_field.html" with field=form.price wrapper="mb-0" %}</div></div>
+  </div>
+
+  <section id="seasonGrid" class="mt-4" aria-labelledby="gridTitle">
+    <h2 id="gridTitle" class="h5 mb-1">Tabela por quantidade de pessoas</h2>
+    <p class="small muted mb-3">Digite em cada caixinha, ou use a primeira linha para preencher a coluna inteira. Caixinha vazia mostra o preço normal em cinza.
+      Linha sem valor = orçamento à mão. Ida e volta vazia = mesmo valor da só ida.</p>
+
+    <div class="grid-fill">
+      <span class="fw-semibold">Preencher de</span>
+      <input type="number" min="1" max="{{ form.grid_size }}" value="1" id="fillFrom" class="form-control form-control-sm" aria-label="De quantas pessoas">
+      <span>a</span>
+      <input type="number" min="1" max="{{ form.grid_size }}" value="3" id="fillTo" class="form-control form-control-sm" aria-label="Até quantas pessoas">
+      <span>pessoas:</span>
+      <input type="text" inputmode="decimal" id="fillOw" class="form-control form-control-sm" placeholder="só ida" aria-label="Só ida">
+      <input type="text" inputmode="decimal" id="fillRt" class="form-control form-control-sm" placeholder="ida e volta" aria-label="Ida e volta por trecho">
+      <select id="fillCars" class="form-select form-select-sm" aria-label="Carros"><option value="">carros</option><option value="1">1 carro</option><option value="2">2 carros</option></select>
+      <button type="button" class="btn btn-sm btn-primary" id="fillApply">Aplicar</button>
+    </div>
+
+    <div class="table-responsive">
+    <table class="table table-sm align-middle grid-table mb-0">
+      <thead>
+        <tr><th scope="col">Pessoas</th><th scope="col">Só ida (R$)</th><th scope="col">Ida e volta, por trecho (R$)</th><th scope="col">Carros</th></tr>
+        <tr class="grid-all">
+          <th scope="row">Todas</th>
+          <td><input type="text" inputmode="decimal" class="form-control form-control-sm" data-fill-col="ow" placeholder="coluna toda" aria-label="Só ida para todas as linhas"></td>
+          <td><input type="text" inputmode="decimal" class="form-control form-control-sm" data-fill-col="rt" placeholder="coluna toda" aria-label="Ida e volta para todas as linhas"></td>
+          <td><select class="form-select form-select-sm" data-fill-col="cars" aria-label="Carros para todas as linhas"><option value="">—</option><option value="1">1</option><option value="2">2</option></select></td>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in form.grid_rows %}
+        <tr data-row="{{ r.n }}"{% if r.error %} class="grid-error"{% endif %}>
+          <th scope="row">{{ r.n }}{% if r.error %}<span class="d-block small text-danger fw-normal">{{ r.error }}</span>{% endif %}</th>
+          <td><input type="text" inputmode="decimal" class="form-control form-control-sm" name="grid_ow_{{ r.n }}" value="{{ r.ow }}" data-col="ow" aria-label="{{ r.n }} pessoas, só ida"></td>
+          <td><input type="text" inputmode="decimal" class="form-control form-control-sm" name="grid_rt_{{ r.n }}" value="{{ r.rt }}" data-col="rt" aria-label="{{ r.n }} pessoas, ida e volta por trecho"></td>
+          <td><select class="form-select form-select-sm" name="grid_cars_{{ r.n }}" data-col="cars" aria-label="{{ r.n }} pessoas, carros">
+            <option value="1"{% if r.cars != "2" %} selected{% endif %}>1</option><option value="2"{% if r.cars == "2" %} selected{% endif %}>2</option></select></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="gridClear">Limpar tabela</button>
+  </section>
+
+  <div class="d-flex gap-2 justify-content-end mt-4">
+    <a class="btn btn-outline-secondary" href="{{ back_url }}">Cancelar</a>
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Salvar</button>
+  </div>
+</form>
+{{ normal|json_script:"normalPrices" }}
+<script src="{% static 'js/panel-season.js' %}" defer></script>
+{% endblock %}

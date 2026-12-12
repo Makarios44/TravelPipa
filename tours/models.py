@@ -280,15 +280,17 @@ class Experience(TimeStampedModel):
         found = [s for s in self._seasons_cache if s.covers(day)]
         return found[-1] if found else None
 
-    def rates_on(self, day):
-        """The price table on this date: the normal one with the season's lines on top."""
+    def grid_season_on(self, day):
+        """The season covering this date when it has its own transfer grid."""
         season = self.season_on(day)
-        base = self.rates
-        if season is None or not season.transfer_rates.strip():
-            return base
-        merged = {r.max_people: r for r in base}
-        merged.update({r.max_people: r for r in season.rates})
-        return [merged[k] for k in sorted(merged)]
+        return season if season is not None and season.has_grid else None
+
+    def group_from_on(self, day):
+        """From how many people the team quotes by hand on this date (the season may change it)."""
+        season = self.grid_season_on(day)
+        if season is not None:
+            return season.grid_max + 1
+        return self.group_from
 
     def price_on(self, day):
         """Price of a tour on this date (the season's price, or the normal one)."""
@@ -304,7 +306,20 @@ class Experience(TimeStampedModel):
     @property
     def price_rows(self):
         """Rows for the public price table: one per car size, then 2 cars, then group."""
+        return self.price_rows_on(None)
+
+    def price_rows_on(self, day):
+        """price_rows for a date (a season's table). Neighbouring rows with the same prices are joined:
+        "4: 300" and "5: 300" become "4 to 5"."""
         from .transfer_pricing import quote
+        season = self.grid_season_on(day) if day else None
+        if season is not None:
+            rows = []
+            for people in range(1, season.grid_max + 1):
+                row = season.grid_row(people)
+                if row:
+                    rows.append({"from": people, "to": people, "cars": row[2], "one_way": row[0], "round_leg": row[1]})
+            return self._join_rows(rows)
         rates = self.rates
         if not rates:
             return []
@@ -313,14 +328,36 @@ class Experience(TimeStampedModel):
             rows.append({"from": start, "to": rate.max_people, "cars": 1,
                          "one_way": rate.one_way, "round_leg": rate.round_leg})
             start = rate.max_people + 1
-        last = (self.group_from - 1) if self.group_from else start - 1
+        group_from = self.group_from_on(day) if day else self.group_from
+        last = (group_from - 1) if group_from else start - 1
         for people in range(start, last + 1):
-            two = quote(self, people, False)
+            two = quote(self, people, False, day)
             if two and two.kind == "two_cars":
-                rt = quote(self, people, True)
+                rt = quote(self, people, True, day)
                 rows.append({"from": people, "to": people, "cars": 2, "split": two.cars,
                              "one_way": two.per_leg, "round_leg": rt.per_leg})
-        return rows
+        return self._join_rows(rows)
+
+    @staticmethod
+    def _join_rows(rows):
+        joined = []
+        for row in rows:
+            prev = joined[-1] if joined else None
+            if (prev and prev["cars"] == row["cars"] and prev["to"] + 1 == row["from"]
+                    and (prev["one_way"], prev["round_leg"]) == (row["one_way"], row["round_leg"])):
+                prev["to"] = row["to"]
+            else:
+                joined.append(dict(row))
+        return joined
+
+    def season_tables(self):
+        """Upcoming transfer seasons with their full table, for the public page."""
+        out = []
+        for season in self.upcoming_seasons():
+            if season.has_grid:
+                out.append({"season": season, "rows": self.price_rows_on(season.start_date),
+                            "group_from": self.group_from_on(season.start_date)})
+        return out
 
     @property
     def description_paragraphs(self):
@@ -426,8 +463,8 @@ class ExperienceImage(TimeStampedModel):
 class PriceSeason(models.Model):
     """A different price for a period (high season, holidays, a special date).
 
-    Transfers: lines in the same format as the price table, only for the car sizes that change
-    ("4: 300 / 300" changes only the price for up to 4 people). Tours: a new price per person (or per unit).
+    Transfers: a grid with the price for each number of people (one way, each leg of a round trip, cars);
+    a number of people missing from the grid is quoted by hand. Tours: a new price per person (or per unit).
     The season wins on every date from start to end, both included; outside it the normal price applies.
     """
 
@@ -436,12 +473,12 @@ class PriceSeason(models.Model):
                                    related_name="seasons")
     start_date = models.DateField("de")
     end_date = models.DateField("até")
-    transfer_rates = models.TextField(
-        "tabela da temporada (transfers)", blank=True,
-        help_text="Só as linhas que mudam, no mesmo formato da tabela: pessoas: só ida / ida e volta por trecho. "
-                  "Ex.: 4: 300 / 300")
     price = models.DecimalField("preço da temporada (passeios)", max_digits=10, decimal_places=2, null=True,
                                 blank=True, help_text="Substitui o preço normal (por pessoa, veículo ou grupo).")
+    grid = models.JSONField(
+        "tabela da temporada (transfers)", default=dict, blank=True,
+        help_text="Preço por quantidade de pessoas: {\"4\": {\"ow\": \"300\", \"rt\": \"300\", \"cars\": 1}}. "
+                  "Quantidade fora da tabela = orçamento à mão.")
     active = models.BooleanField("ativa", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -457,24 +494,28 @@ class PriceSeason(models.Model):
         return self.active and day is not None and self.start_date <= day <= self.end_date
 
     @property
-    def rates(self):
-        from .transfer_pricing import parse_rates
-        try:
-            return parse_rates(self.transfer_rates)
-        except ValidationError:
-            return []
+    def has_grid(self):
+        return bool(self.grid)
+
+    def grid_row(self, people):
+        """(one_way, round_leg, cars) for this number of people, or None (quote by hand)."""
+        from decimal import Decimal
+        cell = (self.grid or {}).get(str(people))
+        if not cell or cell.get("ow") in (None, ""):
+            return None
+        ow = Decimal(str(cell["ow"]))
+        rt = Decimal(str(cell["rt"])) if cell.get("rt") not in (None, "") else ow
+        return ow, rt, 2 if str(cell.get("cars")) == "2" else 1
+
+    @property
+    def grid_max(self):
+        return max((int(k) for k in (self.grid or {}) if self.grid_row(int(k))), default=0)
 
     def clean(self):
-        from .transfer_pricing import parse_rates
         errors = {}
         if self.start_date and self.end_date and self.end_date < self.start_date:
             errors["end_date"] = "A data final não pode ser antes da inicial."
-        if self.transfer_rates.strip():
-            try:
-                parse_rates(self.transfer_rates)
-            except ValidationError as e:
-                errors["transfer_rates"] = e.messages
-        if not self.transfer_rates.strip() and self.price is None:
-            errors["price"] = "Informe a tabela (transfers) ou o preço da temporada (passeios)."
+        if not self.grid and self.price is None:
+            errors["price"] = "Preencha a tabela (transfers) ou o preço da temporada (passeios)."
         if errors:
             raise ValidationError(errors)

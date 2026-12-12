@@ -122,9 +122,20 @@ def _two_cars(rates, people, round_trip):
 def quote(experience, people, round_trip=False, day=None):
     """Price for this transfer, or None when it has no price table (price on request / old behaviour).
 
-    ``day`` is the travel date: a price season covering it changes the table."""
-    rates = experience.rates_on(day) if day else experience.rates
-    if not rates or not people or people < 1:
+    ``day`` is the travel date: a price season covering it uses its own grid (price per number of people)."""
+    if not people or people < 1:
+        return None
+    season = experience.grid_season_on(day) if day else None
+    if season is not None:
+        row = season.grid_row(people)
+        if row is None:
+            return Quote("group", people, round_trip)
+        ow, rt, cars = row
+        split = [people] if cars == 1 or people < 2 else [(people + 1) // 2, people // 2]
+        return Quote("car" if len(split) == 1 else "two_cars", people, round_trip, split,
+                     rt if round_trip else ow, 2 if round_trip else 1, ow)
+    rates = experience.rates
+    if not rates:
         return None
     group_from = experience.group_from
     if group_from and people >= group_from:
@@ -137,17 +148,19 @@ def quote(experience, people, round_trip=False, day=None):
 
 def quote_table(experience, day=None):
     """Every price the booking form can show, so the page updates instantly while the client types."""
-    rates = experience.rates_on(day) if day else experience.rates
-    if not rates:
+    season = experience.grid_season_on(day) if day else None
+    rates = experience.rates
+    if season is None and not rates:
         return None
-    limit = (experience.group_from or rates[-1].max_people + 1) - 1
+    group_from = experience.group_from_on(day) if day else experience.group_from
+    limit = (group_from or rates[-1].max_people + 1) - 1
     table = {}
     for people in range(1, limit + 1):
         one, rt = quote(experience, people, False, day), quote(experience, people, True, day)
         if one is None or one.is_group:
             continue
         table[people] = (one, rt)
-    return {"group_from": experience.group_from or (limit + 1), "rows": table}
+    return {"group_from": group_from or (limit + 1), "rows": table}
 
 
 def client_payload(experience, day=None, with_seasons=True):
@@ -176,11 +189,11 @@ def client_payload(experience, day=None, with_seasons=True):
     if with_seasons:
         seasons = []
         for season in experience.upcoming_seasons():
-            if season.transfer_rates.strip():
+            if season.has_grid:
                 sub = client_payload(experience, season.start_date, with_seasons=False)
                 if sub:
                     seasons.append({"from": season.start_date.isoformat(), "to": season.end_date.isoformat(),
-                                    "rows": sub["rows"]})
+                                    "group": sub["group"], "rows": sub["rows"]})
         if seasons:
             out["seasons"] = seasons
     return out

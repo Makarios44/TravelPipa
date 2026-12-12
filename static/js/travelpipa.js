@@ -97,7 +97,7 @@
     };
     var seasonal = function (quotes) {
       var season = quotes && inSeason(quotes.seasons);
-      return season ? { group: quotes.group, rows: season.rows } : quotes;
+      return season ? { group: season.group || quotes.group, rows: season.rows } : quotes;
     };
     var showQuote = function (quotes, people, round) {
       var t = quoteBox ? quoteBox.dataset : {};
