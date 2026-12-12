@@ -350,14 +350,21 @@ class Experience(TimeStampedModel):
                 joined.append(dict(row))
         return joined
 
-    def season_tables(self):
-        """Upcoming transfer seasons with their full table, for the public page."""
-        out = []
-        for season in self.upcoming_seasons():
-            if season.has_grid:
-                out.append({"season": season, "rows": self.price_rows_on(season.start_date),
-                            "group_from": self.group_from_on(season.start_date)})
-        return out
+    @property
+    def price_rows_now(self):
+        """The public table: the prices valid today (the season's, while one is running). Other dates
+        appear only in the booking form, when the client picks the date."""
+        from django.utils import timezone
+        return self.price_rows_on(timezone.localdate())
+
+    @property
+    def group_from_now(self):
+        from django.utils import timezone
+        return self.group_from_on(timezone.localdate())
+
+    @property
+    def round_trip_discount_now(self):
+        return any(r["round_leg"] < r["one_way"] for r in self.price_rows_now)
 
     @property
     def description_paragraphs(self):

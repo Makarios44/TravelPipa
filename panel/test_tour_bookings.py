@@ -989,10 +989,19 @@ class PriceSeasonTests(PanelTestCase):
             self.assertIn("280", season["rows"]["4"]["leg"])
             self.assertEqual(season["rows"]["7"]["cars"], [4, 3])
             self.assertEqual(data["group"], 7)
-            tables = exp.season_tables()
-            rows = [(r["from"], r["to"], r["cars"]) for r in tables[0]["rows"]]
+            rows = [(r["from"], r["to"], r["cars"]) for r in exp.price_rows_on(datetime.date(2027, 1, 5))]
             self.assertEqual(rows, [(1, 3, 1), (4, 5, 1), (6, 10, 2)])   # equal neighbours joined
-            self.assertEqual(tables[0]["group_from"], 11)
+            # The public table shows only today's prices: no season note, no future table.
+            today = [(r["from"], r["to"], str(r["one_way"])) for r in exp.price_rows_now]
+            self.assertEqual(today[0], (1, 3, "250.00"))
+            self.assertEqual(exp.group_from_now, 11)
+        with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(2026, 11, 20)):
+            exp = type(self.transfer).objects.get(pk=self.transfer.pk)
+            self.assertEqual(str(exp.price_rows_now[0]["one_way"]), "240.00")   # before the season: normal
+            from django.template.loader import render_to_string
+            html = render_to_string("includes/transfer_price_table.html", {"t": exp})
+            self.assertNotIn("emporada", html)
+            self.assertNotIn("High season", html)
 
     def test_panel_grid_crud_and_validation(self):
         page = self.client.get(reverse("panel:seasons"))
