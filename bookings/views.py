@@ -19,6 +19,7 @@ from core.i18n import current_suffix
 from core.middleware import AdSourceMiddleware
 from core.models import SiteSettings, Testimonial
 from core.templatetags.travelpipa import money
+from core.things_to_do import combine_with
 from tours.models import Experience
 
 from . import mercadopago, voucher as vouchers
@@ -80,6 +81,7 @@ def booking_thanks(request):
         "quoted_total": money(booking.quoted_total, booking.experience.currency if booking.experience else "BRL")
         if booking.quoted_total is not None else "",
         "whatsapp_url": whatsapp_link(site, message),
+        "combine": combine_with(booking.experience),
         **_deposit_context(booking),
     })
 

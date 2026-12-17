@@ -3059,3 +3059,235 @@ msgstr ""
 "De 6 a 10 personas recomendamos dos coches, que sale más barato que alquilar"
 " una van; el precio está en la tabla del traslado. A partir de 11 personas, "
 "envíanos el tamaño del grupo y preparamos un presupuesto."
+
+msgid "What to Do in Pipa: 2 and 3-Day Itinerary, Beaches and Tours"
+msgstr "Qué hacer en Pipa: itinerario de 2 y 3 días, playas y paseos"
+
+msgid ""
+"What to do in Praia da Pipa: a 2 or 3-day itinerary, the best beaches, the "
+"tide and the tours that fit each day, with online booking."
+msgstr ""
+"Qué hacer en Praia da Pipa: itinerario de 2 o 3 días, las mejores playas, la"
+" marea y los paseos que encajan en cada día, con reserva online."
+
+msgid "Pipa guide"
+msgstr "Guía de Pipa"
+
+msgid "What to do in Pipa"
+msgstr "Qué hacer en Pipa"
+
+msgid ""
+"Sea, cliffs, dolphins and a sunset over the lagoon. Here is how we would "
+"spend 2 or 3 days in Pipa, with the tours that fit each day."
+msgstr ""
+"Mar, acantilados, delfines y atardecer en la laguna. Así aprovecharíamos 2 o"
+" 3 días en Pipa, con los paseos que encajan en cada día."
+
+msgid "Beaches"
+msgstr "Playas"
+
+msgid "Tide"
+msgstr "Marea"
+
+msgid "Tours"
+msgstr "Paseos"
+
+msgid "Itinerary for 2 or 3 days"
+msgstr "Itinerario de 2 o 3 días"
+
+msgid ""
+"Only have 2 days? Do days 1 and 2. With a third day, add day 3. We adjust "
+"the order to the weather and the tide."
+msgstr ""
+"¿Solo tienes 2 días? Haz los días 1 y 2. Con un tercer día, suma el día 3. "
+"El orden lo ajustamos al clima y a la marea."
+
+msgid "Arriving at Natal airport?"
+msgstr "¿Llegas por el aeropuerto de Natal?"
+
+msgid ""
+"Our private transfer takes you to your pousada in Pipa, and the driver "
+"follows your flight."
+msgstr ""
+"Nuestro transfer privado te lleva hasta tu posada en Pipa, y el conductor "
+"sigue tu vuelo."
+
+msgid "See the transfer"
+msgstr "Ver el transfer"
+
+msgid "Beaches and viewpoints"
+msgstr "Playas y miradores"
+
+msgid "Plan around the tide"
+msgstr "Planifica según la marea"
+
+msgid "Tide table and weather for today"
+msgstr "Tabla de mareas y clima de hoy"
+
+msgid "Tours in Pipa"
+msgstr "Paseos en Pipa"
+
+msgid "Combine with"
+msgstr "Combínalo con"
+
+msgid "Already coming to Pipa? These tours fit well in your stay."
+msgstr "¿Ya vienes a Pipa? Estos paseos encajan bien en tu estadía."
+
+msgid "Got more days in Pipa? These tours go well with this one."
+msgstr "¿Te quedas más días en Pipa? Estos paseos combinan con este."
+
+msgid "See our 2 or 3-day itinerary"
+msgstr "Mira nuestro itinerario de 2 o 3 días"
+
+msgid ""
+"Make the most of your days in Pipa: these tours fit well in the same trip."
+msgstr ""
+"Aprovecha tus días en Pipa: estos paseos encajan bien en el mismo viaje."
+
+msgid "Things to do"
+msgstr "Qué hacer"
+
+msgid "Praia do Centro"
+msgstr "Praia do Centro"
+
+msgid ""
+"The heart of the village, with boats, kiosks and calm water at low tide. The"
+" speedboat tour leaves from here."
+msgstr ""
+"El corazón del pueblo, con barcos, chiringuitos y mar tranquilo con marea "
+"baja. De aquí sale el paseo en lancha."
+
+msgid "Baía dos Golfinhos"
+msgstr "Baía dos Golfinhos"
+
+msgid ""
+"A bay under tall cliffs where dolphins often swim close to the shore. On "
+"foot, the walk along the sand from Praia do Centro is only possible at low "
+"tide; by boat, at any time."
+msgstr ""
+"Una bahía bajo altos acantilados donde los delfines suelen nadar cerca de la"
+" orilla. A pie, la caminata por la arena desde Praia do Centro solo es "
+"posible con marea baja; en barco, a cualquier hora."
+
+msgid "Praia do Madeiro"
+msgstr "Praia do Madeiro"
+
+msgid ""
+"A wide beach with gentle waves, popular for surf lessons. You reach it by a "
+"long stairway from the road."
+msgstr ""
+"Playa amplia de olas suaves, muy buscada para clases de surf. Se llega por "
+"una larga escalera desde la carretera."
+
+msgid "Praia do Amor"
+msgstr "Praia do Amor"
+
+msgid ""
+"The heart-shaped bay seen from the Chapadão viewpoint. Good waves for "
+"surfing and a great view at the end of the day."
+msgstr ""
+"La bahía con forma de corazón vista desde el mirador del Chapadão. Buenas "
+"olas para surfear y una gran vista al final del día."
+
+msgid "Chapadão"
+msgstr "Chapadão"
+
+msgid ""
+"A cliff-top viewpoint over Praia do Amor and one of the classic photo spots "
+"in Pipa."
+msgstr ""
+"Mirador en lo alto del acantilado sobre Praia do Amor y uno de los lugares "
+"de fotos clásicos de Pipa."
+
+msgid "Lagoa de Guaraíras"
+msgstr "Laguna de Guaraíras"
+
+msgid ""
+"The lagoon in Tibau do Sul, known for its sunset. The gastronomic boat tour "
+"ends there after the sun goes down."
+msgstr ""
+"La laguna de Tibau do Sul, famosa por su atardecer. El paseo gastronómico en"
+" barco termina allí después de la puesta de sol."
+
+msgid "Day 1: sea and cliffs"
+msgstr "Día 1: mar y acantilados"
+
+msgid "Morning"
+msgstr "Mañana"
+
+msgid "Speedboat to the Baía dos Golfinhos"
+msgstr "Lancha hasta la Baía dos Golfinhos"
+
+msgid "One hour by sea along the cliffs, with a stop to swim in the bay."
+msgstr ""
+"Una hora por el mar junto a los acantilados, con parada para bañarse en la "
+"bahía."
+
+msgid "Afternoon"
+msgstr "Tarde"
+
+msgid "A swim or a surf lesson on the beach below the Chapadão."
+msgstr "Un baño de mar o una clase de surf en la playa al pie del Chapadão."
+
+msgid "Chapadão viewpoint"
+msgstr "Mirador del Chapadão"
+
+msgid "Arrive a little early: in Pipa the sun sets early all year round."
+msgstr "Llega un poco antes: en Pipa el sol se pone temprano todo el año."
+
+msgid "Day 2: the southern coast"
+msgstr "Día 2: la costa sur"
+
+msgid "All day"
+msgstr "Todo el día"
+
+msgid "Jeep 4x4 along the southern coast"
+msgstr "Jeep 4x4 por la costa sur"
+
+msgid ""
+"From 10am to 6pm: cliffs, natural pools, a river crossing, dunes and the "
+"sunset over the Guaraíras lagoon. Lunch is paid separately."
+msgstr ""
+"De 10 a 18 h: acantilados, piscinas naturales, cruce de río, dunas y "
+"atardecer en la laguna de Guaraíras. El almuerzo se paga aparte."
+
+msgid "Evening"
+msgstr "Noche"
+
+msgid "Dinner in the village"
+msgstr "Cena en el pueblo"
+
+msgid ""
+"The centre of Pipa comes alive at night, with restaurants for every taste."
+msgstr ""
+"El centro de Pipa cobra vida de noche, con restaurantes para todos los "
+"gustos."
+
+msgid "Day 3: quad bike and lagoon"
+msgstr "Día 3: cuatriciclo y laguna"
+
+msgid "Quad bike: cliffs, viewpoints and natural pools"
+msgstr "Cuatriciclo: acantilados, miradores y piscinas naturales"
+
+msgid ""
+"About 2 hours. The natural pools depend on the tide, so we set the time with"
+" the tide table."
+msgstr ""
+"Unas 2 horas. Las piscinas naturales dependen de la marea, por eso fijamos "
+"el horario con la tabla de mareas."
+
+msgid "Gastronomic route on the Guaraíras lagoon"
+msgstr "Ruta gastronómica en la laguna de Guaraíras"
+
+msgid "From noon until after the sunset, by boat on the lagoon."
+msgstr ""
+"Desde el mediodía hasta después del atardecer, en barco por la laguna."
+
+msgid "2 days in Pipa"
+msgstr "2 días en Pipa"
+
+msgid "3 days in Pipa"
+msgstr "3 días en Pipa"
+
+msgid "things-to-do-in-pipa/"
+msgstr "que-hacer-en-pipa/"

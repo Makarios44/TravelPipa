@@ -30,13 +30,13 @@ class StaticPagesSitemap(I18nSitemap):
 
     def items(self):
         return ["core:home", "tours:experience_list", "tours:transfers", "core:about", "core:contact",
-                "bookings:request", "core:tides_weather", "core:reviews", "core:faq", "core:privacy", "core:terms"]
+                "bookings:request", "core:things_to_do", "core:tides_weather", "core:reviews", "core:faq", "core:privacy", "core:terms"]
 
     def location(self, item):
         return reverse(item)
 
     def priority(self, item):
-        return {"core:home": 1.0, "tours:experience_list": 0.9, "tours:transfers": 0.8, "core:tides_weather": 0.7}.get(item, 0.5)
+        return {"core:home": 1.0, "tours:experience_list": 0.9, "tours:transfers": 0.8, "core:things_to_do": 0.8, "core:tides_weather": 0.7}.get(item, 0.5)
 
 
 class ExperienceSitemap(I18nSitemap):

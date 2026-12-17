@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load i18n travelpipa %}
+
+{% block title %}{% trans "What to Do in Pipa: 2 and 3-Day Itinerary, Beaches and Tours" %}{% endblock %}
+{% block meta_description %}{% trans "What to do in Praia da Pipa: a 2 or 3-day itinerary, the best beaches, the tide and the tours that fit each day, with online booking." %}{% endblock %}
+{% block schema %}{{ schema }}{% endblock %}
+
+{% block content %}
+{% with plan=itineraries|last %}
+<section class="page-hero pb-4">
+  <div class="container">
+    <nav aria-label="{% trans 'Breadcrumb' %}"><ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'core:home' %}">{% trans "Home" %}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% trans "Things to do in Pipa" %}</li>
+    </ol></nav>
+    <p class="eyebrow">{% trans "Pipa guide" %}</p>
+    <h1>{% trans "What to do in Pipa" %}</h1>
+    <p class="lead">{% trans "Sea, cliffs, dolphins and a sunset over the lagoon. Here is how we would spend 2 or 3 days in Pipa, with the tours that fit each day." %}</p>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <a class="btn btn-outline-ocean btn-sm" href="#itinerary">{% trans "Itinerary" %}</a>
+      <a class="btn btn-outline-ocean btn-sm" href="#beaches">{% trans "Beaches" %}</a>
+      <a class="btn btn-outline-ocean btn-sm" href="#tide">{% trans "Tide" %}</a>
+      <a class="btn btn-outline-ocean btn-sm" href="#tours">{% trans "Tours" %}</a>
+    </div>
+  </div>
+</section>
+
+<section class="pb-5" id="itinerary">
+  <div class="container">
+    <h2 class="h3 mb-2">{% trans "Itinerary for 2 or 3 days" %}</h2>
+    <p class="text-muted-tp mb-4">{% trans "Only have 2 days? Do days 1 and 2. With a third day, add day 3. We adjust the order to the weather and the tide." %}</p>
+    <div class="row g-4">
+      {% for day in plan.days %}
+        <div class="col-lg-4">
+          <div class="todo-day h-100">
+            <h3 class="h5 mb-3">{{ day.title }}</h3>
+            <ol class="todo-stops">
+              {% for stop in day.stops %}
+                <li>
+                  <span class="todo-when">{{ stop.when }}</span>
+                  <strong>{% if stop.tour %}<a href="{{ stop.tour.get_absolute_url }}">{{ stop.title }}</a>{% else %}{{ stop.title }}{% endif %}</strong>
+                  <p>{{ stop.text }}</p>
+                  {% if stop.tour %}
+                    <a class="btn btn-accent btn-sm" href="{% url 'bookings:request' %}?experience={{ stop.tour.slug }}">{% if stop.tour.price_now %}{% trans "Book Now" %}{% else %}{% trans "Request a quote" %}{% endif %}</a>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ol>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% if transfer %}
+      <div class="notice mt-4">
+        <i class="bi bi-airplane" aria-hidden="true"></i>
+        <div><strong>{% trans "Arriving at Natal airport?" %}</strong> {% trans "Our private transfer takes you to your pousada in Pipa, and the driver follows your flight." %} <a href="{{ transfer.get_absolute_url }}">{% trans "See the transfer" %}</a></div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section-tight bg-sand-2" id="beaches">
+  <div class="container">
+    <h2 class="h3 mb-4">{% trans "Beaches and viewpoints" %}</h2>
+    <div class="row g-4">
+      {% for name, text in beaches %}
+        <div class="col-md-6 col-lg-4">
+          <h3 class="h6 mb-1"><i class="bi bi-geo-alt text-teal" aria-hidden="true"></i> {{ name }}</h3>
+          <p class="mb-0">{{ text }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section-tight" id="tide">
+  <div class="container">
+    <div class="row g-4 align-items-start">
+      <div class="col-lg-6">
+        <h2 class="h3">{% trans "Plan around the tide" %}</h2>
+        <p>{% trans "In Pipa, the tide decides a lot: natural pools appear at low tide and some beaches are only reachable when the sea goes out. Check the conditions before planning your day." %}</p>
+        <a class="link-arrow" href="{% url 'core:tides_weather' %}">{% trans "Tide table and weather for today" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      {% if tide_tours %}
+        <div class="col-lg-6">
+          <h3 class="h5">{% trans "Experiences planned around the tide" %}</h3>
+          <ul class="tide-tours mt-3">
+            {% for exp in tide_tours %}<li><a href="{{ exp.get_absolute_url }}">{{ exp.title }}</a>{% if exp.duration %}<small>{{ exp.duration }}</small>{% endif %}</li>{% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if all_tours %}
+<section class="section-tight bg-sand-2" id="tours">
+  <div class="container">
+    <h2 class="h3 mb-4">{% trans "Tours in Pipa" %}</h2>
+    <div class="row g-4">
+      {% for exp in all_tours %}<div class="col-sm-6 col-lg-4">{% include "includes/experience_card.html" with exp=exp %}</div>{% endfor %}
+    </div>
+    <div class="text-center mt-4">
+      <a class="btn btn-accent" href="{% url 'bookings:request' %}">{% trans "Book Now" %}</a>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endwith %}
+{% endblock %}

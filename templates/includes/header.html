@@ -8,6 +8,7 @@
         <li class="nav-item"><a class="nav-link{% if ns == 'core' and url_name == 'home' %} active{% endif %}" href="{% url 'core:home' %}"{% if ns == 'core' and url_name == 'home' %} aria-current="page"{% endif %}>{% trans "Home" %}</a></li>
         <li class="nav-item"><a class="nav-link{% if url_name == 'experience_list' or url_name == 'experience_detail' %} active{% endif %}" href="{% url 'tours:experience_list' %}"{% if url_name == 'experience_list' %} aria-current="page"{% endif %}>{% trans "Experiences" %}</a></li>
         <li class="nav-item"><a class="nav-link{% if url_name == 'transfers' %} active{% endif %}" href="{% url 'tours:transfers' %}"{% if url_name == 'transfers' %} aria-current="page"{% endif %}>{% trans "Transfers" %}</a></li>
+        <li class="nav-item"><a class="nav-link{% if url_name == 'things_to_do' %} active{% endif %}" href="{% url 'core:things_to_do' %}"{% if url_name == 'things_to_do' %} aria-current="page"{% endif %}>{% trans "Things to do" %}</a></li>
         <li class="nav-item"><a class="nav-link{% if url_name == 'about' %} active{% endif %}" href="{% url 'core:about' %}"{% if url_name == 'about' %} aria-current="page"{% endif %}>{% trans "About" %}</a></li>
         <li class="nav-item"><a class="nav-link{% if url_name == 'contact' %} active{% endif %}" href="{% url 'core:contact' %}"{% if url_name == 'contact' %} aria-current="page"{% endif %}>{% trans "Contact" %}</a></li>
       </ul>
@@ -44,6 +45,7 @@
       <a class="nav-link{% if ns == 'core' and url_name == 'home' %} active{% endif %}" href="{% url 'core:home' %}">{% trans "Home" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       <a class="nav-link{% if url_name == 'experience_list' or url_name == 'experience_detail' %} active{% endif %}" href="{% url 'tours:experience_list' %}">{% trans "Experiences" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       <a class="nav-link{% if url_name == 'transfers' %} active{% endif %}" href="{% url 'tours:transfers' %}">{% trans "Transfers" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      <a class="nav-link{% if url_name == 'things_to_do' %} active{% endif %}" href="{% url 'core:things_to_do' %}">{% trans "Things to do" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       <a class="nav-link{% if url_name == 'about' %} active{% endif %}" href="{% url 'core:about' %}">{% trans "About" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       <a class="nav-link{% if url_name == 'contact' %} active{% endif %}" href="{% url 'core:contact' %}">{% trans "Contact" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
     </nav>

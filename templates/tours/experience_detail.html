@@ -173,12 +173,13 @@
   </div>
 </div>
 
-{% if related %}
+{% if combine %}
 <section class="section-tight bg-sand-2">
   <div class="container">
-    <h2 class="h3 mb-4">{% trans "You may also like" %}</h2>
+    <h2 class="h3 mb-2">{% trans "Combine with" %}</h2>
+    <p class="text-muted-tp combine-note mb-4">{% if experience.is_transfer %}{% trans "Already coming to Pipa? These tours fit well in your stay." %}{% else %}{% trans "Got more days in Pipa? These tours go well with this one." %}{% endif %} <a href="{% url 'core:things_to_do' %}">{% trans "See our 2 or 3-day itinerary" %}</a></p>
     <div class="row g-4">
-      {% for exp in related %}<div class="col-sm-6 col-lg-4">{% include "includes/experience_card.html" with exp=exp %}</div>{% endfor %}
+      {% for exp in combine %}<div class="col-sm-6 col-lg-4">{% include "includes/experience_card.html" with exp=exp %}</div>{% endfor %}
     </div>
   </div>
 </section>

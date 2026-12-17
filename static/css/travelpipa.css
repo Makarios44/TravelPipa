@@ -827,3 +827,11 @@ img { max-width: 100%; height: auto; }
 .proof-count { margin: -.25rem 0 0; color: var(--tp-muted); }
 .proof-facts { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--tp-line); }
 .proof-facts li { padding: .7rem 0; border-bottom: 1px solid var(--tp-line); font-size: 1rem; color: var(--tp-ocean); }
+
+/* ---------- Things to do in Pipa ---------- */
+.todo-day { background: #fff; border: 1px solid var(--tp-line); border-radius: var(--tp-radius); padding: 1.4rem; }
+.todo-stops { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.1rem; }
+.todo-stops li { border-left: 2px solid var(--tp-teal); padding-left: .9rem; }
+.todo-stops p { margin: .2rem 0 .5rem; font-size: .95rem; }
+.todo-when { display: block; font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--tp-teal); }
+.combine-note { max-width: 60ch; }

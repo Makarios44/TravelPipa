@@ -18,7 +18,8 @@ from .forms import ContactForm
 from .i18n import current_suffix
 from .google_reviews import fetch_google_reviews, write_review_url
 from .models import SiteSettings, Testimonial
-from .seo import agency_schema, json_ld
+from .seo import agency_schema, breadcrumb_schema, json_ld
+from .things_to_do import BEACHES, TRANSFER, resolve_itineraries
 
 
 def home(request):
@@ -136,6 +137,20 @@ def tides_weather(request):
     """Tides & weather page (server-rendered: good for SEO searches like 'tábua de marés Pipa')."""
     tide_tours = Experience.objects.published().filter(tide_dependent=True)
     return render(request, "core/tides_weather.html", {"conditions": get_conditions(), "tide_tours": tide_tours})
+
+
+def things_to_do(request):
+    """'What to do in Pipa': itineraries, beaches, tides and the tours that fit each day."""
+    itineraries, tours = resolve_itineraries()
+    breadcrumbs = [(_("Home"), reverse("core:home")), (_("Things to do in Pipa"), reverse("core:things_to_do"))]
+    return render(request, "core/things_to_do.html", {
+        "itineraries": itineraries,
+        "beaches": BEACHES,
+        "transfer": tours.get(TRANSFER),
+        "all_tours": Experience.objects.tours().order_by("-featured", "order"),
+        "tide_tours": [e for e in tours.values() if e.tide_dependent],
+        "schema": json_ld(breadcrumb_schema(request, breadcrumbs)),
+    })
 
 
 def conditions_widget(request):

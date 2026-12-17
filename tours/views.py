@@ -7,6 +7,7 @@ from bookings.mercadopago import configured as deposits_online, deposit_hint
 from core.context_processors import whatsapp_link
 from core.models import SiteSettings, Testimonial
 from core.seo import breadcrumb_schema, experience_schema, json_ld
+from core.things_to_do import combine_with
 
 from .models import Category, Experience
 
@@ -35,8 +36,7 @@ def experience_detail(request, slug):
         "title": experience.title,
         "url": request.build_absolute_uri(experience.get_absolute_url()),
     }
-    related = (Experience.objects.published().filter(category=experience.category)
-               .exclude(pk=experience.pk)[:3])
+    combine = combine_with(experience)
     testimonials = Testimonial.objects.published().filter(experience=experience).order_by("-review_date", "-created_at")[:3]
     list_url = reverse("tours:transfers") if experience.is_transfer else reverse("tours:experience_list")
     list_name = _("Transfers") if experience.is_transfer else _("Experiences")
@@ -47,7 +47,7 @@ def experience_detail(request, slug):
         schemas.insert(0, experience_schema(request, experience, site))
     return render(request, "tours/experience_detail.html", {
         "experience": experience,
-        "related": related,
+        "combine": combine,
         "testimonials": testimonials,
         "breadcrumbs": breadcrumbs,
         "whatsapp_url": whatsapp_link(site, message),
