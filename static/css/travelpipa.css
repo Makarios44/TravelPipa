@@ -835,3 +835,4 @@ img { max-width: 100%; height: auto; }
 .todo-stops p { margin: .2rem 0 .5rem; font-size: .95rem; }
 .todo-when { display: block; font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--tp-teal); }
 .combine-note { max-width: 60ch; }
+.todo-tips { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .9rem 2rem; }

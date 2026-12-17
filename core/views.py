@@ -19,7 +19,7 @@ from .i18n import current_suffix
 from .google_reviews import fetch_google_reviews, write_review_url
 from .models import SiteSettings, Testimonial
 from .seo import agency_schema, breadcrumb_schema, json_ld
-from .things_to_do import BEACHES, TRANSFER, resolve_itineraries
+from .things_to_do import BEACHES, GETTING_THERE, MORE_PLACES, SEASONS, TIPS, TRANSFER, resolve_itineraries
 
 
 def home(request):
@@ -146,6 +146,10 @@ def things_to_do(request):
     return render(request, "core/things_to_do.html", {
         "itineraries": itineraries,
         "beaches": BEACHES,
+        "more_places": MORE_PLACES,
+        "getting_there": GETTING_THERE,
+        "seasons": SEASONS,
+        "tips": TIPS,
         "transfer": tours.get(TRANSFER),
         "all_tours": Experience.objects.tours().order_by("-featured", "order"),
         "tide_tours": [e for e in tours.values() if e.tide_dependent],

@@ -19,7 +19,9 @@
     <div class="d-flex flex-wrap gap-2 mt-3">
       <a class="btn btn-outline-ocean btn-sm" href="#itinerary">{% trans "Itinerary" %}</a>
       <a class="btn btn-outline-ocean btn-sm" href="#beaches">{% trans "Beaches" %}</a>
-      <a class="btn btn-outline-ocean btn-sm" href="#tide">{% trans "Tide" %}</a>
+      <a class="btn btn-outline-ocean btn-sm" href="#getting-there">{% trans "Getting there" %}</a>
+      <a class="btn btn-outline-ocean btn-sm" href="#when">{% trans "When to go" %}</a>
+      <a class="btn btn-outline-ocean btn-sm" href="#tips">{% trans "Tips" %}</a>
       <a class="btn btn-outline-ocean btn-sm" href="#tours">{% trans "Tours" %}</a>
     </div>
   </div>
@@ -61,12 +63,52 @@
 
 <section class="section-tight bg-sand-2" id="beaches">
   <div class="container">
-    <h2 class="h3 mb-4">{% trans "Beaches and viewpoints" %}</h2>
+    <h2 class="h3 mb-4">{% trans "Beaches, viewpoints and more places" %}</h2>
     <div class="row g-4">
       {% for name, text in beaches %}
         <div class="col-md-6 col-lg-4">
           <h3 class="h6 mb-1"><i class="bi bi-geo-alt text-teal" aria-hidden="true"></i> {{ name }}</h3>
           <p class="mb-0">{{ text }}</p>
+        </div>
+      {% endfor %}
+      {% for name, text in more_places %}
+        <div class="col-md-6 col-lg-4">
+          <h3 class="h6 mb-1"><i class="bi bi-compass text-teal" aria-hidden="true"></i> {{ name }}</h3>
+          <p class="mb-0">{{ text }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+
+<section class="section-tight" id="getting-there">
+  <div class="container">
+    <h2 class="h3 mb-4">{% trans "How to get to Pipa" %}</h2>
+    <div class="row g-4">
+      {% for icon, title, text in getting_there %}
+        <div class="col-md-6 col-lg-3">
+          <div class="todo-day h-100">
+            <i class="bi bi-{{ icon }} cond-icon-sm text-teal" aria-hidden="true"></i>
+            <h3 class="h6 mt-2 mb-1">{{ title }}</h3>
+            <p class="mb-0 small">{{ text }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% if transfer %}<p class="mt-3 mb-0"><a class="link-arrow" href="{{ transfer.get_absolute_url }}">{% trans "See transfer prices for your date" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a></p>{% endif %}
+  </div>
+</section>
+
+<section class="section-tight bg-sand-2" id="when">
+  <div class="container">
+    <h2 class="h3 mb-4">{% trans "When to go to Pipa" %}</h2>
+    <div class="row g-4">
+      {% for months, title, text in seasons %}
+        <div class="col-md-6 col-lg-3">
+          <span class="todo-when">{{ months }}</span>
+          <h3 class="h6 mt-1 mb-1">{{ title }}</h3>
+          <p class="mb-0 small">{{ text }}</p>
         </div>
       {% endfor %}
     </div>
@@ -93,8 +135,18 @@
   </div>
 </section>
 
+
+<section class="section-tight bg-sand-2" id="tips">
+  <div class="container">
+    <h2 class="h3 mb-4">{% trans "Practical tips" %}</h2>
+    <ul class="check-list todo-tips">
+      {% for icon, text in tips %}<li><i class="bi bi-{{ icon }}" aria-hidden="true"></i><span>{{ text }}</span></li>{% endfor %}
+    </ul>
+  </div>
+</section>
+
 {% if all_tours %}
-<section class="section-tight bg-sand-2" id="tours">
+<section class="section-tight" id="tours">
   <div class="container">
     <h2 class="h3 mb-4">{% trans "Tours in Pipa" %}</h2>
     <div class="row g-4">

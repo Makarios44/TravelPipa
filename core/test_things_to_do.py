@@ -43,6 +43,12 @@ class ThingsToDoTests(TestCase):
         self.assertContains(pt, "Roteiro de 2 ou 3 dias")
         self.assertContains(pt, "Baía dos Golfinhos")
         self.assertNotContains(pt, "desconto")
+        for text in ("Como chegar a Pipa", "Cerca de 100 km", "Quando ir a Pipa", "Época de chuvas",
+                     "Dicas práticas", "Santuário Ecológico de Pipa", "Praia das Minas", "taxa ambiental"):
+            self.assertContains(pt, text)
+        es = self.client.get("/es/que-hacer-en-pipa/")
+        self.assertContains(es, "Cómo llegar a Pipa")
+        self.assertContains(es, "Consejos prácticos")
 
     def test_linked_from_menu_footer_and_sitemap(self):
         home = self.client.get("/pt-br/")

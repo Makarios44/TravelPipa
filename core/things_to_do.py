@@ -22,6 +22,39 @@ BEACHES = [
     (_("Lagoa de Guaraíras"), _("The lagoon in Tibau do Sul, known for its sunset. The gastronomic boat tour ends there after the sun goes down.")),
 ]
 
+MORE_PLACES = [
+    (_("Santuário Ecológico de Pipa"), _("A private Atlantic Forest reserve on top of the cliffs, with 16 self-guided trails, viewpoints over the Baía dos Golfinhos and a stairway down to Praia do Madeiro. Entry is paid at the gate; go in the morning, when it is cooler.")),
+    (_("Praia das Minas"), _("A quiet beach south of Praia do Amor, below the tall cliffs of the Chapadão. It is a sea turtle nesting area, monitored by the Projeto Tamar.")),
+    (_("Tibau do Sul"), _("The town next to Pipa, on the edge of the Guaraíras lagoon. Calmer than the village and the classic place to watch the sunset.")),
+    (_("Nightlife in the village"), _("In the evening the main street of Pipa fills with restaurants, bars and live music. On weekends and holidays it gets busy until late.")),
+]
+
+# (icon, title, text)
+GETTING_THERE = [
+    ("airplane", _("From Natal airport"), _("About 100 km, around 1h45 by car. The last 25 km, from Goianinha to Pipa, are on a slower road.")),
+    ("buildings", _("From Natal city and Ponta Negra"), _("About 80 km, a little over 1h30 by car.")),
+    ("car-front", _("Private transfer"), _("The simplest way: the car waits for you at the airport or hotel and goes straight to your pousada.")),
+    ("bus-front", _("Bus or rental car"), _("Intercity buses leave from the Natal bus station for the centre of Pipa. With a rental car, the village streets are narrow and parking is scarce in high season.")),
+]
+
+# (months, title, text)
+SEASONS = [
+    (_("September to February"), _("Dry season"), _("Sunny days and little rain. October to December are the driest months, and December to February is the high season.")),
+    (_("April to July"), _("Rainy season"), _("The rainiest months, especially April to June. Showers usually come and go, prices are lower and the village is quieter.")),
+    (_("Holidays and weekends"), _("Busier"), _("School holidays in January and July, long weekends and Carnival fill up Pipa. Book transfers and tours in advance.")),
+    (_("From December"), _("Turtle season"), _("The Projeto Tamar opens the sea turtle nesting season in December. At night, keep lights off the sand and do not touch nests or hatchlings.")),
+]
+
+# (icon, text)
+TIPS = [
+    ("water", _("Check the tide before going to the Baía dos Golfinhos on foot or to the natural pools: they depend on low tide.")),
+    ("exclamation-triangle", _("Do not sit or stay right below the cliffs: pieces of them can fall.")),
+    ("heart", _("Watch the dolphins from a distance: do not touch, chase or feed them.")),
+    ("cash-coin", _("Pix and cards are accepted almost everywhere, but carry some cash for kiosks and small purchases.")),
+    ("receipt", _("Some tours have a municipal environmental fee of R$ 10 per person, paid on the spot (speedboat, jeep and quad bike).")),
+    ("sun", _("The sun is strong all year: sunscreen, a hat and water. For the trails, wear closed shoes.")),
+]
+
 # (time of day, title, text, tour slug or None)
 DAY_SEA = (_("Day 1: sea and cliffs"), [
     (_("Morning"), _("Speedboat to the Baía dos Golfinhos"), _("One hour by sea along the cliffs, with a stop to swim in the bay."), SPEEDBOAT),

@@ -3276,3 +3276,196 @@ msgstr "3 dias em Pipa"
 
 msgid "things-to-do-in-pipa/"
 msgstr "o-que-fazer-em-pipa/"
+
+msgid "Getting there"
+msgstr "Como chegar"
+
+msgid "When to go"
+msgstr "Quando ir"
+
+msgid "Tips"
+msgstr "Dicas"
+
+msgid "Beaches, viewpoints and more places"
+msgstr "Praias, mirantes e outros lugares"
+
+msgid "How to get to Pipa"
+msgstr "Como chegar a Pipa"
+
+msgid "See transfer prices for your date"
+msgstr "Veja o preço do transfer para a sua data"
+
+msgid "When to go to Pipa"
+msgstr "Quando ir a Pipa"
+
+msgid "Practical tips"
+msgstr "Dicas práticas"
+
+msgid "Santuário Ecológico de Pipa"
+msgstr "Santuário Ecológico de Pipa"
+
+msgid ""
+"A private Atlantic Forest reserve on top of the cliffs, with 16 self-guided "
+"trails, viewpoints over the Baía dos Golfinhos and a stairway down to Praia "
+"do Madeiro. Entry is paid at the gate; go in the morning, when it is cooler."
+msgstr ""
+"Reserva particular de Mata Atlântica no alto das falésias, com 16 trilhas "
+"autoguiadas, mirantes sobre a Baía dos Golfinhos e uma escadaria até a Praia"
+" do Madeiro. A entrada é paga na portaria; vá de manhã, quando está mais "
+"fresco."
+
+msgid "Praia das Minas"
+msgstr "Praia das Minas"
+
+msgid ""
+"A quiet beach south of Praia do Amor, below the tall cliffs of the Chapadão."
+" It is a sea turtle nesting area, monitored by the Projeto Tamar."
+msgstr ""
+"Praia tranquila ao sul da Praia do Amor, abaixo das falésias altas do "
+"Chapadão. É área de desova de tartarugas marinhas, monitorada pelo Projeto "
+"Tamar."
+
+msgid "Tibau do Sul"
+msgstr "Tibau do Sul"
+
+msgid ""
+"The town next to Pipa, on the edge of the Guaraíras lagoon. Calmer than the "
+"village and the classic place to watch the sunset."
+msgstr ""
+"A cidade vizinha a Pipa, à beira da Lagoa de Guaraíras. Mais calma que a "
+"vila e o lugar clássico para ver o pôr do sol."
+
+msgid "Nightlife in the village"
+msgstr "Noite na vila"
+
+msgid ""
+"In the evening the main street of Pipa fills with restaurants, bars and live"
+" music. On weekends and holidays it gets busy until late."
+msgstr ""
+"À noite, a rua principal de Pipa se enche de restaurantes, bares e música ao"
+" vivo. Nos fins de semana e feriados, o movimento vai até tarde."
+
+msgid "From Natal airport"
+msgstr "Do aeroporto de Natal"
+
+msgid ""
+"About 100 km, around 1h45 by car. The last 25 km, from Goianinha to Pipa, "
+"are on a slower road."
+msgstr ""
+"Cerca de 100 km, umas 1h45 de carro. Os últimos 25 km, de Goianinha a Pipa, "
+"são por uma estrada mais lenta."
+
+msgid "From Natal city and Ponta Negra"
+msgstr "De Natal e Ponta Negra"
+
+msgid "About 80 km, a little over 1h30 by car."
+msgstr "Cerca de 80 km, pouco mais de 1h30 de carro."
+
+msgid "Private transfer"
+msgstr "Transfer privativo"
+
+msgid ""
+"The simplest way: the car waits for you at the airport or hotel and goes "
+"straight to your pousada."
+msgstr ""
+"O jeito mais simples: o carro espera você no aeroporto ou no hotel e vai "
+"direto para a sua pousada."
+
+msgid "Bus or rental car"
+msgstr "Ônibus ou carro alugado"
+
+msgid ""
+"Intercity buses leave from the Natal bus station for the centre of Pipa. "
+"With a rental car, the village streets are narrow and parking is scarce in "
+"high season."
+msgstr ""
+"Há ônibus intermunicipais da rodoviária de Natal até o centro de Pipa. De "
+"carro alugado, as ruas da vila são estreitas e é difícil estacionar na alta "
+"temporada."
+
+msgid "September to February"
+msgstr "Setembro a fevereiro"
+
+msgid "Dry season"
+msgstr "Época seca"
+
+msgid ""
+"Sunny days and little rain. October to December are the driest months, and "
+"December to February is the high season."
+msgstr ""
+"Dias de sol e pouca chuva. Outubro a dezembro são os meses mais secos, e "
+"dezembro a fevereiro é a alta temporada."
+
+msgid "April to July"
+msgstr "Abril a julho"
+
+msgid "Rainy season"
+msgstr "Época de chuvas"
+
+msgid ""
+"The rainiest months, especially April to June. Showers usually come and go, "
+"prices are lower and the village is quieter."
+msgstr ""
+"Os meses mais chuvosos, sobretudo abril a junho. As chuvas costumam ir e "
+"vir, os preços ficam mais baixos e a vila, mais tranquila."
+
+msgid "Holidays and weekends"
+msgstr "Férias e fins de semana"
+
+msgid "Busier"
+msgstr "Mais movimento"
+
+msgid ""
+"School holidays in January and July, long weekends and Carnival fill up "
+"Pipa. Book transfers and tours in advance."
+msgstr ""
+"Férias escolares de janeiro e julho, feriadões e Carnaval lotam Pipa. "
+"Reserve transfer e passeios com antecedência."
+
+msgid "From December"
+msgstr "A partir de dezembro"
+
+msgid "Turtle season"
+msgstr "Temporada das tartarugas"
+
+msgid ""
+"The Projeto Tamar opens the sea turtle nesting season in December. At night,"
+" keep lights off the sand and do not touch nests or hatchlings."
+msgstr ""
+"O Projeto Tamar abre a temporada de desova das tartarugas marinhas em "
+"dezembro. À noite, evite luzes na areia e não toque em ninhos nem filhotes."
+
+msgid ""
+"Check the tide before going to the Baía dos Golfinhos on foot or to the "
+"natural pools: they depend on low tide."
+msgstr ""
+"Confira a maré antes de ir a pé à Baía dos Golfinhos ou às piscinas "
+"naturais: elas dependem da maré baixa."
+
+msgid "Do not sit or stay right below the cliffs: pieces of them can fall."
+msgstr "Não fique sentado logo abaixo das falésias: pedaços podem cair."
+
+msgid "Watch the dolphins from a distance: do not touch, chase or feed them."
+msgstr ""
+"Observe os golfinhos de longe: não toque, não persiga e não dê comida."
+
+msgid ""
+"Pix and cards are accepted almost everywhere, but carry some cash for kiosks"
+" and small purchases."
+msgstr ""
+"Pix e cartão são aceitos em quase todo lugar, mas leve um pouco de dinheiro "
+"para barracas e compras pequenas."
+
+msgid ""
+"Some tours have a municipal environmental fee of R$ 10 per person, paid on "
+"the spot (speedboat, jeep and quad bike)."
+msgstr ""
+"Alguns passeios têm taxa ambiental da prefeitura de R$ 10 por pessoa, paga "
+"no local (lancha, jeep e quadriciclo)."
+
+msgid ""
+"The sun is strong all year: sunscreen, a hat and water. For the trails, wear"
+" closed shoes."
+msgstr ""
+"O sol é forte o ano todo: protetor, chapéu e água. Nas trilhas, use calçado "
+"fechado."

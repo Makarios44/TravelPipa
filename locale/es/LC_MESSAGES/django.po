@@ -3291,3 +3291,196 @@ msgstr "3 días en Pipa"
 
 msgid "things-to-do-in-pipa/"
 msgstr "que-hacer-en-pipa/"
+
+msgid "Getting there"
+msgstr "Cómo llegar"
+
+msgid "When to go"
+msgstr "Cuándo ir"
+
+msgid "Tips"
+msgstr "Consejos"
+
+msgid "Beaches, viewpoints and more places"
+msgstr "Playas, miradores y otros lugares"
+
+msgid "How to get to Pipa"
+msgstr "Cómo llegar a Pipa"
+
+msgid "See transfer prices for your date"
+msgstr "Mira el precio del transfer para tu fecha"
+
+msgid "When to go to Pipa"
+msgstr "Cuándo ir a Pipa"
+
+msgid "Practical tips"
+msgstr "Consejos prácticos"
+
+msgid "Santuário Ecológico de Pipa"
+msgstr "Santuário Ecológico de Pipa"
+
+msgid ""
+"A private Atlantic Forest reserve on top of the cliffs, with 16 self-guided "
+"trails, viewpoints over the Baía dos Golfinhos and a stairway down to Praia "
+"do Madeiro. Entry is paid at the gate; go in the morning, when it is cooler."
+msgstr ""
+"Reserva privada de Mata Atlántica en lo alto de los acantilados, con 16 "
+"senderos autoguiados, miradores sobre la Baía dos Golfinhos y una escalera "
+"hasta Praia do Madeiro. La entrada se paga en la puerta; ve por la mañana, "
+"cuando hace más fresco."
+
+msgid "Praia das Minas"
+msgstr "Praia das Minas"
+
+msgid ""
+"A quiet beach south of Praia do Amor, below the tall cliffs of the Chapadão."
+" It is a sea turtle nesting area, monitored by the Projeto Tamar."
+msgstr ""
+"Playa tranquila al sur de Praia do Amor, bajo los altos acantilados del "
+"Chapadão. Es zona de desove de tortugas marinas, monitoreada por el Projeto "
+"Tamar."
+
+msgid "Tibau do Sul"
+msgstr "Tibau do Sul"
+
+msgid ""
+"The town next to Pipa, on the edge of the Guaraíras lagoon. Calmer than the "
+"village and the classic place to watch the sunset."
+msgstr ""
+"El pueblo vecino de Pipa, a orillas de la laguna de Guaraíras. Más tranquilo"
+" que la villa y el lugar clásico para ver el atardecer."
+
+msgid "Nightlife in the village"
+msgstr "Vida nocturna en la villa"
+
+msgid ""
+"In the evening the main street of Pipa fills with restaurants, bars and live"
+" music. On weekends and holidays it gets busy until late."
+msgstr ""
+"Por la noche, la calle principal de Pipa se llena de restaurantes, bares y "
+"música en vivo. Los fines de semana y feriados hay movimiento hasta tarde."
+
+msgid "From Natal airport"
+msgstr "Desde el aeropuerto de Natal"
+
+msgid ""
+"About 100 km, around 1h45 by car. The last 25 km, from Goianinha to Pipa, "
+"are on a slower road."
+msgstr ""
+"Unos 100 km, cerca de 1 h 45 en auto. Los últimos 25 km, de Goianinha a "
+"Pipa, son por una carretera más lenta."
+
+msgid "From Natal city and Ponta Negra"
+msgstr "Desde Natal y Ponta Negra"
+
+msgid "About 80 km, a little over 1h30 by car."
+msgstr "Unos 80 km, poco más de 1 h 30 en auto."
+
+msgid "Private transfer"
+msgstr "Transfer privado"
+
+msgid ""
+"The simplest way: the car waits for you at the airport or hotel and goes "
+"straight to your pousada."
+msgstr ""
+"La forma más simple: el auto te espera en el aeropuerto o en el hotel y va "
+"directo a tu posada."
+
+msgid "Bus or rental car"
+msgstr "Bus o auto alquilado"
+
+msgid ""
+"Intercity buses leave from the Natal bus station for the centre of Pipa. "
+"With a rental car, the village streets are narrow and parking is scarce in "
+"high season."
+msgstr ""
+"Hay buses intermunicipales desde la terminal de Natal hasta el centro de "
+"Pipa. En auto alquilado, las calles de la villa son estrechas y cuesta "
+"estacionar en temporada alta."
+
+msgid "September to February"
+msgstr "Septiembre a febrero"
+
+msgid "Dry season"
+msgstr "Temporada seca"
+
+msgid ""
+"Sunny days and little rain. October to December are the driest months, and "
+"December to February is the high season."
+msgstr ""
+"Días de sol y poca lluvia. Octubre a diciembre son los meses más secos, y "
+"diciembre a febrero es la temporada alta."
+
+msgid "April to July"
+msgstr "Abril a julio"
+
+msgid "Rainy season"
+msgstr "Temporada de lluvias"
+
+msgid ""
+"The rainiest months, especially April to June. Showers usually come and go, "
+"prices are lower and the village is quieter."
+msgstr ""
+"Los meses más lluviosos, sobre todo abril a junio. Las lluvias suelen ir y "
+"venir, los precios bajan y la villa está más tranquila."
+
+msgid "Holidays and weekends"
+msgstr "Vacaciones y fines de semana"
+
+msgid "Busier"
+msgstr "Más movimiento"
+
+msgid ""
+"School holidays in January and July, long weekends and Carnival fill up "
+"Pipa. Book transfers and tours in advance."
+msgstr ""
+"Las vacaciones escolares de enero y julio, los fines de semana largos y el "
+"Carnaval llenan Pipa. Reserva transfers y paseos con anticipación."
+
+msgid "From December"
+msgstr "Desde diciembre"
+
+msgid "Turtle season"
+msgstr "Temporada de tortugas"
+
+msgid ""
+"The Projeto Tamar opens the sea turtle nesting season in December. At night,"
+" keep lights off the sand and do not touch nests or hatchlings."
+msgstr ""
+"El Projeto Tamar abre la temporada de desove de las tortugas marinas en "
+"diciembre. De noche, evita luces en la arena y no toques nidos ni crías."
+
+msgid ""
+"Check the tide before going to the Baía dos Golfinhos on foot or to the "
+"natural pools: they depend on low tide."
+msgstr ""
+"Revisa la marea antes de ir a pie a la Baía dos Golfinhos o a las piscinas "
+"naturales: dependen de la marea baja."
+
+msgid "Do not sit or stay right below the cliffs: pieces of them can fall."
+msgstr "No te quedes justo debajo de los acantilados: pueden caer pedazos."
+
+msgid "Watch the dolphins from a distance: do not touch, chase or feed them."
+msgstr ""
+"Observa los delfines a distancia: no los toques, persigas ni alimentes."
+
+msgid ""
+"Pix and cards are accepted almost everywhere, but carry some cash for kiosks"
+" and small purchases."
+msgstr ""
+"Pix y tarjetas se aceptan casi en todas partes, pero lleva algo de efectivo "
+"para chiringuitos y compras pequeñas."
+
+msgid ""
+"Some tours have a municipal environmental fee of R$ 10 per person, paid on "
+"the spot (speedboat, jeep and quad bike)."
+msgstr ""
+"Algunos paseos tienen una tasa ambiental municipal de R$ 10 por persona, "
+"pagada en el lugar (lancha, jeep y cuatriciclo)."
+
+msgid ""
+"The sun is strong all year: sunscreen, a hat and water. For the trails, wear"
+" closed shoes."
+msgstr ""
+"El sol es fuerte todo el año: protector, sombrero y agua. En los senderos, "
+"usa calzado cerrado."
