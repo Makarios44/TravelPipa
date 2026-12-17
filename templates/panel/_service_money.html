@@ -39,6 +39,18 @@
         <div><dt>Sinal já recebido</dt><dd>− R$ {{ s.deposit_paid|floatformat:"2g" }}</dd></div>
         {% if s.links_paid %}<div><dt>Pago pelo link</dt><dd>− R$ {{ s.links_paid|floatformat:"2g" }}</dd></div>{% endif %}
         <div class="due"><dt>{{ s.staff_word|capfirst }} cobra do cliente no dia</dt><dd>R$ {{ s.amount_due|floatformat:"2g" }}</dd></div>
+        {% if s.has_movements %}{% with L=s.ledger %}
+          <div class="mt-2"><dt>Cliente já pagou</dt><dd>R$ {{ L.client_paid|floatformat:"2g" }}</dd></div>
+          <div class="due"><dt>{% if L.client_left < 0 %}Cliente pagou a mais{% else %}Falta o cliente pagar{% endif %}</dt><dd>R$ {{ L.client_left|floatformat:"2g"|cut:"-" }}</dd></div>
+          {% if L.partner_left is not None %}
+          <div class="mt-2"><dt>{{ s.staff_word|capfirst }} já recebeu</dt><dd>R$ {{ L.partner_got|floatformat:"2g" }} de R$ {{ s.partner_amount|floatformat:"2g" }}</dd></div>
+          <div class="due"><dt>{% if L.partner_left < 0 %}{{ s.staff_word|capfirst }} recebeu a mais{% else %}Falta o {{ s.staff_word }} receber{% endif %}</dt><dd>R$ {{ L.partner_left|floatformat:"2g"|cut:"-" }}</dd></div>
+          {% endif %}
+          {% if L.commission_left is not None %}
+          <div class="mt-2"><dt>Sua comissão no caixa</dt><dd>R$ {{ L.cash|floatformat:"2g" }} de R$ {{ s.commission|floatformat:"2g" }}</dd></div>
+          <div class="due"><dt>{% if L.commission_left < 0 %}Você está com a mais (repassar ao {{ s.staff_word }}){% else %}Falta entrar de comissão{% endif %}</dt><dd>R$ {{ L.commission_left|floatformat:"2g"|cut:"-" }}</dd></div>
+          {% endif %}
+        {% endwith %}{% else %}
         {% if s.commission is not None %}
           <div class="mt-2"><dt>Sua comissão</dt><dd>R$ {{ s.commission|floatformat:"2g" }}</dd></div>
           <div><dt>Já ficou com você ({% if s.links_paid %}sinal + links{% else %}sinal{% endif %})</dt><dd>R$ {{ s.client_paid|floatformat:"2g" }}</dd></div>
@@ -50,7 +62,33 @@
             <div class="due"><dt>Falta receber do {{ s.staff_word }}</dt><dd>R$ {{ s.commission_to_complete|floatformat:"2g" }}</dd></div>
           {% endif %}
         {% endif %}
+        {% endif %}
       </dl>
+    <div class="move-box mb-3">
+      <span class="small fw-semibold"><i class="bi bi-arrow-left-right"></i> Pagamentos por trecho</span>
+      <p class="small muted mb-2">Use quando o cliente paga em partes (ex.: sinal, depois na ida e na volta) ou quando o dinheiro passa por você antes de ir para o {{ s.staff_word }}.</p>
+      {% for m in s.movements.all %}
+        <div class="move-row">
+          <span class="move-date small">{{ m.date|date:"d/m" }}</span>
+          <span class="small move-kind">{{ m.get_kind_display }}{% if m.note %} · {{ m.note }}{% endif %}</span>
+          <span class="move-amt{% if m.to_agency is not None and m.to_agency < 0 %} out{% endif %}">R$ {{ m.amount|floatformat:"2g" }}</span>
+          <form method="post" action="{% url 'panel:movement_delete' m.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="back" value="{{ booking.pk }}"><button class="btn btn-sm btn-link text-danger p-0" type="submit" aria-label="Apagar">Apagar</button></form>
+        </div>
+      {% endfor %}
+      <form method="post" action="{% url 'panel:movement_add' s.pk %}" class="move-form">{% csrf_token %}
+        <input type="hidden" name="back" value="{{ booking.pk }}">
+        <select class="form-select form-select-sm" name="kind" aria-label="Tipo de movimentação">
+          <option value="client_agency">Cliente pagou a você</option>
+          <option value="client_partner">Cliente pagou ao {{ s.staff_word }}</option>
+          <option value="agency_partner">Você repassou ao {{ s.staff_word }}</option>
+          <option value="partner_agency">{{ s.staff_word|capfirst }} repassou a você</option>
+        </select>
+        <div class="input-group input-group-sm move-amount"><span class="input-group-text">R$</span><input class="form-control" name="amount" inputmode="decimal" placeholder="Valor" required></div>
+        <input class="form-control form-control-sm move-note" name="note" maxlength="120" placeholder="Referente a (ex.: ida)">
+        <input class="form-control form-control-sm move-day" type="date" name="date" value="{% now 'Y-m-d' %}" aria-label="Data">
+        <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Registrar</button>
+      </form>
+    </div>
       {% if s.commission_received_at %}
         <form method="post" action="{% url 'panel:booking_finance' s.pk %}" class="d-flex align-items-center gap-2 flex-wrap">{% csrf_token %}
           <input type="hidden" name="action" value="undo"><input type="hidden" name="next" value="{{ request.path }}#svc-{{ s.pk }}">
@@ -64,7 +102,7 @@
           <label class="form-label small fw-semibold mb-1" for="earn-{{ s.pk }}">Fechar: quanto você recebeu de comissão no total?</label>
           <div class="input-group input-group-sm">
             <span class="input-group-text">R$</span>
-            <input class="form-control" id="earn-{{ s.pk }}" name="earned" inputmode="decimal" placeholder="Ex.: 50" value="{% if s.commission is not None %}{{ s.commission|floatformat:'2' }}{% endif %}">
+            <input class="form-control" id="earn-{{ s.pk }}" name="earned" inputmode="decimal" placeholder="Ex.: 50" value="{% if s.has_movements and s.amount_due == 0 %}{{ s.agency_cash|floatformat:'2' }}{% elif s.commission is not None %}{{ s.commission|floatformat:'2' }}{% endif %}">
             <button class="btn btn-success" type="submit"><i class="bi bi-check2"></i> Fechar este {{ s.service_label|lower }}</button>
           </div>
           <div class="form-text close-hint">Conte o sinal junto. O sistema calcula sozinho quanto ficou com o {{ s.staff_word }}. Os outros serviços continuam pendentes.</div>

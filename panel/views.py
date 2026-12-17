@@ -22,6 +22,7 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonRespo
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
@@ -807,6 +808,46 @@ def _money_input(value, allow_negative=False):
     if amount < 0 and not allow_negative:
         raise ValueError
     return amount
+
+
+@staff_required
+@require_POST
+def movement_add(request, pk):
+    """Records one payment of a service: customer → agency/driver, or a hand-over between agency and driver."""
+    from bookings.models import BookingMovement
+    booking = get_object_or_404(BookingRequest, pk=pk)
+    back_pk = request.POST.get("back", "")
+    back = reverse("panel:booking_detail", args=[int(back_pk) if back_pk.isdigit() else pk]) + f"#svc-{pk}"
+    kind = request.POST.get("kind", "")
+    if kind not in BookingMovement.Kind.values:
+        messages.error(request, "Escolha o tipo de movimentação.")
+        return redirect(back)
+    try:
+        amount = _money_input(request.POST.get("amount"))
+    except ValueError:
+        amount = None
+    if not amount:
+        messages.error(request, "Valor inválido. Use, por exemplo, 215 ou 215,50.")
+        return redirect(back)
+    day = parse_date(request.POST.get("date") or "") or timezone.localdate()
+    move = BookingMovement.objects.create(booking=booking, kind=kind, amount=amount, date=day,
+                                          note=(request.POST.get("note") or "").strip()[:120])
+    brl = lambda v: f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")  # noqa: E731
+    messages.success(request, f"{booking.reference}: {move.get_kind_display().lower()} {brl(amount)}.")
+    return redirect(back)
+
+
+@staff_required
+@require_POST
+def movement_delete(request, pk):
+    from bookings.models import BookingMovement
+    move = get_object_or_404(BookingMovement, pk=pk)
+    booking = move.booking
+    back_pk = request.POST.get("back", "")
+    move.delete()
+    messages.success(request, f"Movimentação de {booking.reference} apagada.")
+    return redirect(reverse("panel:booking_detail", args=[int(back_pk) if back_pk.isdigit() else booking.pk])
+                    + f"#svc-{booking.pk}")
 
 
 @staff_required

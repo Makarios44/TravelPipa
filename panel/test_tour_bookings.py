@@ -1056,3 +1056,69 @@ class ConsistentTextsTests(TestCase):
         site.company_document = "70463680000165"   # typed without punctuation in the panel
         site.save()
         self.assertContains(self.client.get("/pt-br/termos-e-condicoes/"), "CNPJ 70.463.680/0001-65", count=2)
+
+
+class BookingMovementTests(PanelTestCase):
+    """Fernanda (Dec 2026): sale 460 (230 a leg), driver 400, commission 60, deposit 30 paid in advance;
+    after the first ride she paid 215, of which 200 went to the driver."""
+
+    def setUp(self):
+        super().setUp()
+        self.b = BookingRequest.objects.create(
+            experience=self.tour, full_name="Fernanda", phone="1", people=2, round_trip=True,
+            preferred_date=datetime.date(2026, 12, 20), return_date=datetime.date(2026, 12, 27),
+            status=BookingRequest.Status.CONFIRMED, total_price=Decimal("460"), driver_amount=Decimal("400"),
+            deposit_received=Decimal("30"))
+
+    def add(self, kind, amount, note=""):
+        return self.client.post(reverse("panel:movement_add", args=[self.b.pk]),
+                                {"kind": kind, "amount": amount, "note": note, "date": "2026-12-20"})
+
+    def fresh(self):
+        return BookingRequest.objects.get(pk=self.b.pk)
+
+    def test_paid_leg_by_leg(self):
+        b = self.fresh()
+        self.assertEqual((b.commission, b.amount_due, b.commission_to_complete),
+                         (Decimal("60"), Decimal("430"), Decimal("30")))
+        self.add("client_agency", "215", "ida")
+        self.add("agency_partner", "200", "ida")
+        b = self.fresh()
+        L = b.ledger
+        self.assertEqual((L["client_paid"], L["client_left"]), (Decimal("245"), Decimal("215")))
+        self.assertEqual((L["partner_got"], L["partner_left"]), (Decimal("200"), Decimal("200")))
+        self.assertEqual((L["cash"], L["commission_left"]), (Decimal("45"), Decimal("15")))
+        self.assertEqual(b.commission_to_complete, Decimal("15"))
+        self.assertEqual(b.amount_due, Decimal("215"))
+        page = self.client.get(reverse("panel:booking_detail", args=[b.pk]))
+        self.assertContains(page, "Pagamentos por trecho")
+        self.assertContains(page, "Falta entrar de comissão")
+        # the return leg: she pays the driver straight, who hands over the commission
+        self.add("client_partner", "215", "volta")
+        self.add("partner_agency", "15", "volta")
+        L = self.fresh().ledger
+        self.assertEqual((L["client_left"], L["partner_left"], L["commission_left"]),
+                         (Decimal("0"), Decimal("0"), Decimal("0")))
+        self.assertEqual(L["cash"], Decimal("60"))
+        # closing suggests what is in the cash and books it
+        page = self.client.get(reverse("panel:booking_detail", args=[b.pk]))
+        self.assertContains(page, 'name="earned" inputmode="decimal" placeholder="Ex.: 50" value="60,00"')
+        self.client.post(reverse("panel:booking_finance", args=[b.pk]), {"action": "confirm", "earned": "60"})
+        b = self.fresh()
+        self.assertEqual((b.commission, b.commission_received, b.cash_in),
+                         (Decimal("60.00"), Decimal("30.00"), Decimal("60.00")))
+
+    def test_validation_and_delete(self):
+        r = self.add("whatever", "10")
+        self.assertEqual(self.fresh().movements.count(), 0)
+        self.add("client_agency", "abc")
+        self.add("client_agency", "0")
+        self.assertEqual(self.fresh().movements.count(), 0)
+        self.add("client_agency", "1.500")
+        move = self.fresh().movements.get()
+        self.assertEqual(move.amount, Decimal("1500"))
+        self.client.post(reverse("panel:movement_delete", args=[move.pk]))
+        self.assertEqual(self.fresh().movements.count(), 0)
+        self.client.logout()
+        self.add("client_agency", "10")
+        self.assertEqual(self.fresh().movements.count(), 0)

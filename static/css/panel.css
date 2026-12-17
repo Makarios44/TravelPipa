@@ -355,3 +355,17 @@ body.panel .btn-outline-secondary { --bs-btn-color: #4A5961; }
 .grid-table tr.grid-filled td input { font-weight: 600; }
 .grid-table tr.grid-error td { background: #fdecec; }
 .grid-table input::placeholder { color: #8494a0; font-weight: 400; }
+
+/* Payments leg by leg */
+.move-box { border-top: 1px solid var(--p-line, #e5e7eb); padding-top: .75rem; }
+.move-row { display: flex; align-items: center; gap: .75rem; padding: .35rem 0; border-bottom: 1px dashed var(--p-line, #e5e7eb); }
+.move-row .move-kind { flex: 1; }
+.move-row .move-amt { font-weight: 600; white-space: nowrap; }
+.move-row .move-amt.out { color: #b42318; }
+.move-form { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; align-items: center; }
+.move-form .form-select { flex: 1 1 14rem; }
+.move-form .move-amount { flex: 0 1 9rem; width: auto; }
+.move-form .move-note { flex: 1 1 10rem; }
+.move-form .move-day { flex: 0 1 10rem; }
+.move-form .form-select, .move-form .form-control, .move-form .btn { min-height: 44px; }
+

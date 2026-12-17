@@ -277,7 +277,7 @@ class BookingRequest(TimeStampedModel):
         """Commission still to come in after what the customer paid us (negative = the agency owes the driver)."""
         if self.commission is None:
             return None
-        return self.commission - self.client_paid
+        return self.commission - self.agency_cash  # = deposit + links when no payment was recorded leg by leg
 
     @property
     def cash_in(self):
@@ -286,10 +286,55 @@ class BookingRequest(TimeStampedModel):
 
     @property
     def amount_due(self):
-        """What is still to be paid on the day (to the driver or guide), after the deposit and payment links."""
+        """What the customer still has to pay (on the day, to the driver or guide): the sale minus the deposit,
+        the payment links and the payments recorded in the movements."""
         if self.total_price is None:
             return None
-        return max(self.total_price - self.client_paid, Decimal("0"))
+        return max(self.total_price - self.client_paid_total, Decimal("0"))
+
+    # -- movements: who paid whom, leg by leg ----------------------------------------------
+    def _moved(self, kind):
+        return sum((m.amount for m in self.movements.all() if m.kind == kind), Decimal("0"))
+
+    @property
+    def client_paid_total(self):
+        """Everything the customer paid so far: deposit, payment links and the recorded payments (to the
+        agency or straight to the driver/guide)."""
+        return (self.client_paid + self._moved(BookingMovement.Kind.CLIENT_AGENCY)
+                + self._moved(BookingMovement.Kind.CLIENT_PARTNER))
+
+    @property
+    def agency_cash(self):
+        """What stayed with TravelPipa: deposit, links and payments it received, minus what it passed on to
+        the driver/guide, plus what the driver/guide handed over."""
+        K = BookingMovement.Kind
+        return (self.client_paid + self._moved(K.CLIENT_AGENCY) - self._moved(K.AGENCY_PARTNER)
+                + self._moved(K.PARTNER_AGENCY))
+
+    @property
+    def partner_received(self):
+        """What the driver/guide already got: straight from the customer or passed on by the agency."""
+        K = BookingMovement.Kind
+        return self._moved(K.CLIENT_PARTNER) + self._moved(K.AGENCY_PARTNER) - self._moved(K.PARTNER_AGENCY)
+
+    @property
+    def has_movements(self):
+        return bool(self.movements.all())
+
+    @property
+    def ledger(self):
+        """The three balances of the service, for the panel: customer, driver/guide and commission."""
+        if self.total_price is None:
+            return None
+        partner, commission = self.partner_amount, self.commission
+        return {
+            "client_paid": self.client_paid_total,
+            "client_left": self.total_price - self.client_paid_total,
+            "partner_got": self.partner_received,
+            "partner_left": None if partner is None else partner - self.partner_received,
+            "cash": self.agency_cash,
+            "commission_left": None if commission is None else commission - self.agency_cash,
+        }
 
     @property
     def trip_title_pt(self):
@@ -319,7 +364,7 @@ class BookingRequest(TimeStampedModel):
         root = self.parent or self
         ids = [root.pk, *root.extras.values_list("pk", flat=True)]
         return (type(self).objects.filter(pk__in=ids).select_related("experience__category")
-                .prefetch_related("payment_links").order_by("preferred_date", "pickup_time", "pk"))
+                .prefetch_related("payment_links", "movements").order_by("preferred_date", "pickup_time", "pk"))
 
     @property
     def staff_word(self):
@@ -340,6 +385,40 @@ class BookingRequest(TimeStampedModel):
     @property
     def phone_digits(self):
         return "".join(ch for ch in self.phone if ch.isdigit())
+
+
+class BookingMovement(models.Model):
+    """One payment of a service, leg by leg: the customer paying the agency or the driver, the agency passing
+    the driver's share on, or the driver handing the agency its commission. Sales made on WhatsApp are often
+    paid in parts (deposit, then each leg), and these entries keep the three balances straight."""
+
+    class Kind(models.TextChoices):
+        CLIENT_AGENCY = "client_agency", "Cliente pagou a você"
+        CLIENT_PARTNER = "client_partner", "Cliente pagou ao motorista/guia"
+        AGENCY_PARTNER = "agency_partner", "Você repassou ao motorista/guia"
+        PARTNER_AGENCY = "partner_agency", "Motorista/guia repassou a você"
+
+    booking = models.ForeignKey(BookingRequest, on_delete=models.CASCADE, related_name="movements")
+    kind = models.CharField("movimento", max_length=20, choices=Kind.choices)
+    amount = models.DecimalField("valor (R$)", max_digits=10, decimal_places=2)
+    date = models.DateField("data", default=timezone.localdate)
+    note = models.CharField("referente a", max_length=120, blank=True, help_text="Ex.: ida, volta, 1ª corrida")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["date", "pk"]
+        verbose_name = "movimentação"
+        verbose_name_plural = "movimentações"
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: R$ {self.amount}"
+
+    @property
+    def to_agency(self):
+        """Money that came into the agency (+) or went out of it (-), None when it did not touch it."""
+        K = self.Kind
+        return {K.CLIENT_AGENCY: self.amount, K.PARTNER_AGENCY: self.amount,
+                K.AGENCY_PARTNER: -self.amount}.get(self.kind)
 
 
 class Expense(models.Model):
