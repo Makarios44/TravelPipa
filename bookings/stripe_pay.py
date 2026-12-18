@@ -30,6 +30,8 @@ API = "https://api.stripe.com"
 SESSION_ID = re.compile(r"^cs_(test|live)_[A-Za-z0-9]{10,240}$")
 SIGNATURE_TOLERANCE = 300  # seconds
 LOCALES = {"pt-br": "pt-BR", "en": "en", "es": "es"}
+# Pinned so a change of the account's default API version never breaks checkout without notice.
+API_VERSION = "2026-11-18.endive"
 
 
 class StripeError(Exception):
@@ -68,6 +70,7 @@ def _flatten(data, prefix=""):
 def _call(method, path, body=None, idempotency_key=None):
     headers = {
         "Authorization": f"Bearer {settings.STRIPE_SECRET_KEY}",
+        "Stripe-Version": API_VERSION,
         "User-Agent": "TravelPipa/1.0",
     }
     data = None
@@ -97,7 +100,8 @@ def _with_session_param(url):
 def _session(reference, amount, name, description, email, return_url, lang, metadata, idempotency_key):
     body = {
         "mode": "payment",
-        "payment_method_types": ["card"],
+        # Since API version 2026-09-30 "payment_method_types" is refused; this is the card-only switch now.
+        "allowed_payment_method_types": ["card"],
         "line_items": [{
             "quantity": 1,
             "price_data": {

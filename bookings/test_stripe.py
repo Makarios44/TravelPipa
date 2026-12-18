@@ -83,7 +83,8 @@ class StripeDepositTests(BaseTestCase):
         self.assertEqual((method, path), ("POST", "/v1/checkout/sessions"))
         item = body["line_items"][0]["price_data"]
         self.assertEqual((item["currency"], item["unit_amount"]), ("brl", 4600))
-        self.assertEqual(body["payment_method_types"], ["card"])
+        self.assertEqual(body["allowed_payment_method_types"], ["card"])
+        self.assertNotIn("payment_method_types", body)  # refused by Stripe since API 2026-09-30
         self.assertEqual(body["client_reference_id"], str(booking.uuid))
         self.assertIn("stripe_session={CHECKOUT_SESSION_ID}", body["success_url"])
         encoded = dict(stripe_pay._flatten(body))
