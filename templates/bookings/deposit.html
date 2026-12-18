@@ -34,16 +34,22 @@
         {% if closed %}
           <div class="notice mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i><div>{% trans "This booking is no longer active. Please contact us if you have any questions." %}</div></div>
         {% elif status == "in_process" %}
-          <div class="notice mb-3"><i class="bi bi-hourglass-split" aria-hidden="true"></i><div>{% trans "Your payment is being processed by Mercado Pago. As soon as it is approved, this page will show it as paid." %}</div></div>
+          <div class="notice mb-3"><i class="bi bi-hourglass-split" aria-hidden="true"></i><div>{% trans "Your payment is being processed. As soon as it is approved, this page will show it as paid." %}</div></div>
         {% elif status == "rejected" or status == "failure" %}
           <div class="notice mb-3"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><div>{% trans "The payment was not approved. You can try again with Pix." %}</div></div>
         {% endif %}
 
-        {% if pay_url %}
+        {% if pay_url or card_url %}
           <div class="d-grid gap-2 mt-3">
-            <a class="btn btn-accent btn-lg" href="{{ pay_url }}" data-loader>{% blocktrans with amount=deposit %}Pay {{ amount }} with Pix{% endblocktrans %} <i class="bi bi-lock" aria-hidden="true"></i></a>
+            {% if pay_url %}<a class="btn btn-accent btn-lg" href="{{ pay_url }}" data-loader>{% blocktrans with amount=deposit %}Pay {{ amount }} with Pix{% endblocktrans %} <i class="bi bi-lock" aria-hidden="true"></i></a>{% endif %}
+            {% if card_url %}
+              <form method="post" action="{{ card_url }}" class="d-grid">{% csrf_token %}
+                <button type="submit" class="btn btn-lg {% if pay_url %}btn-outline-ocean{% else %}btn-accent{% endif %}" data-loader><i class="bi bi-credit-card" aria-hidden="true"></i> {% blocktrans with amount=deposit %}Pay {{ amount }} by card{% endblocktrans %}</button>
+              </form>
+            {% endif %}
           </div>
-          <p class="note-small mt-3 mb-0"><i class="bi bi-shield-check" aria-hidden="true"></i><span>{% trans "You pay by Pix on Mercado Pago's secure page. No Pix, or visiting from abroad? Write to us and we arrange another way. The rest of the amount is paid on the day." %}</span></p>
+          {% if error %}<div class="notice mt-3 mb-0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><div>{% trans "We could not open the payment page right now. Please try again in a few minutes or talk to us on WhatsApp." %}</div></div>{% endif %}
+          <p class="note-small mt-3 mb-0"><i class="bi bi-shield-check" aria-hidden="true"></i><span>{% if pay_url and card_url %}{% trans "Pix on Mercado Pago's secure page, or card (Brazilian or foreign) on Stripe's secure page. We never see your card details. The rest of the amount is paid on the day." %}{% elif card_url %}{% trans "You pay by card (Brazilian or foreign) on Stripe's secure page. We never see your card details. The rest of the amount is paid on the day." %}{% else %}{% trans "You pay by Pix on Mercado Pago's secure page. No Pix, or visiting from abroad? Write to us and we arrange another way. The rest of the amount is paid on the day." %}{% endif %}</span></p>
         {% elif not closed %}
           <div class="notice mb-0">
             <i class="bi bi-chat-dots" aria-hidden="true"></i>

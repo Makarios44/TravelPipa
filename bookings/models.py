@@ -21,6 +21,9 @@ def generate_reference():
     return "TP-" + "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(7))
 
 
+PAID_WITH_CHOICES = [("pix", "Pix (Mercado Pago)"), ("card", "Cartão (Stripe)")]
+
+
 class BookingRequest(TimeStampedModel):
     """A booking *request*. It is never confirmed automatically and no payment is taken."""
 
@@ -80,6 +83,8 @@ class BookingRequest(TimeStampedModel):
     mp_preference_id = models.CharField("Mercado Pago — preferência", max_length=80, blank=True, editable=False)
     mp_init_point = models.URLField("Mercado Pago — link de pagamento", max_length=500, blank=True, editable=False)
     mp_payment_id = models.CharField("Mercado Pago — pagamento", max_length=40, blank=True, editable=False)
+    stripe_session_id = models.CharField("Stripe — sessão de pagamento", max_length=255, blank=True, editable=False)
+    paid_with = models.CharField("pago com", max_length=6, choices=PAID_WITH_CHOICES, blank=True, editable=False)
     paid_amount = models.DecimalField("valor pago", max_digits=10, decimal_places=2, null=True, blank=True,
                                       editable=False)
     paid_at = models.DateTimeField("sinal pago em", null=True, blank=True, editable=False)
@@ -322,6 +327,11 @@ class BookingRequest(TimeStampedModel):
         return bool(self.movements.all())
 
     @property
+    def paid_via(self):
+        """Where the online payment was made, for the panel and the team notifications."""
+        return "Stripe (cartão)" if self.paid_with == "card" else "Mercado Pago (Pix)"
+
+    @property
     def ledger(self):
         """The three balances of the service, for the panel: customer, driver/guide and commission."""
         if self.total_price is None:
@@ -560,6 +570,8 @@ class PaymentLink(models.Model):
     mp_preference_id = models.CharField(max_length=80, blank=True, editable=False)
     mp_init_point = models.URLField(max_length=500, blank=True, editable=False)
     mp_payment_id = models.CharField(max_length=40, blank=True, editable=False)
+    stripe_session_id = models.CharField(max_length=255, blank=True, editable=False)
+    paid_with = models.CharField("pago com", max_length=6, choices=PAID_WITH_CHOICES, blank=True, editable=False)
     paid_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, editable=False)
     paid_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -571,6 +583,11 @@ class PaymentLink(models.Model):
 
     def __str__(self):
         return f"{self.booking.reference} — R$ {self.amount}"
+
+    @property
+    def paid_via(self):
+        """Where the online payment was made, for the panel and the team notifications."""
+        return "Stripe (cartão)" if self.paid_with == "card" else "Mercado Pago (Pix)"
 
     @property
     def is_paid(self):

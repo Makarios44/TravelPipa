@@ -29,7 +29,7 @@
           <div class="notice mb-4">
             <i class="bi bi-lightning-charge" aria-hidden="true"></i>
             {% if deposits_online %}
-              <div><strong>{% trans "Secure your date with a deposit." %}</strong> {% trans "You pay only the deposit, by Pix, when you complete the booking; the rest is paid on the day. When the site shows the price for the date you choose, that is the price you pay." %}</div>
+              <div><strong>{% trans "Secure your date with a deposit." %}</strong> {% if card_payments %}{% trans "You pay only the deposit, by Pix or card, when you complete the booking; the rest is paid on the day. When the site shows the price for the date you choose, that is the price you pay." %}{% else %}{% trans "You pay only the deposit, by Pix, when you complete the booking; the rest is paid on the day. When the site shows the price for the date you choose, that is the price you pay." %}{% endif %}</div>
             {% else %}
               <div><strong>{% trans "Book in a few minutes." %}</strong> {% trans "Right after the booking we contact you to confirm the meeting point and the deposit that secures your date." %}</div>
             {% endif %}
@@ -73,7 +73,7 @@
             </div>
             {% if deposits_online %}
               <p class="deposit-line mb-3" data-deposit-box hidden aria-live="polite"
-                 data-t-amount="{% trans 'Deposit by Pix when you confirm: {amount}' %}"
+                 data-t-amount="{% if card_payments %}{% trans 'Deposit by Pix or card when you confirm: {amount}' %}{% else %}{% trans 'Deposit by Pix when you confirm: {amount}' %}{% endif %}"
                  data-t-later="{% trans 'For this experience, we confirm the price and the deposit with you right after the booking.' %}">
                 <i class="bi bi-credit-card" aria-hidden="true"></i> <span data-deposit-text></span>
               </p>
@@ -109,7 +109,7 @@
               <li>{% trans "Choose the date and the number of people." %}</li>
               <li>{% trans "Your booking is registered right away." %}</li>
               {% if deposits_online %}
-                <li>{% trans "You pay only the deposit, by Pix, when you complete the booking; the rest is paid on the day. When the site shows the price for the date you choose, that is the price you pay." %}</li>
+                <li>{% if card_payments %}{% trans "You pay only the deposit, by Pix or card, when you complete the booking; the rest is paid on the day. When the site shows the price for the date you choose, that is the price you pay." %}{% else %}{% trans "You pay only the deposit, by Pix, when you complete the booking; the rest is paid on the day. When the site shows the price for the date you choose, that is the price you pay." %}{% endif %}</li>
               {% else %}
                 <li>{% trans "We contact you with the meeting point, time and the deposit that secures your date." %}</li>
               {% endif %}

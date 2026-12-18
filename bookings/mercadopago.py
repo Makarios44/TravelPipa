@@ -68,7 +68,8 @@ def deposit_hint(experience):
 
     from core.templatetags.travelpipa import money
 
-    if not configured() or experience is None:
+    from . import stripe_pay
+    if not (configured() or stripe_pay.configured()) or experience is None:
         return ""
     cur = experience.currency
     if experience.commission_per_person is not None:
@@ -237,7 +238,8 @@ def _sync_link(payment_id, data, token, expected_link=None):
         if status == "paid":
             link.paid_amount = amount
             link.paid_at = link.paid_at or timezone.now()
-        link.save(update_fields=["status", "mp_payment_id", "paid_amount", "paid_at"])
+            link.paid_with = "pix"
+        link.save(update_fields=["status", "mp_payment_id", "paid_amount", "paid_at", "paid_with"])
     return link, newly_paid
 
 
@@ -288,7 +290,8 @@ def sync_payment(payment_id, expected_booking=None, expected_link=None):
         if status == "paid":
             booking.paid_amount = amount
             booking.paid_at = booking.paid_at or timezone.now()
-        fields = ["payment_status", "mp_payment_id", "paid_amount", "paid_at", "updated_at"]
+            booking.paid_with = "pix"
+        fields = ["payment_status", "mp_payment_id", "paid_amount", "paid_at", "paid_with", "updated_at"]
         if newly_paid and booking.status in (BookingRequest.Status.PENDING, BookingRequest.Status.CONTACTED):
             booking.status = BookingRequest.Status.CONFIRMED  # deposit paid = the date is secured
             fields.append("status")

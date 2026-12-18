@@ -31,6 +31,9 @@ urlpatterns = [
     path("voucher/<uuid:token>/", booking_views.voucher, name="voucher"),
     path("recibo/<uuid:token>/", booking_views.receipt, name="receipt"),
     path("pagar/<uuid:token>/", booking_views.payment, name="payment"),
+    path("pagar/<uuid:token>/cartao/", booking_views.payment_card, name="payment_card"),
+    # Stripe card payment notifications (signed by Stripe; no CSRF).
+    path("pagamentos/stripe/", booking_views.stripe_webhook, name="stripe_webhook"),
     path("voucher/motorista/<uuid:token>/", booking_views.driver_voucher, name="driver_voucher"),
 ]
 

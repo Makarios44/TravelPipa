@@ -1,6 +1,6 @@
 import json
 
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import translation
@@ -22,7 +22,7 @@ from core.templatetags.travelpipa import money
 from core.things_to_do import combine_with
 from tours.models import Experience
 
-from . import mercadopago, voucher as vouchers
+from . import mercadopago, stripe_pay, voucher as vouchers
 from .forms import BookingRequestForm
 from .models import BookingRequest, PaymentLink
 from .voucher import _brl
@@ -58,7 +58,7 @@ def booking_request(request):
         form = BookingRequestForm(initial=initial)
 
     return render(request, "bookings/booking_form.html", {"form": form, "preselected": preselected,
-                                                          "deposits_online": mercadopago.configured()})
+                                                          "deposits_online": online_payments()})
 
 
 @never_cache
@@ -128,8 +128,13 @@ def booking_link(request, token):
     return response
 
 
+def online_payments():
+    """True when the deposit can be paid on the site (Pix by Mercado Pago and/or card by Stripe)."""
+    return mercadopago.configured() or stripe_pay.configured()
+
+
 def _deposit_context(booking):
-    if not (mercadopago.configured() and booking.deposit_amount):
+    if not (online_payments() and booking.deposit_amount):
         return {}
     currency = booking.experience.currency if booking.experience else "BRL"
     return {"deposit_url": reverse("bookings:deposit", args=[booking.uuid]),
@@ -188,26 +193,51 @@ def _deposit_urls(request, booking):
     return absolute(request, page), absolute(request, reverse("mercadopago_webhook"))
 
 
+def _see_other(url):
+    """303 redirect to the payment provider's page (the browser then GETs it)."""
+    response = HttpResponseRedirect(url)
+    response.status_code = 303
+    return response
+
+
+def _can_pay_deposit(booking):
+    closed = booking.status in (BookingRequest.Status.REJECTED, BookingRequest.Status.CANCELLED)
+    return (booking.deposit_amount and not closed
+            and booking.payment_status not in (BookingRequest.PaymentStatus.PAID, BookingRequest.PaymentStatus.REFUNDED))
+
+
+def _deposit_page_url(request, booking):
+    lang = get_language() or "en"
+    with translation.override(lang):
+        return absolute(request, reverse("bookings:deposit", args=[booking.uuid]))
+
+
 @never_cache
 def deposit(request, token):
-    """Customer page of the booking deposit: pay with Mercado Pago, or see that it is paid."""
+    """Customer page of the booking deposit: pay by Pix (Mercado Pago) or card (Stripe), or see that it is paid."""
     booking = get_object_or_404(BookingRequest.objects.select_related("experience__category"), uuid=token)
+    newly_paid = False
     payment_id = request.GET.get("payment_id") or request.GET.get("collection_id")
     if payment_id and mercadopago.configured() and booking.payment_status != BookingRequest.PaymentStatus.PAID:
         try:
             newly_paid = mercadopago.sync_payment(payment_id, expected_booking=booking)[1]
         except mercadopago.MercadoPagoError:
             newly_paid = False
-        booking.refresh_from_db()
-        if newly_paid:
-            notify_deposit_paid(request, booking)
+    session_id = request.GET.get("stripe_session")
+    if session_id and stripe_pay.configured() and booking.payment_status != BookingRequest.PaymentStatus.PAID:
+        try:
+            newly_paid = stripe_pay.sync_session(session_id, expected_booking=booking)[1] or newly_paid
+        except stripe_pay.StripeError:
+            pass
+    booking.refresh_from_db()
+    if newly_paid:
+        notify_deposit_paid(request, booking)
 
     closed = booking.status in (BookingRequest.Status.REJECTED, BookingRequest.Status.CANCELLED)
     paid = booking.payment_status == BookingRequest.PaymentStatus.PAID
-    can_pay = (mercadopago.configured() and booking.deposit_amount and not closed and not paid
-               and booking.payment_status != BookingRequest.PaymentStatus.REFUNDED)
-    pay_url, error = "", False
-    if can_pay:
+    can_pay = _can_pay_deposit(booking)
+    pay_url, error = "", request.GET.get("card") == "error"
+    if can_pay and mercadopago.configured():
         pay_url = booking.mp_init_point
         if not pay_url:
             return_url, webhook_url = _deposit_urls(request, booking)
@@ -215,6 +245,7 @@ def deposit(request, token):
                 pay_url = mercadopago.create_preference(booking, return_url, webhook_url)
             except mercadopago.MercadoPagoError:
                 error = True
+    card = bool(can_pay and stripe_pay.configured())
     site = SiteSettings.load()
     title = booking.experience.title if booking.experience else booking.experience_title
     message = _("Hello! I have a question about the deposit of booking %(ref)s.") % {"ref": booking.reference}
@@ -227,12 +258,30 @@ def deposit(request, token):
         "paid": paid,
         "closed": closed,
         "pay_url": pay_url,
+        "card": card,
+        "card_url": reverse("bookings:deposit_card", args=[booking.uuid]) if card else "",
         "error": error,
         "status": request.GET.get("status") or booking.payment_status,
         "whatsapp_url": whatsapp_link(site, message),
     })
     response["X-Robots-Tag"] = "noindex, nofollow"
     return response
+
+
+@require_http_methods(["POST"])
+def deposit_card(request, token):
+    """Opens Stripe's card page for the deposit (POST only, so links and crawlers never create sessions)."""
+    booking = get_object_or_404(BookingRequest.objects.select_related("experience"), uuid=token)
+    page = _deposit_page_url(request, booking)
+    if not (stripe_pay.configured() and _can_pay_deposit(booking)):
+        return redirect(page)
+    if rate_limited(request, "card"):
+        return redirect(page + "?card=error")
+    try:
+        url = stripe_pay.create_deposit_session(booking, page, get_language() or "en")
+    except stripe_pay.StripeError:
+        return redirect(page + "?card=error")
+    return _see_other(url)
 
 
 @csrf_exempt
@@ -271,15 +320,22 @@ def payment(request, token):
     """A payment link sent by the team: the customer pays the amount by Pix on Mercado Pago."""
     from . import payment_link as payments
     link = get_object_or_404(PaymentLink.objects.select_related("booking__experience__category"), token=token)
+    newly_paid = False
     payment_id = request.GET.get("payment_id") or request.GET.get("collection_id")
     if payment_id and mercadopago.configured() and not link.is_paid:
         try:
             newly_paid = mercadopago.sync_payment(payment_id, expected_link=link)[1]
         except mercadopago.MercadoPagoError:
             newly_paid = False
-        link.refresh_from_db()
-        if newly_paid:
-            notify_link_paid(request, link)
+    session_id = request.GET.get("stripe_session")
+    if session_id and stripe_pay.configured() and not link.is_paid:
+        try:
+            newly_paid = stripe_pay.sync_session(session_id, expected_link=link)[1] or newly_paid
+        except stripe_pay.StripeError:
+            pass
+    link.refresh_from_db()
+    if newly_paid:
+        notify_link_paid(request, link)
 
     pay_url, error = "", False
     if link.is_open and mercadopago.configured():
@@ -295,7 +351,8 @@ def payment(request, token):
     t = ctx["t"]
     returned = request.GET.get("status") or request.GET.get("collection_status") or ""
     ctx.update({
-        "pay_url": pay_url, "error": error, "online": mercadopago.configured(),
+        "pay_url": pay_url, "error": error or request.GET.get("card") == "error", "online": online_payments(),
+        "card_url": reverse("payment_card", args=[link.token]) if link.is_open and stripe_pay.configured() else "",
         "processing": link.status == PaymentLink.Status.IN_PROCESS or returned in ("pending", "in_process"),
         "failed": returned in ("rejected", "failure", "null") and link.is_open,
         "help_url": whatsapp_link(SiteSettings.load(), t["help_msg"].format(ref=link.booking.reference)),
@@ -305,6 +362,50 @@ def payment(request, token):
     response["Cache-Control"] = "private, no-store"
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@require_http_methods(["POST"])
+def payment_card(request, token):
+    """Opens Stripe's card page for a payment link (POST only)."""
+    link = get_object_or_404(PaymentLink.objects.select_related("booking__experience"), token=token)
+    page = absolute(request, reverse("payment", args=[link.token]))
+    if not (stripe_pay.configured() and link.is_open):
+        return redirect(page)
+    if rate_limited(request, "card"):
+        return redirect(page + "?card=error")
+    from . import payment_link as payments
+    try:
+        url = stripe_pay.create_link_session(link, page, payments.lang_of(link))
+    except stripe_pay.StripeError:
+        return redirect(page + "?card=error")
+    return _see_other(url)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def stripe_webhook(request):
+    """Stripe tells us that a checkout finished; we check the signature, then ask Stripe what happened."""
+    if not stripe_pay.configured():
+        return HttpResponse(status=200)
+    if not stripe_pay.valid_signature(request.body, request.headers.get("Stripe-Signature", "")):
+        return HttpResponse(status=400)
+    try:
+        event = json.loads(request.body or b"{}")
+    except ValueError:
+        return HttpResponse(status=400)
+    if event.get("type") not in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
+        return HttpResponse(status=200)
+    session_id = ((event.get("data") or {}).get("object") or {}).get("id")
+    try:
+        paid_for, newly_paid = stripe_pay.sync_session(session_id)
+    except stripe_pay.StripeError:
+        return HttpResponse(status=502)  # Stripe tries again later
+    if newly_paid:
+        if isinstance(paid_for, PaymentLink):
+            notify_link_paid(request, paid_for)
+        else:
+            notify_deposit_paid(request, paid_for)
+    return HttpResponse(status=200)
 
 
 def _voucher_response(request, booking, context):

@@ -159,10 +159,10 @@ def notify_new_review(request, review):
 
 
 def notify_deposit_paid(request, booking):
-    """Tells the team that the deposit was paid on Mercado Pago (checked with Mercado Pago itself)."""
+    """Tells the team that the deposit was paid online (checked with Mercado Pago or Stripe itself)."""
     telegram.send(f"💰 <b>Sinal pago</b> {telegram.esc(booking.reference)}\n\n"
                   f"👤 {telegram.esc(booking.full_name)} · {telegram.esc(booking.phone)}\n"
-                  f"📅 {booking.preferred_date:%d/%m/%Y} · R$ {telegram.esc(booking.paid_amount)} pelo Mercado Pago\n\n"
+                  f"📅 {booking.preferred_date:%d/%m/%Y} · R$ {telegram.esc(booking.paid_amount)} pelo {booking.paid_via}\n\n"
                   f"<a href=\"{absolute(request, reverse('panel:booking_detail', args=[booking.pk]))}\">Abrir no painel</a>")
     recipients = notification_recipients()
     if not email_configured() or not recipients:
@@ -171,14 +171,15 @@ def notify_deposit_paid(request, booking):
     panel_url = absolute(request, reverse("panel:booking_detail", args=[booking.pk]))
     paid_at = timezone.localtime(booking.paid_at) if booking.paid_at else timezone.localtime()
     body = "\n".join([
-        "Sinal pago pelo Mercado Pago (confirmado direto com o Mercado Pago).",
+        f"Sinal pago pelo {booking.paid_via} (confirmado direto com o provedor do pagamento).",
         "",
         f"Código: {booking.reference}",
         f"Experiência: {booking.experience_title}",
         f"{('Data da ida' if booking.round_trip else 'Data do transfer') if booking.is_transfer else 'Data do passeio'}: {booking.preferred_date:%d/%m/%Y}",
         f"Cliente: {booking.full_name} — {booking.phone}",
         f"Valor pago: R$ {booking.paid_amount}",
-        f"Pagamento Mercado Pago nº {booking.mp_payment_id}",
+        (f"Pagamento Stripe {booking.stripe_session_id}" if booking.paid_with == "card"
+         else f"Pagamento Mercado Pago nº {booking.mp_payment_id}"),
         f"Pago em: {paid_at:%d/%m/%Y %H:%M}",
         "",
         f"Abrir no painel: {panel_url}",
@@ -192,26 +193,27 @@ def notify_deposit_paid(request, booking):
 
 
 def notify_link_paid(request, link):
-    """Tells the team that a payment link was paid (checked with Mercado Pago itself)."""
+    """Tells the team that a payment link was paid (checked with Mercado Pago or Stripe itself)."""
     booking = link.booking
     panel_url = absolute(request, reverse("panel:booking_detail", args=[booking.pk]))
     what = f" · {link.description}" if link.description else ""
     telegram.send(f"💳 <b>Link de pagamento pago</b> {telegram.esc(booking.reference)}\n\n"
                   f"👤 {telegram.esc(booking.full_name)} · {telegram.esc(booking.phone)}\n"
-                  f"R$ {telegram.esc(link.paid_amount)} pelo Mercado Pago{telegram.esc(what)}\n\n"
+                  f"R$ {telegram.esc(link.paid_amount)} pelo {link.paid_via}{telegram.esc(what)}\n\n"
                   f"<a href=\"{panel_url}\">Abrir no painel</a>")
     recipients = notification_recipients()
     if not email_configured() or not recipients:
         return False
     paid_at = timezone.localtime(link.paid_at) if link.paid_at else timezone.localtime()
     body = "\n".join([
-        "Link de pagamento pago pelo Mercado Pago (confirmado direto com o Mercado Pago).",
+        f"Link de pagamento pago pelo {link.paid_via} (confirmado direto com o provedor do pagamento).",
         "",
         f"Código: {booking.reference}",
         f"Serviço: {booking.experience_title}",
         f"Cliente: {booking.full_name} — {booking.phone}",
         f"Valor pago: R$ {link.paid_amount}" + (f" ({link.description})" if link.description else ""),
-        f"Pagamento Mercado Pago nº {link.mp_payment_id}",
+        (f"Pagamento Stripe {link.stripe_session_id}" if link.paid_with == "card"
+         else f"Pagamento Mercado Pago nº {link.mp_payment_id}"),
         f"Pago em: {paid_at:%d/%m/%Y %H:%M}",
         "",
         f"Abrir no painel: {panel_url}",

@@ -132,8 +132,8 @@ def route(link):
 
 
 def payments_on():
-    from . import mercadopago
-    return mercadopago.configured()
+    from . import mercadopago, stripe_pay
+    return mercadopago.configured() or stripe_pay.configured()
 
 
 def url(link, request=None):

@@ -20,7 +20,7 @@
         <label>Venda ao cliente (R$)
           <input class="form-control form-control-sm" data-m="total" name="total_{{ s.pk }}" inputmode="decimal" placeholder="Ex.: 700" value="{% if s.total_price is not None %}{{ s.total_price|floatformat:'2' }}{% endif %}"></label>
         <label>Sinal recebido (R$)
-          {% if s.payment_status == "paid" %}<input class="form-control form-control-sm" value="{{ s.deposit_paid|floatformat:'2' }}" disabled title="Pago pelo Mercado Pago">
+          {% if s.payment_status == "paid" %}<input class="form-control form-control-sm" value="{{ s.deposit_paid|floatformat:'2' }}" disabled title="Pago pelo {{ s.paid_via }}">
           {% else %}<input class="form-control form-control-sm" name="deposit_{{ s.pk }}" inputmode="decimal" placeholder="0" value="{% if s.deposit_received is not None %}{{ s.deposit_received|floatformat:'2' }}{% endif %}">{% endif %}</label>
         <label>Sua comissão (R$)
           <input class="form-control form-control-sm" data-m="commission" name="commission_{{ s.pk }}" inputmode="decimal" placeholder="Ex.: 100" value="{% if s.commission is not None %}{{ s.commission|floatformat:'2' }}{% endif %}"></label>

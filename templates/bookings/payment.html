@@ -44,9 +44,11 @@
     {% else %}
       {% if processing %}<p class="pay-notice">{{ t.processing }}</p>
       {% elif failed %}<p class="pay-notice pay-warn">{{ t.retry }}</p>{% endif %}
-      {% if pay_url %}
-        <p class="v-actions"><a class="pay-btn" href="{{ pay_url }}" data-loader><svg class="pay-lock" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 1a3 3 0 0 0-3 3v2H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-1V4a3 3 0 0 0-3-3Zm-1.5 5V4a1.5 1.5 0 0 1 3 0v2h-3Z"/></svg> {{ pay_label }}</a></p>
-        <p class="v-note">{{ t.secure }}</p>
+      {% if pay_url or card_url %}
+        {% if pay_url %}<p class="v-actions"><a class="pay-btn" href="{{ pay_url }}" data-loader><svg class="pay-lock" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 1a3 3 0 0 0-3 3v2H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-1V4a3 3 0 0 0-3-3Zm-1.5 5V4a1.5 1.5 0 0 1 3 0v2h-3Z"/></svg> {{ pay_label }}</a></p>{% endif %}
+        {% if card_url %}<form class="v-actions" method="post" action="{{ card_url }}">{% csrf_token %}<button class="pay-btn{% if pay_url %} pay-btn-alt{% endif %}" type="submit" data-loader><svg class="pay-lock" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M1 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1H1V4Zm0 3h14v5a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7Zm2 4h4v1H3v-1Z"/></svg> {{ card_label }}</button></form>{% endif %}
+        <p class="v-note">{% if pay_url and card_url %}{{ t.secure_both }}{% elif card_url %}{{ t.secure_card }}{% else %}{{ t.secure }}{% endif %}</p>
+        {% if error %}<p class="pay-notice pay-warn">{{ t.error }}</p>{% endif %}
       {% elif error %}<p class="pay-notice pay-warn">{{ t.error }}</p>
       {% elif not online %}<p class="pay-notice">{{ t.offline }}</p>{% endif %}
     {% endif %}

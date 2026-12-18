@@ -4,6 +4,9 @@ raise before booking. One source for the page and its FAQPage schema.
 """
 from django.utils.translation import gettext_lazy as _
 
+Q_PAY_ON_BOOKING = _("Do I pay anything when I book?")
+Q_HOW_TO_PAY = _("How do I pay the deposit, and is it safe?")
+
 FAQ_GROUPS = [
     (_("Trust and safety"), [
         (_("Is TravelPipa a real local agency?"),
@@ -29,10 +32,10 @@ FAQ_GROUPS = [
            "stays available to help you during the whole trip.")),
     ]),
     (_("Booking and payment"), [
-        (_("Do I pay anything when I book?"),
+        (Q_PAY_ON_BOOKING,
          _("You pay only the deposit, by Pix, when you complete the booking; the rest is paid on the day. "
            "When the site shows the price for the date you choose, that is the price you pay.")),
-        (_("How do I pay the deposit, and is it safe?"),
+        (Q_HOW_TO_PAY,
          _("The deposit is paid by Pix on a secure Mercado Pago page, which opens as soon as you complete the booking. When "
            "the payment goes through, your booking is marked as paid automatically. Visiting from abroad, or don't have "
            "Pix? Write to us and we agree another way to pay the deposit.")),
@@ -66,8 +69,29 @@ FAQ_GROUPS = [
 ]
 
 
+# With card payments on (Stripe keys set), these answers replace the Pix-only ones.
+CARD_ANSWERS = [
+    (Q_PAY_ON_BOOKING,
+        _("You pay only the deposit, by Pix or card, when you complete the booking; the rest is paid on the day. "
+          "When the site shows the price for the date you choose, that is the price you pay.")),
+    (Q_HOW_TO_PAY,
+        _("As soon as you complete the booking, you choose: Pix on a secure Mercado Pago page, or card (Brazilian "
+          "or foreign) on a secure Stripe page. We never see your card details. When the payment goes through, "
+          "your booking is marked as paid automatically.")),
+]
+
+
+def faq_groups():
+    from django.conf import settings
+    if not settings.STRIPE_SECRET_KEY.startswith(("sk_", "rk_")):
+        return FAQ_GROUPS
+    def answer(question, default):
+        return next((card for q, card in CARD_ANSWERS if q is question), default)
+    return [(group, [(q, answer(q, a)) for q, a in items]) for group, items in FAQ_GROUPS]
+
+
 def faq_items():
-    return [item for _group, items in FAQ_GROUPS for item in items]
+    return [item for _group, items in faq_groups() for item in items]
 
 
 def faq_schema():

@@ -15,7 +15,7 @@
     {% elif booking.status != "done" %}
       <details class="cancel-box"><summary class="btn btn-outline-danger"><i class="bi bi-x-circle"></i> Cancelar reserva</summary>
         <form method="post" action="{% url 'panel:booking_status' booking.pk %}" class="cancel-pop">{% csrf_token %}<input type="hidden" name="action" value="cancel">
-          <p class="small mb-2">A reserva vai para a aba <strong>Canceladas</strong> e sai das viagens.{% if booking.payment_status == "paid" %} O sinal foi pago pelo Mercado Pago: se for devolver, faça o reembolso lá.{% endif %}</p>
+          <p class="small mb-2">A reserva vai para a aba <strong>Canceladas</strong> e sai das viagens.{% if booking.payment_status == "paid" %} O sinal foi pago pelo {{ booking.paid_via }}: se for devolver, faça o reembolso lá.{% endif %}</p>
           <button class="btn btn-sm btn-danger" type="submit">Confirmar cancelamento</button></form>
       </details>
     {% endif %}
@@ -127,7 +127,7 @@
       {% if booking.total_price is not None %}
         <dl class="voucher-sum">
           <div><dt>Valor total</dt><dd>R$ {{ booking.total_price|floatformat:"2g" }}</dd></div>
-          <div><dt>Sinal pago</dt><dd>R$ {{ booking.deposit_paid|floatformat:"2g" }}{% if booking.payment_status == "paid" %} <small class="muted">(Mercado Pago)</small>{% endif %}</dd></div>
+          <div><dt>Sinal pago</dt><dd>R$ {{ booking.deposit_paid|floatformat:"2g" }}{% if booking.payment_status == "paid" %} <small class="muted">({{ booking.paid_via }})</small>{% endif %}</dd></div>
           {% if booking.links_paid %}<div><dt>Pago pelo link</dt><dd>R$ {{ booking.links_paid|floatformat:"2g" }}</dd></div>{% endif %}
           <div class="due"><dt>{{ booking.staff_word|capfirst }} cobra no dia</dt><dd>R$ {{ booking.amount_due|floatformat:"2g" }}</dd></div>
         </dl>

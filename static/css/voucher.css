@@ -58,3 +58,6 @@ dd a { color: var(--v-teal); }
 .pay-check { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: var(--v-teal); color: var(--v-surface); font-size: 1.8rem; line-height: 56px; }
 .pay-btn { display: inline-flex; align-items: center; gap: .5rem; min-height: 48px; }
 .pay-lock { flex: none; }
+button.pay-btn { border: 0; cursor: pointer; }
+.pay-btn-alt { background: var(--v-surface); color: var(--v-action); box-shadow: inset 0 0 0 2px var(--v-action); }
+.pay-btn-alt:hover { background: var(--v-surface); color: var(--v-action-dark); }
