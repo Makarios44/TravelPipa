@@ -268,9 +268,14 @@ def deposit(request, token):
     return response
 
 
+@csrf_exempt
 @require_http_methods(["POST"])
 def deposit_card(request, token):
-    """Opens Stripe's card page for the deposit (POST only, so links and crawlers never create sessions)."""
+    """Opens Stripe's card page for the deposit (POST only, so links and crawlers never create sessions).
+
+    No CSRF check on purpose: the secret is the booking's UUID in the URL, and a forged POST could only
+    open a Stripe page that nobody pays. The check blocked real customers (stale tokens after a login on
+    another tab, "Origin: null" from privacy settings) and showed them a bare 403."""
     booking = get_object_or_404(BookingRequest.objects.select_related("experience"), uuid=token)
     page = _deposit_page_url(request, booking)
     if not (stripe_pay.configured() and _can_pay_deposit(booking)):
@@ -364,9 +369,10 @@ def payment(request, token):
     return response
 
 
+@csrf_exempt
 @require_http_methods(["POST"])
 def payment_card(request, token):
-    """Opens Stripe's card page for a payment link (POST only)."""
+    """Opens Stripe's card page for a payment link (POST only; no CSRF check, see deposit_card)."""
     link = get_object_or_404(PaymentLink.objects.select_related("booking__experience"), token=token)
     page = absolute(request, reverse("payment", args=[link.token]))
     if not (stripe_pay.configured() and link.is_open):

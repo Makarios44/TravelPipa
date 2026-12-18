@@ -75,6 +75,18 @@ class StripeDepositTests(BaseTestCase):
         self.assertIn("https://checkout.stripe.com", form_action)
         self.assertTrue(CHECKOUT_URL.startswith("https://checkout.stripe.com/"))
 
+    @mock.patch.object(stripe_pay, "_call")
+    def test_card_button_works_without_a_csrf_cookie(self, call):
+        # Real browsers can arrive without a valid CSRF cookie (login in another tab, privacy settings).
+        from django.test import Client
+        booking = self.book()
+        link = PaymentLink.objects.create(booking=booking, amount=Decimal("50.00"))
+        call.return_value = {"id": SESSION, "url": CHECKOUT_URL}
+        strict = Client(enforce_csrf_checks=True)
+        self.assertEqual(strict.post(reverse("bookings:deposit_card", args=[booking.uuid]),
+                                     HTTP_ORIGIN="null").status_code, 303)
+        self.assertEqual(strict.post(reverse("payment_card", args=[link.token]), HTTP_ORIGIN="null").status_code, 303)
+
     def test_card_only_by_post(self):
         booking = self.book()
         self.assertEqual(self.client.get(reverse("bookings:deposit_card", args=[booking.uuid])).status_code, 405)
