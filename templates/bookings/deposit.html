@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n l10n %}
 {% block title %}{% trans "Booking deposit" %} {{ booking.reference }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 {% block alternates %}{% endblock %}
@@ -11,6 +11,7 @@
       {% if paid %}
         <div class="text-center">
           <div class="success-mark"><i class="bi bi-check2" aria-hidden="true"></i></div>
+          {% if booking.paid_amount %}<span hidden data-ads-purchase data-value="{{ booking.paid_amount|unlocalize }}" data-transaction="{{ booking.reference }}"></span>{% endif %}
           <h1 class="h2">{% trans "Deposit paid. Your date is secured!" %}</h1>
           <p class="lead">{% blocktrans with title=experience_title %}Thank you! We received the deposit for <strong>{{ title }}</strong>.{% endblocktrans %}</p>
           <p class="mb-2 text-muted-tp">{% trans "Your booking code" %}</p>

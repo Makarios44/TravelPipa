@@ -90,6 +90,8 @@ STAGING = env_bool("STAGING", False)
 # local tests and clicks on the test site never count as conversions.
 GOOGLE_ADS_ID = os.environ.get("GOOGLE_ADS_ID", "AW-18574116875").strip()
 GOOGLE_ADS_WHATSAPP_LABEL = os.environ.get("GOOGLE_ADS_WHATSAPP_LABEL", "MEUuCILAhrsdEIuQ6phF").strip()
+# "Sinal pago (Pix ou cartão)" purchase conversion: sent from the deposit page once the deposit is paid.
+GOOGLE_ADS_DEPOSIT_LABEL = os.environ.get("GOOGLE_ADS_DEPOSIT_LABEL", "tceKCNSuo88dEIuQ6phF").strip()
 GOOGLE_ADS_ENABLED = env_bool("GOOGLE_ADS_ENABLED", not DEBUG and not STAGING) and bool(GOOGLE_ADS_ID)
 
 # Number of reverse proxies in front of the app that append to X-Forwarded-For

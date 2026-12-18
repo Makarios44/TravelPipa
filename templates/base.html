@@ -35,7 +35,7 @@
   <script src="{% static 'js/loader.js' %}" defer></script>
   {% if google_ads_id %}
   <script async src="https://www.googletagmanager.com/gtag/js?id={{ google_ads_id|urlencode }}"></script>
-  <script src="{% static 'js/google-ads.js' %}" data-id="{{ google_ads_id }}" data-whatsapp="{{ google_ads_whatsapp_send_to }}"></script>
+  <script src="{% static 'js/google-ads.js' %}" data-id="{{ google_ads_id }}" data-whatsapp="{{ google_ads_whatsapp_send_to }}" data-deposit="{{ google_ads_deposit_send_to }}"></script>
   {% endif %}
   {% block head_extra %}{% endblock %}
   {% block schema %}{% endblock %}

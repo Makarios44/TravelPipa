@@ -48,6 +48,8 @@ def site_context(request):
     return {
         "google_ads_id": google_ads_id,
         "google_ads_whatsapp_send_to": google_ads_whatsapp,
+        "google_ads_deposit_send_to": (f"{google_ads_id}/{settings.GOOGLE_ADS_DEPOSIT_LABEL}"
+                                       if google_ads_id and settings.GOOGLE_ADS_DEPOSIT_LABEL else ""),
         "site": site,
         "lang_suffix": current_suffix(lang),
         "site_languages": languages,

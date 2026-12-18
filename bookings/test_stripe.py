@@ -204,6 +204,18 @@ class StripeDepositTests(BaseTestCase):
         booking.refresh_from_db()
         self.assertNotEqual(booking.payment_status, "paid")  # a link never marks the deposit
 
+    # --- Google Ads purchase conversion ----------------------------------------------------
+    @override_settings(GOOGLE_ADS_ENABLED=True, GOOGLE_ADS_ID="AW-1", GOOGLE_ADS_DEPOSIT_LABEL="dep")
+    @mock.patch.object(stripe_pay, "_call")
+    def test_paid_deposit_page_reports_the_purchase_to_google_ads(self, call):
+        booking = self.book()
+        page = self.deposit_page(booking)
+        self.assertContains(page, 'data-deposit="AW-1/dep"')
+        self.assertNotContains(page, "data-ads-purchase")  # not paid yet
+        call.return_value = session(str(booking.uuid))
+        page = self.deposit_page(booking, stripe_session=SESSION)
+        self.assertContains(page, f'data-ads-purchase data-value="46.00" data-transaction="{booking.reference}"')
+
     # --- texts ------------------------------------------------------------------------------
     def test_texts_mention_card_only_when_it_is_on(self):
         home = self.client.get("/pt-br/")
