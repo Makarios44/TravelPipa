@@ -68,6 +68,13 @@ class StripeDepositTests(BaseTestCase):
             self.assertEqual(response.status_code, 302)
             self.assertTrue(response["Location"].endswith(reverse("bookings:deposit", args=[booking.uuid])))
 
+    def test_browser_may_follow_the_card_form_to_stripe(self):
+        # Without this, the browser silently blocks the redirect after the card button (form-action).
+        page = self.deposit_page(self.book())
+        form_action = next(d for d in page["Content-Security-Policy"].split(";") if "form-action" in d)
+        self.assertIn("https://checkout.stripe.com", form_action)
+        self.assertTrue(CHECKOUT_URL.startswith("https://checkout.stripe.com/"))
+
     def test_card_only_by_post(self):
         booking = self.book()
         self.assertEqual(self.client.get(reverse("bookings:deposit_card", args=[booking.uuid])).status_code, 405)

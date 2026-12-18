@@ -48,7 +48,9 @@ _CSP_DIRECTIVES = [
     ("frame-src", ["'self'"]),
     ("object-src", ["'none'"]),
     ("base-uri", ["'self'"]),
-    ("form-action", ["'self'"]),
+    # The card button posts to the site, which redirects to Stripe's hosted checkout; browsers apply
+    # form-action to that redirect too, so Stripe's checkout host must be allowed here.
+    ("form-action", ["'self'", "https://checkout.stripe.com"]),
     ("frame-ancestors", ["'none'"]),
 ]
 
