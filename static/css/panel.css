@@ -369,3 +369,14 @@ body.panel .btn-outline-secondary { --bs-btn-color: #4A5961; }
 .move-form .move-day { flex: 0 1 10rem; }
 .move-form .form-select, .move-form .form-control, .move-form .btn { min-height: 44px; }
 
+
+/* What the customer agreed to pay (booking page) */
+.deal-box { margin-top: 1rem; padding: .9rem 1rem; border-radius: 10px; background: #eef7f6; border: 1px solid #cfe7e4; }
+.deal-box.deal-missing { background: #fff6e5; border-color: #f3d9a4; }
+.deal-title { font-weight: 600; margin-bottom: .5rem; }
+.deal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin: 0; }
+.deal-grid dt { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #5b6b73; }
+.deal-grid dd { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.deal-grid dd small { font-size: .75rem; font-weight: 400; color: #5b6b73; }
+.deal-grid .due dd { color: #0b6b63; }
+.trip-deal { color: #334; }

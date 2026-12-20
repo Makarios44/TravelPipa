@@ -169,6 +169,8 @@ class BookingRequestForm(StyledFormMixin, AntiSpamFormMixin):
             round_trip=data.get("round_trip", False),
             return_date=data.get("return_date"),
             quoted_total=data.get("exact_total"),
+            # The price the customer saw and accepted is the agreed total (the team can still change it).
+            total_price=data.get("exact_total"),
             deposit_amount=deposit_for(data.get("exact_total"), data["experience"], data["people"],
                                        data.get("round_trip", False)),
             quote_summary=summary_pt(data.get("quote"), data["experience"].currency) or vehicle_summary(

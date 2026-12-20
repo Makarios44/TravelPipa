@@ -45,6 +45,10 @@ class StripeDepositTests(BaseTestCase):
         self.transfer.price = Decimal("240")
         self.transfer.save()
 
+    def staff(self):
+        from django.contrib.auth import get_user_model
+        return get_user_model().objects.create_superuser("chefe", "chefe@example.com", "S3cure-pass-123")
+
     def book(self, **extra):
         day = (timezone.localdate() + datetime.timedelta(days=15)).isoformat()
         data = self.booking_payload(experience=self.transfer.pk, trip_type="round_trip", return_date=day, **extra)
@@ -203,6 +207,42 @@ class StripeDepositTests(BaseTestCase):
         self.assertEqual((link.status, link.paid_with, link.paid_amount), ("paid", "card", Decimal("215.00")))
         booking.refresh_from_db()
         self.assertNotEqual(booking.payment_status, "paid")  # a link never marks the deposit
+
+    # --- what the customer agreed to pay (panel) --------------------------------------------
+    @mock.patch.object(stripe_pay, "_call")
+    def test_panel_shows_what_the_customer_closed_on_the_site(self, call):
+        booking = self.book()
+        self.assertEqual((booking.quoted_total, booking.total_price), (Decimal("460.00"), Decimal("460.00")))
+        call.return_value = session(str(booking.uuid))
+        self.deposit_page(booking, stripe_session=SESSION)  # deposit of R$ 46 paid by card
+        booking.refresh_from_db()
+        self.assertEqual((booking.deal["total"], booking.deal["paid"], booking.deal["due"]),
+                         (Decimal("460.00"), Decimal("46.00"), Decimal("414.00")))
+        self.client.force_login(self.staff())
+        page = self.client.get(reverse("panel:booking_detail", args=[booking.pk]))
+        self.assertContains(page, "O que o cliente fechou no site")
+        self.assertContains(page, "R$ 460,00")
+        self.assertContains(page, "R$ 414,00")
+        self.assertContains(page, "Stripe (cartão)")
+        trips = self.client.get(reverse("panel:trips"))
+        self.assertContains(trips, "Fechou por <strong>R$ 460,00</strong>")
+        self.assertNotContains(trips, "sem valor total")
+
+    def test_group_above_the_table_asks_for_the_price(self):
+        group = self.book(people=12, email="g@example.com")
+        self.assertIsNone(group.total_price)
+        self.client.force_login(self.staff())
+        page = self.client.get(reverse("panel:booking_detail", args=[group.pk]))
+        self.assertContains(page, "Sem valor definido")
+
+    def test_old_site_bookings_get_their_total(self):
+        from importlib import import_module
+        from django.apps import apps
+        booking = self.book()
+        BookingRequest.objects.filter(pk=booking.pk).update(total_price=None)
+        import_module("bookings.migrations.0031_site_total_is_agreed_total").forward(apps, None)
+        booking.refresh_from_db()
+        self.assertEqual(booking.total_price, Decimal("460.00"))
 
     # --- Google Ads purchase conversion ----------------------------------------------------
     @override_settings(GOOGLE_ADS_ENABLED=True, GOOGLE_ADS_ID="AW-1", GOOGLE_ADS_DEPOSIT_LABEL="dep")

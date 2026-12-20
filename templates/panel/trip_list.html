@@ -44,10 +44,12 @@
           <strong>{{ leg.title }}</strong>{% if leg.label %} <span class="badge {% if leg.kind == 'volta' %}text-bg-info{% else %}text-bg-light{% endif %}">{{ leg.label }}</span>{% endif %}<br>
           <span class="small">{{ b.full_name }} · {{ b.people }} pessoa{{ b.people|pluralize }}{% with v=leg.view %}{% if v.pickup %} · {{ v.pickup }}{% if v.dropoff %} → {{ v.dropoff }}{% endif %}{% endif %}{% endwith %}</span><br>
           <span class="small muted">{% with v=leg.view %}{% if v.has_driver %}<i class="bi bi-person-badge"></i> {{ v.driver_name }} · {{ v.vehicle_plate }}{% else %}<span class="text-danger"><i class="bi bi-exclamation-circle"></i> sem {{ b.staff_word }}</span>{% endif %}{% endwith %}
-            · {{ b.reference }}{% if b.payment_status == "paid" %} · <span class="text-success">sinal pago</span>{% endif %}</span>
+            · {{ b.reference }}</span>
+          {% if b.total_price is not None %}<br><span class="small trip-deal">Fechou por <strong>R$ {{ b.total_price|floatformat:"2g" }}</strong> · {% if b.client_paid_total %}<span class="text-success">pagou R$ {{ b.client_paid_total|floatformat:"2g" }}{% if b.payment_status == "paid" %} de sinal{% endif %}</span>{% else %}<span class="text-danger">sinal não pago</span>{% endif %}</span>
+          {% elif b.payment_status == "paid" %}<br><span class="small text-success">sinal pago R$ {{ b.paid_amount|floatformat:"2g" }}</span>{% endif %}
         </a>
         <span class="trip-due">
-          {% if not past %}{% with c=leg.view.collect %}{% if c %}R$ {{ c|floatformat:"2g" }}<small>a cobrar</small>{% elif leg.kind == "volta" %}<small>nada a cobrar</small>{% elif b.total_price is None %}<small>sem valor total</small>{% else %}<small>nada a cobrar</small>{% endif %}{% endwith %}{% endif %}
+          {% if not past %}{% with c=leg.view.collect %}{% if c %}R$ {{ c|floatformat:"2g" }}<small>a cobrar</small>{% elif leg.kind == "volta" %}<small>nada a cobrar</small>{% elif b.total_price is None %}<small class="text-danger">valor a combinar</small>{% else %}<small>nada a cobrar</small>{% endif %}{% endwith %}{% endif %}
           <form method="post" action="{% url 'panel:trip_leg' b.pk leg.kind %}" class="mt-1">
             {% csrf_token %}
             {% if past %}<input type="hidden" name="undo" value="1"><input type="hidden" name="next" value="{% url 'panel:trips' %}?when=past">

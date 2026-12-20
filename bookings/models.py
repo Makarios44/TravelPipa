@@ -332,6 +332,23 @@ class BookingRequest(TimeStampedModel):
         return "Stripe (cartão)" if self.paid_with == "card" else "Mercado Pago (Pix)"
 
     @property
+    def deal(self):
+        """What the customer agreed to pay and where it stands, for the panel: closed on the site for how much,
+        what was paid (deposit and the rest) and what is still to collect."""
+        site_total = self.quoted_total
+        total = self.total_price
+        return {
+            "site_total": site_total,
+            "total": total,
+            "changed": site_total is not None and total is not None and total != site_total,
+            "from_site": self.source == "site",
+            "paid": self.client_paid_total,
+            "deposit_online": self.payment_status == self.PaymentStatus.PAID,
+            "due": self.amount_due,
+            "summary": self.quote_summary,
+        }
+
+    @property
     def ledger(self):
         """The three balances of the service, for the panel: customer, driver/guide and commission."""
         if self.total_price is None:
